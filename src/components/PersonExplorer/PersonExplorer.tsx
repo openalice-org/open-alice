@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Person } from "../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
-import { pickHighlights } from "../../lib/highlights";
+import { pickHighlights, type FollowMetric } from "../../lib/highlights";
 import YearRuler from "./YearRuler";
 import ExplorerControls from "./ExplorerControls";
 import PaperCube, { type CubeMode, type CubeSpace, type PaperSizeMetric, type UmapFrame } from "../PaperCube/PaperCube";
@@ -35,6 +35,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
   const [space, setSpace] = useState<CubeSpace>("triangle");
   const [sizeBy, setSizeBy] = useState<PaperSizeMetric>("citations");
   const [ghost, setGhost] = useState(true);
+  const [follow, setFollow] = useState<FollowMetric>("citations");
   const [range, setRange] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [view, setView] = useState({ n: 0 }); // bump n to send the camera back to the default view
@@ -99,7 +100,8 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
     () => (papers ?? []).filter((p) => p.year >= lo && p.year <= hi && (space !== "umap" || hasUmap(p))),
     [papers, lo, hi, space],
   );
-  const highlights = useMemo(() => pickHighlights(visible), [visible]);
+  const highlights = useMemo(() => pickHighlights(visible, follow), [visible, follow]);
+  const fwciAvailable = useMemo(() => (papers ?? []).some((p) => p.fwci != null), [papers]);
   const setWindow = (r: [number, number]) => (bounds && r[0] === bounds[0] && r[1] === bounds[1] ? setRange(null) : setRange(r));
   const yearWindow: YearWindow | null = bounds
     ? { min: bounds[0], max: bounds[1], lo, hi, filtered, onChange: setWindow, onReset: () => setRange(null) }
@@ -158,6 +160,9 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
               onSizeBy={setSizeBy}
               ghost={ghost}
               onGhost={setGhost}
+              follow={follow}
+              onFollow={setFollow}
+              fwciAvailable={fwciAvailable}
               onResetView={resetView}
             />
             {bounds && bounds[1] > bounds[0] && (
@@ -177,7 +182,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
             {papers && papers.length === 0 && <div className="pe-msg">No papers in the corpus for this person.</div>}
             <div className="pe-count">
               {mode === "trajectory"
-                ? `${plural(highlights.length, "highlight")} · ${plural(visible.length, "paper")}`
+                ? `${follow === "fwci" ? "top FWCI" : "most cited"} per year · ${plural(highlights.length, "paper")} on the line · ${plural(visible.length, "paper")}`
                 : plural(visible.length, "paper")}
               {space === "umap" && <span> · papers closer together are about more similar topics</span>}
               <span> · drag to rotate · right-drag to pan · scroll to zoom</span>
@@ -185,25 +190,28 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
 
             {mode === "trajectory" && (
               <div className="pe-help">
-                <button type="button" className="pe-help-btn" aria-label="How the roots are drawn" aria-describedby="pe-help-tip">
+                <button type="button" className="pe-help-btn" aria-label="How the trajectory is drawn" aria-describedby="pe-help-tip">
                   ?
                 </button>
                 <div className="pe-help-tip" role="tooltip" id="pe-help-tip">
-                  <b>How the roots are drawn</b>
+                  <b>How the trajectory is drawn</b>
                   <p>
-                    The roots grow up the time axis through this person&rsquo;s <em>highlights</em>: for each year, the most-cited paper,
-                    plus up to two more that have at least one citation (60 highlights at most; the least cited go first).
+                    One smooth line climbs the time axis through a single paper from each year: the{" "}
+                    {follow === "fwci" ? (
+                      <>
+                        paper with the highest <em>FWCI</em> (field-weighted citation impact: citations corrected for the paper&rsquo;s
+                        field, year and type, so 1 is average and 2 is twice the average)
+                      </>
+                    ) : (
+                      <>most cited paper</>
+                    )}{" "}
+                    of that year. Use &ldquo;Follow&rdquo; in the gear menu to switch between the two. A year with no value
+                    for FWCI falls back to citations.
                   </p>
                   <p>
-                    The roots start at the first highlight in the selected years. Every other highlight hangs off the{" "}
-                    <em>nearest highlight from an earlier year</em> (or off the first one, if it is from the same year).
-                    &ldquo;Nearest&rdquo; means closest on the floor plane of the current space (the domain mix, or the topic
-                    map), with a little weight on how far apart in time they are. Change the years and the roots regrow from the
-                    new first paper.
-                  </p>
-                  <p>
-                    Thicker lines carry more later highlights. A branch takes the colour of the paper it ends on. The lines show
-                    similarity, not citations: they do not mean one paper cites another.
+                    The line passes through the chosen papers in the current space (the domain mix or the topic map) and takes
+                    the colour of the paper it is nearest to. Change the years and it is redrawn for the new window. The line
+                    shows a person&rsquo;s path over time, not citations between papers.
                   </p>
                 </div>
               </div>

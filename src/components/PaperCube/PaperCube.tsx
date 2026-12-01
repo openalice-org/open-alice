@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { hasUmap, type PersonPaper } from "../../lib/personPapers";
-import { buildRoots } from "../../lib/roots";
 import { DOMAIN_COLORS, DOMAIN_COLORS_VIVID } from "../../lib/ternary";
 
 export type PaperSizeMetric = "constant" | "citations" | "coauthors";
@@ -33,7 +32,7 @@ interface PaperCubeProps {
   frame: UmapFrame;
   /** Trajectory mode: keep the individual papers visible as faint context. */
   ghost: boolean;
-  /** Trajectory mode: the papers the roots grow through (already year-filtered), oldest first. */
+  /** Trajectory mode: the papers the line runs through, one per year (already year-filtered), oldest first. */
   highlights: PersonPaper[];
   /** Bump `n` to send the camera to the default view (n=0 applies instantly on mount). */
   view: { n: number };
@@ -49,9 +48,8 @@ const GHOST_ALPHA = 0.28;
 const HIGHLIGHT_SCALE = 1.3; // highlight pages are a little bigger than the ghosts behind them
 const HIGHLIGHT_TINT = 0.8; // and lean harder toward their domain colour
 const GROW_SECONDS = 2.2; // the roots take this long to climb the whole axis
-const ROOT_R_MIN = 0.02; // twig and trunk radii (world units)
-const ROOT_R_MAX = 0.1;
-const ROOT_STEPS = 22; // samples along each branch
+const TRAJ_RADIUS = 0.045; // thickness of the trajectory line (world units)
+const TRAJ_STEPS = 24; // samples along the curve between two papers
 const ICON_HEIGHT = 1.9; // paper icon height as a multiple of the old dot radius
 const ICON_ASPECT = 0.64; // paper icon width / height
 const ICON_ALPHA = 0.85; // overlapping pages show through each other a little
@@ -1134,34 +1132,30 @@ export default function PaperCube({
       });
       if (front.instanceColor) front.instanceColor.needsUpdate = true;
 
-      // the roots: the first highlight is the root, and every other one hangs off the nearest earlier
-      // one, by a curve that leaves its parent heading up and arrives at the paper heading up
-      const { parent, size } = buildRoots(highlights.map((p, i) => ({ x: pts[i][0], y: pts[i][1], z: pts[i][2], year: p.year })));
-      const radius = (sz: number) => ROOT_R_MIN + (ROOT_R_MAX - ROOT_R_MIN) * Math.sqrt(sz / n);
+      // the trajectory: ONE smooth curve climbing the time axis through each year's highlight paper. A
+      // centripetal Catmull-Rom spline passes exactly through the papers without looping or overshooting
+      // between them. The line has a constant thickness and blends the colours of the papers it runs between.
       const mat = rootMaterial(s.ramp, s.rootK);
       const edges: Growth["edges"] = [];
-      for (let i = 0; i < n; i++) {
-        if (parent[i] < 0) continue; // the root paper has no branch above it
-        const from = new THREE.Vector3(...pts[parent[i]]);
-        const to = new THREE.Vector3(...pts[i]);
-        const dy = Math.max(to.y - from.y, 0.5);
-        const curve = new THREE.CubicBezierCurve3(
-          from,
-          from.clone().add(new THREE.Vector3(0, 0.55 * dy, 0)),
-          to.clone().sub(new THREE.Vector3(0, 0.45 * dy, 0)),
-          to,
+      if (n >= 2) {
+        const curve = new THREE.CatmullRomCurve3(
+          pts.map((q) => new THREE.Vector3(...q)),
+          false,
+          "centripetal",
         );
-        const samples: SplineSample[] = Array.from({ length: ROOT_STEPS + 1 }, (_, k) => ({
-          p: curve.getPoint(k / ROOT_STEPS),
-          seg: 0,
-          u: k / ROOT_STEPS,
-        }));
-        const r0 = radius(size[parent[i]]);
-        const r1 = radius(size[i]);
-        const tube = tubeAlong(samples, (sm) => r0 + (r1 - r0) * sm.u, () => edgeCols[i], mat);
+        const steps = (n - 1) * TRAJ_STEPS;
+        const samples: SplineSample[] = Array.from({ length: steps + 1 }, (_, k) => {
+          const f = (k / steps) * (n - 1);
+          const seg = Math.min(n - 2, Math.floor(f));
+          return { p: curve.getPoint(k / steps), seg, u: f - seg };
+        });
+        const blend = new THREE.Color();
+        const tube = tubeAlong(samples, () => TRAJ_RADIUS, (sm) => blend.copy(edgeCols[sm.seg]).lerp(edgeCols[sm.seg + 1], sm.u), mat);
         tube.frustumCulled = false; // its bounds are the centre line, not the surface
         s.traj.add(tube);
-        edges.push({ geo: tube.geometry, segs: ROOT_STEPS, yp: from.y, dy });
+        const yLo = pts[0][1];
+        const yHi = pts[n - 1][1];
+        edges.push({ geo: tube.geometry, segs: steps, yp: yLo, dy: Math.max(yHi - yLo, 0.5) });
       }
 
       placeIcons(front, icons, s.camera, s.controls.target);

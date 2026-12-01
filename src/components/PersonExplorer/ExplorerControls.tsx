@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Popout } from "../Rail/Rail";
 import type { CubeMode, CubeSpace, PaperSizeMetric } from "../PaperCube/PaperCube";
+import type { FollowMetric } from "../../lib/highlights";
 import "./ExplorerControls.css";
 
 interface ExplorerControlsProps {
@@ -14,6 +15,11 @@ interface ExplorerControlsProps {
   onSizeBy: (s: PaperSizeMetric) => void;
   ghost: boolean;
   onGhost: (g: boolean) => void;
+  /** Trajectory mode: what the line follows in each year. */
+  follow: FollowMetric;
+  onFollow: (f: FollowMetric) => void;
+  /** False when none of this person's papers has an FWCI value. */
+  fwciAvailable: boolean;
   onResetView: () => void;
 }
 
@@ -156,6 +162,18 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
               {SIZE.map((o) => btn(o.key === props.sizeBy, o.label, () => props.onSizeBy(o.key)))}
               {mode === "trajectory" && (
                 <>
+                  <span className="config-sep">|</span>
+                  <span className="config-label">Follow</span>
+                  {btn(props.follow === "citations", "Most cited", () => props.onFollow("citations"))}
+                  <button
+                    type="button"
+                    title={props.fwciAvailable ? "Field-weighted citation impact: citations corrected for field, year and type" : "No FWCI values for this person"}
+                    disabled={!props.fwciAvailable}
+                    className={"config-btn" + (props.follow === "fwci" ? " active" : "")}
+                    onClick={() => props.onFollow("fwci")}
+                  >
+                    FWCI
+                  </button>
                   <span className="config-sep">|</span>
                   <span className="config-label">Papers</span>
                   {btn(props.ghost, "Show", () => props.onGhost(true))}
