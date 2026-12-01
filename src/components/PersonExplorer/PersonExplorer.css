@@ -205,15 +205,23 @@
   border-radius: 4px;
   box-shadow: 0 10px 30px rgba(24, 24, 22, 0.14);
   font-size: 12px;
+  overflow-wrap: anywhere;
   animation: pe-rise 160ms ease-out;
 }
 
 .pe-card-title {
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.25;
   padding-right: 18px;
+  overflow-wrap: anywhere; /* long titles wrap inside the card instead of running past it */
+}
+
+.pe-card-title .katex {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .pe-card-meta {
@@ -283,10 +291,11 @@
 }
 
 .pe-modal.embedded {
+  white-space: normal; /* the table cell it sits in is nowrap, which text inherited */
   width: 100%;
   /* fills what is left of the table panel once the opened row is scrolled to the top (toolbar + header + row
      take about 140px of a panel that is the viewport minus the page margins), so the canvas is never clipped */
-  height: clamp(460px, calc(100vh - 352px), 780px);
+  height: clamp(460px, calc(100vh - 292px), 1100px);
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;

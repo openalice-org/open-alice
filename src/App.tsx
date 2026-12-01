@@ -9,6 +9,7 @@ import ScatterView from "./components/ScatterView/ScatterView";
 import GeoView from "./components/GeoView/GeoView";
 import TaxonomyView from "./components/TaxonomyView/TaxonomyView";
 import TableView, { PersonDetail } from "./components/TableView/TableView";
+import { DetailContext } from "./components/TableView/DetailContext";
 import "./App.css";
 import { useWindowedShares } from "./hooks/useWindowedShares";
 import type { Person } from "./types";
@@ -51,6 +52,10 @@ function AppInner() {
   // from people_viz.json entirely) that ScatterView/TaxonomyView can never
   // resolve a pin against, which otherwise makes the click silently no-op.
   const knownPersonIds = useMemo(() => new Set(dataset?.people.map((p) => p.id) ?? []), [dataset]);
+  const detailData = useMemo(
+    () => ({ collaborations, peopleById: new Map((dataset?.people ?? []).map((p) => [p.id, p])) }),
+    [collaborations, dataset],
+  );
 
   if (loading) {
     return (
@@ -69,6 +74,7 @@ function AppInner() {
   }
 
   return (
+    <DetailContext.Provider value={detailData}>
     <div className="app-root">
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
@@ -109,6 +115,7 @@ function AppInner() {
           ) : null;
         })()}
     </div>
+    </DetailContext.Provider>
   );
 }
 

@@ -1,5 +1,6 @@
 import type { DomainShares, Person, TimeWindow } from "../types";
 import { timeWindowCutoff } from "./people";
+import { dominantDomainOf } from "./ternary";
 
 export const DOMAIN_ORDER: (keyof DomainShares)[] = ["computing", "communication", "sensing"];
 export const DOMAIN_LABELS: Record<keyof DomainShares, string> = {
@@ -48,6 +49,9 @@ export interface GeoAggregate {
    *  double-counts a co-authored paper's citations once per co-author the
    *  same way the plain `citations` total does. */
   citationSlices: DomainShares;
+  /** Authors per domain: each member counted once, under their dominant domain, so the three add up to the
+   *  members that have domain shares (no double counting). Drives the aid panel when Geo is sized by authors. */
+  peopleSlices: DomainShares;
 }
 
 function windowedCitations(p: Person, cutoff: number): number | null {
@@ -78,7 +82,10 @@ export function aggregateGeo(
   const cutoff = window === "all" ? null : timeWindowCutoff(window);
   const slices: DomainShares = { computing: 0, communication: 0, sensing: 0 };
   const citationSlices: DomainShares = { computing: 0, communication: 0, sensing: 0 };
+  const peopleSlices: DomainShares = { computing: 0, communication: 0, sensing: 0 };
   members.forEach((p) => {
+    const dom = dominantDomainOf(p);
+    if (dom) peopleSlices[dom]++;
     const papers = p.quantum_papers || 0;
     summedPapers += papers;
     const windowed = cutoff != null ? windowedCitations(p, cutoff) : null;
@@ -103,5 +110,6 @@ export function aggregateGeo(
     citationsWindowed,
     slices: distinctSlices ?? slices,
     citationSlices,
+    peopleSlices,
   };
 }

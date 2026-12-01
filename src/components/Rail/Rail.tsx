@@ -222,20 +222,24 @@ export default function Rail({ people }: RailProps) {
         <div className={"rail-row config" + (configLocked ? " locked" : "")} title="Config" ref={configRowRef}>
           {openMenu === "config" && !configLocked && (
             <Popout anchorRef={configRowRef} side="left" align="center" className="config-buttons">
-              <span className="config-label">Emphasis</span>
-              {EMPHASIS.map((l) => (
-                <span key={l.key} className={"config-hint" + (emphasisLocked ? " locked" : "")}>
-                  <button
-                    type="button"
-                    disabled={emphasisLocked}
-                    title={emphasisLocked ? EMPHASIS_LOCK_HINT : undefined}
-                    className={"config-btn" + (l.key === state.glassesMode ? " active" : "") + (emphasisLocked ? " disabled" : "")}
-                    onClick={() => !emphasisLocked && dispatch({ type: "SET_GLASSES", mode: l.key })}
-                  >
-                    {l.label}
-                  </button>
-                </span>
-              ))}
+              {state.mapMode !== "geo" && (
+                <>
+                <span className="config-label">Emphasis</span>
+                {EMPHASIS.map((l) => (
+                  <span key={l.key} className={"config-hint" + (emphasisLocked ? " locked" : "")}>
+                    <button
+                      type="button"
+                      disabled={emphasisLocked}
+                      title={emphasisLocked ? EMPHASIS_LOCK_HINT : undefined}
+                      className={"config-btn" + (l.key === state.glassesMode ? " active" : "") + (emphasisLocked ? " disabled" : "")}
+                      onClick={() => !emphasisLocked && dispatch({ type: "SET_GLASSES", mode: l.key })}
+                    >
+                      {l.label}
+                    </button>
+                  </span>
+                ))}
+                </>
+              )}
 
               {state.mapMode === "domains" && (
                 <>
@@ -306,7 +310,6 @@ export default function Rail({ people }: RailProps) {
 
               {state.mapMode === "geo" && (
                 <>
-                  <span className="config-sep">|</span>
                   <span className="config-label">Size by</span>
                   {GEO_CONFIG.map((o) => (
                     <button

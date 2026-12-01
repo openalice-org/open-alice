@@ -11,8 +11,8 @@ import {
   peopleForScope,
   universityCountryMap,
 } from "../../lib/institutions";
-import { fmtInt } from "../../lib/format";
-import { filterByTimeWindow, timeWindowCutoff } from "../../lib/people";
+import { AnimatedNumber } from "../AnimatedNumber";
+import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -96,14 +96,16 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
   }, [people, state.scope, uniCountry, state.timeWindow]);
 
   const paperCount = useMemo(() => {
-    if (isGeoScope(state.scope) && paperCounts) {
-      if (state.scope === NORDICS_SCOPE) return paperCounts.total;
+    // the distinct counts have to follow the time window too, or the papers figure stays at the all-time value
+    const counts = paperCountsForWindow(paperCounts, state.timeWindow);
+    if (isGeoScope(state.scope) && counts) {
+      if (state.scope === NORDICS_SCOPE) return counts.total;
       const cc = state.scope.slice("country:".length);
-      const distinct = paperCounts.by_country[cc];
+      const distinct = counts.by_country[cc];
       if (distinct != null) return distinct;
     }
     return scopedPeople.reduce((sum, p) => sum + (p.quantum_papers || 0), 0);
-  }, [scopedPeople, paperCounts, state.scope]);
+  }, [scopedPeople, paperCounts, state.scope, state.timeWindow]);
 
   return (
     <div className="colophon" ref={rootRef}>
@@ -135,7 +137,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                     onClick={() => pick(NORDICS_SCOPE)}
                   >
                     <i className={"ph-light inst-check " + (state.scope === NORDICS_SCOPE ? "ph-check-square" : "ph-square")} />
-                    All New Nordics
+                    New Nordics
                   </div>
                   {countries.map((cc) => (
                     <div
@@ -166,7 +168,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                         "ph-light inst-check " + (state.scope === "country:" + menuCountry ? "ph-check-square" : "ph-square")
                       }
                     />
-                    All of {COUNTRY_LABELS[menuCountry] ?? menuCountry}
+                    {COUNTRY_LABELS[menuCountry] ?? menuCountry}
                   </div>
                   {(byCountry.get(menuCountry) ?? []).map((uni) => (
                     <div
@@ -218,7 +220,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
           )}
         </div>
         <div className="nums">
-          <span>{fmtInt(scopedPeople.length)} people</span> · <span>{fmtInt(paperCount)} papers</span>
+          <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
         </div>
     </div>
   );

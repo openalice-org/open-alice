@@ -112,10 +112,10 @@ export function getInstitutionOptions(people: Person[]): string[] {
 }
 
 export function labelForScope(scope: string): string {
-  if (scope === NORDICS_SCOPE) return "ALL NEW NORDICS";
+  if (scope === NORDICS_SCOPE) return "New Nordics";
   if (scope.startsWith("country:")) {
     const cc = scope.slice("country:".length);
-    return "ALL OF " + (COUNTRY_LABELS[cc] ?? cc).toUpperCase();
+    return COUNTRY_LABELS[cc] ?? cc;
   }
   return scope;
 }

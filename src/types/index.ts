@@ -23,6 +23,8 @@ export interface Person {
   communication_share?: number | null;
   computing_share?: number | null;
   example_titles?: string[];
+  /** The person's top OpenAlex topics (most prevalent first). */
+  topics?: string[];
   /** Per-year {papers, citations} over quantum-corpus papers only, keyed by
    * year as a string (e.g. "2021"). Optional and possibly absent/empty —
    * added after the initial schema, so data built before this field existed
