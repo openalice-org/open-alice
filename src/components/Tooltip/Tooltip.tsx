@@ -75,6 +75,12 @@ export default function Tooltip({
           <div className="inst">
             {person.institution} · {person.country}
           </div>
+          {person.current_institution && person.current_institution.name !== person.institution && (
+            <div className="inst">
+              Now at {person.current_institution.name}
+              {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
+            </div>
+          )}
         </div>
         {pinned && (
           <button className="tip-close" type="button" aria-label="Close tooltip" onClick={onClose}>

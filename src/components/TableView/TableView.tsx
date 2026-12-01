@@ -60,6 +60,15 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
           <span>Total works</span>
           <b>{person.total_papers}</b>
         </div>
+        {person.current_institution && (
+          <div className="detail-line">
+            <span>Current institution</span>
+            <b>
+              {person.current_institution.name}
+              {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
+            </b>
+          </div>
+        )}
         <div className="detail-line">
           <span>Active years</span>
           <b>
