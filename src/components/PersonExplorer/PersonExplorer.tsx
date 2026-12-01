@@ -15,6 +15,9 @@ interface PersonExplorerProps {
   /** Left-hand pane: the same detail panel the table row expands to. */
   detail: ReactNode;
   onClose: () => void;
+  /** Rendered inline (inside the expanded table row) instead of as a full-screen modal: no backdrop, no close
+   * button, a fixed-height region. Esc still calls `onClose`. */
+  embedded?: boolean;
 }
 
 // Topics space: a person's papers are scaled to roughly this many world units across (within these bounds).
@@ -25,7 +28,7 @@ const UMAP_SCALE_MAX = 80;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export default function PersonExplorer({ person, detail, onClose }: PersonExplorerProps) {
+export default function PersonExplorer({ person, detail, onClose, embedded = false }: PersonExplorerProps) {
   const [papers, setPapers] = useState<PersonPaper[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<CubeMode>("papers");
@@ -106,11 +109,21 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
   const sel = selected == null ? null : (visible.find((p) => p.wid === selected) ?? null);
 
   return (
-    <div className="person-explorer" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pe-modal" role="dialog" aria-modal="true" aria-label={`Details for ${person.name}`}>
-        <button type="button" className="pe-close rail-btn glass-panel" onClick={onClose} aria-label="Close" title="Close (Esc)">
-          <i className="ph-light ph-x" />
-        </button>
+    <div
+      className={embedded ? "pe-embedded" : "person-explorer"}
+      onMouseDown={embedded ? undefined : (e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className={"pe-modal" + (embedded ? " embedded" : "")}
+        role={embedded ? "region" : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-label={`Details for ${person.name}`}
+      >
+        {!embedded && (
+          <button type="button" className="pe-close rail-btn glass-panel" onClick={onClose} aria-label="Close" title="Close (Esc)">
+            <i className="ph-light ph-x" />
+          </button>
+        )}
         <div className="pe-left">
           <div className="pe-head">
             <div className="pe-name">{person.name}</div>
