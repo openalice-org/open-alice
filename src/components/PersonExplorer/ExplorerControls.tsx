@@ -62,14 +62,12 @@ function usePresence(open: boolean, exitMs = 200) {
 }
 
 /**
- * The explorer's own lens + cog, mirroring the app's rail: the eyeglasses
- * button switches between Papers and Trajectory; the gear opens that mode's
- * options plus the camera views. (Popouts are portaled, same as the Rail's.)
+ * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory), the space, the size
+ * and, for the trajectory, what the line follows, plus the camera reset. (Popouts are portaled, same as the Rail's.)
  */
 export default function ExplorerControls(props: ExplorerControlsProps) {
   const { mode, onMode, onResetView } = props;
-  const [open, setOpen] = useState<"lens" | "config" | null>(null);
-  const lensRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<"config" | null>(null);
   const cfgRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,7 +86,6 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
     };
   }, []);
 
-  const lensPresence = usePresence(open === "lens");
   const cfgPresence = usePresence(open === "config");
 
   const btn = (active: boolean, label: string, onClick: () => void) => (
@@ -99,51 +96,18 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
 
   return (
     <>
-      <div className="pe-rail pe-rail-left glass-panel">
-        <div className="rail-row lens" title="View" ref={lensRef}>
-          <div
-            className="rail-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen(open === "lens" ? null : "lens");
-            }}
-          >
-            <i className="ph-light ph-eyeglasses" />
-          </div>
-          {lensPresence.mounted && (
-            <Popout
-              anchorRef={lensRef}
-              side="right"
-              align="top"
-              className={"menu pe-pop pe-pop-menu" + (lensPresence.shown ? " in" : "")}
-            >
-              <div className="menu-head">Mode</div>
-              {MODES.map((m) => (
-                <div
-                  key={m.key}
-                  className={"menu-opt" + (m.key === mode ? " active" : "")}
-                  onClick={() => {
-                    onMode(m.key);
-                    setOpen(null);
-                  }}
-                >
-                  <i className={"ph-light " + m.icon} /> {m.label}
-                </div>
-              ))}
-            </Popout>
-          )}
-        </div>
-      </div>
-
       <div className="pe-rail pe-rail-right glass-panel">
         <div className="rail-row config" title="Config" ref={cfgRef}>
           {cfgPresence.mounted && (
             <Popout
               anchorRef={cfgRef}
               side="left"
-              align="center"
+              align="top"
               className={"config-buttons pe-pop pe-pop-cfg" + (cfgPresence.shown ? " in" : "")}
             >
+              <span className="config-label">View</span>
+              {MODES.map((m) => btn(m.key === mode, m.label, () => onMode(m.key)))}
+              <span className="config-sep">|</span>
               <span className="config-label">Space</span>
               {SPACES.map((o) => (
                 <button
@@ -175,7 +139,7 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
                     FWCI
                   </button>
                   <span className="config-sep">|</span>
-                  <span className="config-label">Papers</span>
+                  <span className="config-label">Other papers</span>
                   {btn(props.ghost, "Show", () => props.onGhost(true))}
                   {btn(!props.ghost, "Hide", () => props.onGhost(false))}
                 </>
