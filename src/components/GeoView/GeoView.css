@@ -142,10 +142,8 @@
 
 .aid-head {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--ink);
 }
 
@@ -228,17 +226,24 @@
 }
 
 .aid-domain-list {
+  position: relative;
   margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  transition: height 400ms ease;
 }
 
 .aid-domain-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  box-sizing: border-box;
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 1px 0;
+  transition: transform 450ms cubic-bezier(0.3, 0.7, 0.2, 1);
+  animation: aid-row-in 350ms ease both;
   font-family: var(--serif);
   font-size: 12.5px;
   color: var(--ink-dim);
@@ -571,6 +576,13 @@
   outline: none;
 }
 
+/* second line, indented to sit under the text after the arrow */
+.geo-back-region {
+  /* inline (not inline-block) so the button's underline also runs under this line */
+  display: inline;
+  padding-left: 1.3em;
+}
+
 .geo-back-arrow {
   display: inline-block;
   transition: transform 160ms ease;
@@ -583,6 +595,20 @@
 
 @media (prefers-reduced-motion: reduce) {
   .geo-back {
+    animation: none;
+  }
+}
+
+@keyframes aid-row-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aid-domain-row,
+  .aid-domain-list {
+    transition: none;
     animation: none;
   }
 }

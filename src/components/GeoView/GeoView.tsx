@@ -12,6 +12,7 @@ import { DOMAIN_LABELS, DOMAIN_ORDER, DOMAIN_SHADES, aggregateGeo, type GeoAggre
 import { dominantDomainOf, DOMAIN_COLORS_VIVID } from "../../lib/ternary";
 import nordicsGeoRaw from "../../data/nordicsGeo.json";
 import { fmtInt } from "../../lib/format";
+import { AnimatedNumber } from "../AnimatedNumber";
 import "./GeoView.css";
 
 // Reading order for the aid panel's per-domain sections — independent of
@@ -87,12 +88,27 @@ function rankFadeColor(hex: string, rank: number, total: number): string {
 type GeoGeometry = { type: string; coordinates: unknown };
 const NORDICS_GEO = nordicsGeoRaw as Record<string, GeoGeometry>;
 
+// Finer coastlines (Natural Earth 10m, ~430 KB) used only for the drilled-into country's outline. The Nordics-wide
+// view keeps the light outlines above — it draws every country at once — and the projection is always fitted to
+// them, so node positions don't depend on which set is loaded.
+let hiGeoCache: Record<string, GeoGeometry> | null = null;
+function loadHiGeo(): Promise<Record<string, GeoGeometry>> {
+  return import("../../data/nordicsGeoHi.json").then((m) => (hiGeoCache = m.default as Record<string, GeoGeometry>));
+}
+
 const VIEW_W = 1000;
 const VIEW_H = 700;
 const MARGIN_X = 90;
 const MARGIN_Y = 60;
 // Zooming between the Nordics and a country: how long the whole choreography takes. It is handed to the
 // stylesheet as --geo-ms, so GeoView.css follows it.
+// height of one ranked row in the aid panel (px); keep in sync with .aid-domain-row
+const AID_ROW_H = 22;
+// the aid panel updates top to bottom: header, then each domain block, then its rows in rank order
+const STAGE_BLOCK_MS = 220;
+const STAGE_ROW_MS = 90;
+const blockDelay = (d: number) => 120 + d * STAGE_BLOCK_MS;
+const rowDelay = (d: number, i: number) => blockDelay(d) + 120 + i * STAGE_ROW_MS;
 const GEO_ZOOM_MS = 1200;
 
 /** A Mercator fit as plain numbers: screen = translate + scale * unitProjection(point). */
@@ -190,7 +206,7 @@ function PieGlyph({
   /** Which per-domain breakdown to draw from — `slices` (papers, the map's
    * own default) or `citationSlices` (aid-panel overview when Geo is sized
    * by citations). */
-  slicesKey?: "slices" | "citationSlices";
+  slicesKey?: "slices" | "citationSlices" | "peopleSlices";
   /** Only wired up for the aid panel's own overview pie — hovering a slice
    * there should trigger the exact same highlight as hovering its row below
    * (see the aid-domain list). The map's per-country/university glyphs never
@@ -377,6 +393,16 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // screen — the whole Nordics GeometryCollection, or just the drilled-into
   // country — mirroring SPRINT 13's renderGeo (it recomputes the projection
   // per level rather than panning/zooming a fixed one).
+  const [hiGeo, setHiGeo] = useState<Record<string, GeoGeometry> | null>(hiGeoCache);
+  useEffect(() => {
+    if (!countryScope || hiGeo) return;
+    let alive = true;
+    loadHiGeo().then((g) => alive && setHiGeo(g));
+    return () => {
+      alive = false;
+    };
+  }, [countryScope, hiGeo]);
+
   const projection = useMemo(() => {
     const geom = countryScope
       ? NORDICS_GEO[countryScope]
@@ -569,6 +595,11 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
         communication: sum(countryNodes, (c) => c.agg.citationSlices.communication),
         sensing: sum(countryNodes, (c) => c.agg.citationSlices.sensing),
       },
+      peopleSlices: {
+        computing: sum(countryNodes, (c) => c.agg.peopleSlices.computing),
+        communication: sum(countryNodes, (c) => c.agg.peopleSlices.communication),
+        sensing: sum(countryNodes, (c) => c.agg.peopleSlices.sensing),
+      },
     }),
     [countryNodes, paperCounts],
   );
@@ -599,18 +630,27 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // too (both the head total and the per-domain breakdown below) so the
   // displayed figures match what's actually driving node size.
   const sizeByCitations = state.geoSizeMetric === "citations";
+  const sizeByPeople = state.geoSizeMetric === "people";
+  // which per-domain breakdown / unit word the aid panel shows for the current "Size by"
+  const panelSlicesKey = sizeByCitations ? "citationSlices" : sizeByPeople ? "peopleSlices" : "slices";
+  const panelUnit = sizeByCitations ? "citations" : sizeByPeople ? "authors" : "papers";
+  const panelNote = sizeByCitations
+    ? "Citations summed per author, so a co-authored work can count once for each co-author."
+    : sizeByPeople
+      ? "Each author is counted once, under their dominant domain, so the domains add up to the total."
+      : "Distinct papers where available; otherwise summed per author, so co-authored work can count more than once.";
 
   const panelDomainTop3 = useMemo(() => {
     const result = {} as Record<keyof DomainShares, { name: string; value: number }[]>;
     PANEL_DOMAIN_ORDER.forEach((k) => {
       result[k] = panelRows
-        .map((u) => ({ name: u.name, value: sizeByCitations ? u.agg.citationSlices[k] : u.agg.slices[k] }))
+        .map((u) => ({ name: u.name, value: u.agg[panelSlicesKey][k] }))
         .filter((row) => row.value > 0)
         .sort((a, b) => b.value - a.value)
         .slice(0, 3);
     });
     return result;
-  }, [panelRows, sizeByCitations]);
+  }, [panelRows, panelSlicesKey]);
 
   const panelDomainPeople = useMemo(() => {
     const counts = { computing: 0, communication: 0, sensing: 0 } as Record<keyof DomainShares, number>;
@@ -637,7 +677,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
             ? COUNTRY_ORDER.map((cc) => (
                 <path key={cc} className="geo-outline" data-cc={cc} d={path(NORDICS_GEO[cc] as never) ?? undefined} />
               ))
-            : <path className="geo-outline" data-cc={countryScope} d={path(NORDICS_GEO[countryScope] as never) ?? undefined} />}
+            : <path className="geo-outline" data-cc={countryScope} d={path((hiGeo?.[countryScope] ?? NORDICS_GEO[countryScope]) as never) ?? undefined} />}
         </g>
 
         {!countryScope ? (
@@ -807,16 +847,27 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
           <span className="geo-back-arrow" aria-hidden="true">
             ←
           </span>{" "}
-          Back to all Nordics
+          Back to
+          <br />
+          <span className="geo-back-region">New Nordics</span>
         </button>
       )}
 
       {panelAgg && (
         <div className="geo-aid-panel glass-panel">
           <div className="aid-head">{labelForScope(state.scope)}</div>
-          <div className="aid-sub">
-            {fmtInt(panelAgg.people)} people ·{" "}
-            {sizeByCitations ? `${fmtInt(panelAgg.citations)} citations` : `${fmtInt(panelAgg.papers)} papers`}
+          <div className="aid-sub" title={panelNote}>
+            {sizeByPeople ? (
+              <>
+                <AnimatedNumber value={panelAgg.people} /> authors
+              </>
+            ) : (
+              <>
+                <AnimatedNumber value={panelAgg.people} /> people ·{" "}
+                <AnimatedNumber value={sizeByCitations ? panelAgg.citations : panelAgg.papers} />{" "}
+                {sizeByCitations ? "citations" : "papers"}
+              </>
+            )}
           </div>
 
           <div className="aid-overview">
@@ -827,20 +878,20 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                   agg={panelAgg}
                   highlight={hoveredPanelDomain}
                   colors={DOMAIN_SHADES}
-                  slicesKey={sizeByCitations ? "citationSlices" : "slices"}
+                  slicesKey={panelSlicesKey}
                   onSliceHover={setHoveredPanelDomain}
                   onSliceLeave={() => setHoveredPanelDomain(null)}
                 />
               </g>
             </svg>
             <div className="aid-caption">
-              <div>Grey wedges show each domain's share of the {sizeByCitations ? "citations" : "papers"} here</div>
+              <div>Grey wedges show each domain's share of the {panelUnit} here</div>
               <div>Hover a domain below to pick it out in colour</div>
             </div>
           </div>
 
           <div className="aid-domains">
-            {PANEL_DOMAIN_ORDER.map((k) => (
+            {PANEL_DOMAIN_ORDER.map((k, d) => (
               <div
                 key={k}
                 className="aid-domain"
@@ -854,18 +905,31 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                     {DOMAIN_LABELS[k]}
                   </span>
                   <span className="aid-domain-count">
-                    {fmtInt(panelDomainPeople[k])} people ·{" "}
-                    {sizeByCitations
-                      ? `${fmtInt(panelAgg.citationSlices[k])} citations`
-                      : `${fmtInt(panelAgg.slices[k])} papers`}
+                    {sizeByPeople ? (
+                      <AnimatedNumber value={panelAgg.peopleSlices[k]} delay={blockDelay(d)} />
+                    ) : (
+                      <>
+                        <AnimatedNumber value={panelDomainPeople[k]} delay={blockDelay(d)} /> people ·{" "}
+                        <AnimatedNumber value={panelAgg[panelSlicesKey][k]} delay={blockDelay(d)} />
+                      </>
+                    )}{" "}
+                    {sizeByPeople ? "authors" : sizeByCitations ? "citations" : "papers"}
                   </span>
                 </div>
-                <div className="aid-domain-list">
+                {/* rows are positioned by rank and keyed by name, so a re-rank slides them to their new slot */}
+                <div className="aid-domain-list" style={{ height: panelDomainTop3[k].length * AID_ROW_H }}>
                   {panelDomainTop3[k].map((row, i) => (
-                    <div className="aid-domain-row" key={row.name}>
+                    <div className="aid-domain-row" key={row.name} style={{
+                        transform: `translateY(${i * AID_ROW_H}px)`,
+                        transitionDelay: `${rowDelay(d, i)}ms`,
+                        animationDelay: `${rowDelay(d, i)}ms`,
+                      }}
+                    >
                       <span className="rank">{i + 1}</span>
                       <span className="name">{row.name}</span>
-                      <span className="value">{fmtInt(row.value)}</span>
+                      <span className="value">
+                        <AnimatedNumber value={row.value} delay={rowDelay(d, i)} />
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -899,7 +963,9 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
             );
           })}
           <div className="geo-caveat">
-            {sizeByCitations
+            {sizeByPeople
+              ? "Authors in the corpus, each counted once."
+              : sizeByCitations
               ? hover.agg.citationsWindowed
                 ? "Citations from papers published in the selected window, summed per author — co-authored work may count more than once."
                 : "Summed corpus h-index across authors — an influence proxy, not a raw citation count."
