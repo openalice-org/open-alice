@@ -1007,6 +1007,16 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
       .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k));
   }
 
+  // A collaborator link from the details panel asks the map to pin + zoom to that person (once they are in view).
+  useEffect(() => {
+    if (!state.focusPersonId) return;
+    const p = people.find((pp) => pp.id === state.focusPersonId);
+    if (!p) return;
+    pinAndZoom(p);
+    dispatch({ type: "FOCUS_PERSON", id: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.focusPersonId, people]);
+
   const ax = dataset.meta.axes;
 
   return (

@@ -15,6 +15,7 @@ export interface AppState {
   search: string;
   searchOpen: boolean;
   pinnedPersonId: string | null;
+  focusPersonId: string | null; // one-shot request for the scatter map to pin + zoom to this person
   explorerPersonId: string | null; // person whose "See details" modal (profile + 3D paper explorer) is open
 }
 
@@ -112,6 +113,7 @@ function baseInitialState(): AppState {
     searchOpen: false,
     pinnedPersonId: null,
     explorerPersonId: null,
+    focusPersonId: null,
   };
 }
 
@@ -132,7 +134,8 @@ type Action =
   | { type: "SET_SEARCH"; query: string }
   | { type: "SET_SEARCH_OPEN"; open: boolean }
   | { type: "SET_PINNED"; id: string | null }
-  | { type: "OPEN_EXPLORER"; id: string | null };
+  | { type: "OPEN_EXPLORER"; id: string | null }
+  | { type: "FOCUS_PERSON"; id: string | null };
 
 // Views are keyed off mapMode alone now (List/Geo/Disciplines/Axes/Domains
 // are all lens options) — so a scope change has to carry mapMode along to
@@ -249,6 +252,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, searchOpen: action.open, search: action.open ? state.search : "" };
     case "SET_PINNED":
       return { ...state, pinnedPersonId: action.id };
+    case "FOCUS_PERSON":
+      return { ...state, focusPersonId: action.id, pinnedPersonId: action.id ?? state.pinnedPersonId, explorerPersonId: null };
     case "OPEN_EXPLORER":
       return { ...state, explorerPersonId: action.id };
     default:
