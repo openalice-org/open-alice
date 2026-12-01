@@ -34,6 +34,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
   const [mode, setMode] = useState<CubeMode>("papers");
   const [space, setSpace] = useState<CubeSpace>("triangle");
   const sizeBy: PaperSizeMetric = "citations"; // paper icons are sized by citations
+  const [domainColour, setDomainColour] = useState(true); // Topics space: tint papers by domain, or plain grey
   const ghost = true; // in the trajectory, the other papers stay visible as faint context
   const [range, setRange] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -150,6 +151,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
               space={space}
               frame={frame}
               ghost={ghost}
+              colorByDomain={space === "umap" ? domainColour : true} // in Domains the colour is the legend, always on
               highlights={highlights}
               view={view}
             />
@@ -159,6 +161,8 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
               space={space}
               onSpace={changeSpace}
               umapAvailable={umapAvailable}
+              domainColour={domainColour}
+              onDomainColour={setDomainColour}
             />
             {bounds && bounds[1] > bounds[0] && (
               <YearRuler

@@ -32,6 +32,8 @@ interface PaperCubeProps {
   frame: UmapFrame;
   /** Trajectory mode: keep the individual papers visible as faint context. */
   ghost: boolean;
+  /** Tint each paper (and the trajectory) by its domain mix; false = the plain paper grey. */
+  colorByDomain: boolean;
   /** Trajectory mode: the papers the line runs through, one per year (already year-filtered), oldest first. */
   highlights: PersonPaper[];
   /** Bump `n` to send the camera to the default view (n=0 applies instantly on mount). */
@@ -765,6 +767,7 @@ export default function PaperCube({
   space,
   frame,
   ghost,
+  colorByDomain,
   highlights,
   view,
 }: PaperCubeProps) {
@@ -1056,12 +1059,17 @@ export default function PaperCube({
         s.posByWid.set(p.wid, [x, y, z]);
         icons.h[i] = r * ICON_HEIGHT;
         icons.w[i] = r * ICON_HEIGHT * ICON_ASPECT;
-        col.setRGB(
-          cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
-          cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
-          cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,
-        );
-        front.setColorAt(i, col.lerp(PAPER_GREY, 1 - PAPER_TINT));
+        if (colorByDomain) {
+          col.setRGB(
+            cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
+            cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
+            cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,
+          );
+          col.lerp(PAPER_GREY, 1 - PAPER_TINT);
+        } else {
+          col.copy(PAPER_GREY);
+        }
+        front.setColorAt(i, col);
       });
       if (front.instanceColor) front.instanceColor.needsUpdate = true;
 
@@ -1115,7 +1123,7 @@ export default function PaperCube({
     }
     s.syncView();
     s.render();
-  }, [papers, yearMin, yearMax, sizeBy, mode, ghost, space, frame]);
+  }, [papers, yearMin, yearMax, sizeBy, mode, ghost, space, frame, colorByDomain]);
 
   // ---- trajectory: roots that grow up the axis through the person's highlight papers ----
   useEffect(() => {
@@ -1161,13 +1169,19 @@ export default function PaperCube({
         icons.pos.set(pts[i], 3 * i);
         icons.h[i] = r * ICON_HEIGHT;
         icons.w[i] = r * ICON_HEIGHT * ICON_ASPECT;
-        col.setRGB(
-          cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
-          cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
-          cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,
-        );
-        edgeCols.push(col.clone().lerp(ink, 0.3)); // a branch wears the colour of the paper it ends on
-        front.setColorAt(i, col.lerp(PAPER_GREY, 1 - HIGHLIGHT_TINT));
+        if (colorByDomain) {
+          col.setRGB(
+            cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
+            cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
+            cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,
+          );
+          edgeCols.push(col.clone().lerp(ink, 0.3)); // the line wears the colour of the papers it runs between
+          front.setColorAt(i, col.lerp(PAPER_GREY, 1 - HIGHLIGHT_TINT));
+        } else {
+          col.copy(PAPER_GREY);
+          edgeCols.push(col.clone().lerp(ink, 0.55)); // a plain, darker grey line so it still reads on the pale ground
+          front.setColorAt(i, col);
+        }
       });
       if (front.instanceColor) front.instanceColor.needsUpdate = true;
 
@@ -1225,7 +1239,7 @@ export default function PaperCube({
     }
     s.syncView();
     s.render();
-  }, [highlights, mode, sizeBy, yearMin, yearMax, space, frame]);
+  }, [highlights, mode, sizeBy, yearMin, yearMax, space, frame, colorByDomain]);
 
   // ---- selection marker --------------------------------------------------------
   useEffect(() => {

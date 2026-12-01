@@ -10,6 +10,9 @@ interface ExplorerControlsProps {
   onSpace: (s: CubeSpace) => void;
   /** False when this person's shard has no UMAP positions (the Topics space is then unavailable). */
   umapAvailable: boolean;
+  /** Topics space: tint the papers by domain (on) or show them in plain grey (off). */
+  domainColour: boolean;
+  onDomainColour: (on: boolean) => void;
 }
 
 const MODES: { key: CubeMode; label: string; icon: string }[] = [
@@ -104,6 +107,14 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
                   {o.label}
                 </button>
               ))}
+              {props.space === "umap" && (
+                <>
+                  <span className="config-sep">|</span>
+                  <span className="config-label">Domain colour</span>
+                  {btn(props.domainColour, "On", () => props.onDomainColour(true))}
+                  {btn(!props.domainColour, "Off", () => props.onDomainColour(false))}
+                </>
+              )}
             </Popout>
           )}
           <div
