@@ -10,7 +10,6 @@ interface ExplorerControlsProps {
   onSpace: (s: CubeSpace) => void;
   /** False when this person's shard has no UMAP positions (the Topics space is then unavailable). */
   umapAvailable: boolean;
-  onResetView: () => void;
 }
 
 const MODES: { key: CubeMode; label: string; icon: string }[] = [
@@ -47,10 +46,10 @@ function usePresence(open: boolean, exitMs = 200) {
 
 /**
  * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory), the space (Domains or
- * Topics) and the camera reset. (Popouts are portaled, same as the Rail's.)
+ * Topics). (Popouts are portaled, same as the Rail's.)
  */
 export default function ExplorerControls(props: ExplorerControlsProps) {
-  const { mode, onMode, onResetView } = props;
+  const { mode, onMode } = props;
   const [open, setOpen] = useState<"config" | null>(null);
   const cfgRef = useRef<HTMLDivElement>(null);
 
@@ -105,10 +104,6 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
                   {o.label}
                 </button>
               ))}
-              <span className="config-sep">|</span>
-              <button type="button" className="config-btn" onClick={onResetView}>
-                Reset view
-              </button>
             </Popout>
           )}
           <div

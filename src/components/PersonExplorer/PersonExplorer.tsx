@@ -71,6 +71,11 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
   }, [papers]);
 
   const [lo, hi] = range ?? bounds ?? [0, 0];
+
+  // the camera fits the papers on screen: refit when they load or the year window changes (a space switch refits itself)
+  useEffect(() => {
+    if (papers) resetView();
+  }, [papers, lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
   const yearCounts = useMemo(() => {
     const m = new Map<number, number>();
     for (const p of papers ?? []) if (p.year > 0) m.set(p.year, (m.get(p.year) ?? 0) + 1);
@@ -154,7 +159,6 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
               space={space}
               onSpace={changeSpace}
               umapAvailable={umapAvailable}
-              onResetView={resetView}
             />
             {bounds && bounds[1] > bounds[0] && (
               <YearRuler

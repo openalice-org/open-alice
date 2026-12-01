@@ -137,8 +137,46 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 
 const TARGET = new THREE.Vector3(0, HEIGHT / 2, 0);
-// a touch further back than a tight fit, so corner labels and the year chips have room
+// the viewing direction (and the field of view) of the home view; its distance is fitted to the papers
 const HOME = { offset: new THREE.Vector3(19, 7.5, 21.5), fov: 40 };
+
+/**
+ * Where the camera goes so that every paper on screen is in view: it looks at the middle of the papers'
+ * footprint and the whole time axis, from the home direction, backed off just far enough that the bounding
+ * sphere of that box fits the narrower of the two fields of view. With no papers it is the plain home view.
+ */
+function fitView(
+  papers: PersonPaper[],
+  space: CubeSpace,
+  frame: UmapFrame,
+  aspect: number,
+  fovDeg: number,
+): { target: THREE.Vector3; offset: THREE.Vector3 } {
+  if (!papers.length) return { target: TARGET.clone(), offset: HOME.offset.clone() };
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (const p of papers) {
+    const [x, z] = paperXZ(space, p, frame);
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  const pad = 1.2; // room for the paper icons and the labels around them
+  const w = Math.max(x1 - x0 + 2 * pad, 4);
+  const d = Math.max(z1 - z0 + 2 * pad, 4);
+  const radius = 0.5 * Math.sqrt(w * w + d * d + HEIGHT * HEIGHT);
+  const vfov = THREE.MathUtils.degToRad(fovDeg);
+  const half = Math.min(vfov, 2 * Math.atan(Math.tan(vfov / 2) * aspect)) / 2;
+  // never closer than 90 % of the home distance: a tight cluster should not blow the frame up past the stage
+  const dist = Math.min(150, Math.max(HOME.offset.length() * 0.9, (radius / Math.sin(half)) * 1.05));
+  return {
+    target: new THREE.Vector3((x0 + x1) / 2, HEIGHT / 2, (z0 + z1) / 2),
+    offset: HOME.offset.clone().setLength(dist),
+  };
+}
 
 /** Editorial label: letterspaced serif caps, no box. Optional paper halo keeps it legible over dots. */
 function labelSprite(text: string, color: string, scale = 1, italic = false): THREE.Sprite {
@@ -486,7 +524,6 @@ interface Anim {
   tPapers: number;
   space: CubeSpace;
   swapped: boolean;
-  shadow: THREE.InstancedMesh | null;
 }
 
 const unit = (x: number) => Math.min(1, Math.max(0, x));
@@ -509,7 +546,7 @@ function applyChromeAlpha(s: Scene3D) {
   });
 }
 
-/** Land everything: final positions and sizes, axes fully shown, trajectory back, shadows in. */
+/** Land everything: final positions and sizes, axes fully shown, trajectory back. */
 function finishAnim(s: Scene3D) {
   const a = s.anim;
   if (!a) return;
@@ -521,7 +558,6 @@ function finishAnim(s: Scene3D) {
   s.chromeAlpha = 1;
   applyChromeAlpha(s);
   s.traj.visible = true;
-  if (a.shadow) s.dots.add(a.shadow);
   s.anim = null;
   if (a.kind === "morph") s.regrow?.(); // the roots grow again in the new space
 }
@@ -607,6 +643,23 @@ function stepGrowth(s: Scene3D, now: number): boolean {
   return true;
 }
 
+/** A soft dark glow on the floor fading out to nothing: the ground "shadow" of both spaces. */
+function groundGlow(radius: number): THREE.Mesh {
+  const gc = document.createElement("canvas");
+  gc.width = gc.height = 256;
+  const gctx = gc.getContext("2d")!;
+  const grad = gctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, "rgba(24,24,22,0.16)");
+  grad.addColorStop(0.55, "rgba(24,24,22,0.06)");
+  grad.addColorStop(1, "rgba(24,24,22,0)");
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 256, 256);
+  return new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false }),
+  );
+}
+
 /** (Re)build the axes and frame for one space: the domain prism, or the Topics axis with its ground. */
 function buildChrome(s: Scene3D, space: CubeSpace, yearMin: number, yearMax: number) {
   const { chrome } = s;
@@ -623,19 +676,7 @@ function buildChrome(s: Scene3D, space: CubeSpace, yearMin: number, yearMax: num
   if (space === "umap") {
     // No box: a soft ground gradient fading out from the axis, and one vertical time axis through the
     // centre, with a small cross and a year chip per tick.
-    const gc = document.createElement("canvas");
-    gc.width = gc.height = 256;
-    const gctx = gc.getContext("2d")!;
-    const grad = gctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grad.addColorStop(0, "rgba(24,24,22,0.16)");
-    grad.addColorStop(0.55, "rgba(24,24,22,0.06)");
-    grad.addColorStop(1, "rgba(24,24,22,0)");
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, 256, 256);
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(GROUND_RADIUS, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false }),
-    );
+    const ground = groundGlow(GROUND_RADIUS);
     ground.position.y = 0.005;
     chrome.add(ground);
     chrome.add(bar(V([0, 0], 0), V([0, 0], HEIGHT), 0.02, inkMat));
@@ -659,6 +700,11 @@ function buildChrome(s: Scene3D, space: CubeSpace, yearMin: number, yearMax: num
 
   const corners = TRIANGLE;
   const n = corners.length;
+  // the same soft ground glow as the Topics space, centred under the prism and spilling a little past its edges
+  const cen = corners.reduce((acc, k) => [acc[0] + k[0] / corners.length, acc[1] + k[1] / corners.length] as XZ, [0, 0] as XZ);
+  const glow = groundGlow(GROUND_RADIUS * 1.3);
+  glow.position.set(cen[0], -0.03, cen[1]);
+  chrome.add(glow);
   // floor: each corner glows in its domain colour (it doubles as the legend)
   const floor = new THREE.BufferGeometry();
   const pastel = (col: THREE.Color) => col.clone().lerp(new THREE.Color(0xfbfbf9), 0.72);
@@ -756,6 +802,12 @@ export default function PaperCube({
     controls.screenSpacePanning = true;
     controls.minDistance = 4;
     controls.maxDistance = 160;
+    controls.maxPolarAngle = Math.PI / 2 - 0.1; // never look up at the floor from below (stops just above the horizon)
+    // panning cannot carry the view below the floor or far off the model either, so the papers are never lost
+    controls.addEventListener("change", () => {
+      const t = controls.target;
+      t.set(Math.min(SIDE, Math.max(-SIDE, t.x)), Math.min(HEIGHT, Math.max(0, t.y)), Math.min(SIDE, Math.max(-SIDE, t.z)));
+    });
 
     const chrome = new THREE.Group();
     const dots = new THREE.Group();
@@ -906,19 +958,20 @@ export default function PaperCube({
     if (!s) return;
     const goal = HOME;
     const { camera, controls } = s;
+    const fit = fitView(papers, space, frame, camera.aspect, goal.fov);
     const duration = view.n === 0 ? 0 : 700;
     const t0 = performance.now();
     const startTarget = controls.target.clone();
     const startFov = camera.fov;
     const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(startTarget));
-    const to = new THREE.Spherical().setFromVector3(goal.offset);
+    const to = new THREE.Spherical().setFromVector3(fit.offset);
     let dTheta = to.theta - from.theta;
     dTheta = ((((dTheta + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
     cancelAnimationFrame(animRaf.current);
     const step = (now: number) => {
       const k = duration === 0 ? 1 : Math.min(1, (now - t0) / duration);
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      controls.target.lerpVectors(startTarget, TARGET, e);
+      controls.target.lerpVectors(startTarget, fit.target, e);
       const sph = new THREE.Spherical(
         from.radius + (to.radius - from.radius) * e,
         from.phi + (to.phi - from.phi) * e,
@@ -933,7 +986,7 @@ export default function PaperCube({
       if (k < 1) animRaf.current = requestAnimationFrame(step);
     };
     step(t0);
-  }, [view]);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps -- refit only on request (the explorer bumps `view` when the papers or the window change)
 
   // ---- axes / frame: rebuilt when the year range changes (space switches are driven by the papers effect) ----
   useEffect(() => {
@@ -985,14 +1038,6 @@ export default function PaperCube({
         }),
         papers.length,
       );
-      // soft contact shadows on the floor, to read depth at a glance (Domains only)
-      const shadow = new THREE.InstancedMesh(
-        new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.07, depthWrite: false }),
-        papers.length,
-      );
-      shadow.renderOrder = -1;
-      const wantShadow = !ghosting && space !== "umap";
 
       let vmax = 0;
       for (const p of papers) vmax = Math.max(vmax, sizeValue(p, sizeBy));
@@ -1002,7 +1047,6 @@ export default function PaperCube({
         h: new Float32Array(papers.length),
         k: new Float32Array(papers.length).fill(1),
       };
-      const m4 = new THREE.Matrix4();
       const col = new THREE.Color();
       papers.forEach((p, i) => {
         const [x, y, z] = paperPoint(space, p, frame, yearMin, yearMax);
@@ -1012,8 +1056,6 @@ export default function PaperCube({
         s.posByWid.set(p.wid, [x, y, z]);
         icons.h[i] = r * ICON_HEIGHT;
         icons.w[i] = r * ICON_HEIGHT * ICON_ASPECT;
-        m4.makeScale(r * 1.1, 1, r * 1.1).setPosition(x, 0.015, z);
-        shadow.setMatrixAt(i, m4);
         col.setRGB(
           cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
           cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
@@ -1021,7 +1063,6 @@ export default function PaperCube({
         );
         front.setColorAt(i, col.lerp(PAPER_GREY, 1 - PAPER_TINT));
       });
-      shadow.instanceMatrix.needsUpdate = true;
       if (front.instanceColor) front.instanceColor.needsUpdate = true;
 
       // First appearance: grow in, oldest first. Space switch: glide from the old layout, oldest first.
@@ -1048,9 +1089,7 @@ export default function PaperCube({
           icons.pos.set(from);
         }
         for (let i = 0; i < n; i++) icons.k[i] = kind === "intro" || popIn[i] ? 0 : 1;
-        anim = { kind, t0: performance.now(), from, to, popIn, delay, tPapers: maxDelay + PAPER_DUR, space, swapped: false, shadow: wantShadow ? shadow : null };
-      } else if (wantShadow) {
-        s.dots.add(shadow);
+        anim = { kind, t0: performance.now(), from, to, popIn, delay, tPapers: maxDelay + PAPER_DUR, space, swapped: false };
       }
       placeIcons(front, icons, s.camera, s.controls.target);
       s.dots.add(front);
