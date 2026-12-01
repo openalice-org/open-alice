@@ -14,7 +14,7 @@
   max-height: min(560px, calc(100vh - 40px));
   display: flex;
   flex-direction: column;
-  background: rgba(255, 255, 255, 0.96);
+  background: #fdfdfb;
   border-radius: 18px;
   padding: 16px 18px;
   font-family: var(--sans);

@@ -21,10 +21,12 @@ export interface PersonPaper {
   /** Position on the global UMAP of work embeddings, each 0..1; null for shards built without it. */
   ux: number | null;
   uy: number | null;
+  /** Field-weighted citation impact from OpenAlex; null when unknown (shards built before it, or no value). */
+  fwci: number | null;
 }
 
 // ux/uy are per-mille ints (0..1000, -1 = none) and absent from shards built before the UMAP view.
-export type Row = [number, number, number, number, number, number, number, string, string, number?, number?];
+export type Row = [number, number, number, number, number, number, number, string, string, number?, number?, number?];
 type Shard = Record<string, Row[]>;
 
 const shardCache = new Map<number, Promise<Shard>>();
@@ -82,7 +84,7 @@ export function sharesSince(rows: Row[], fromYear: number): { s: number; cm: num
 
 export async function fetchPersonPapers(personId: string): Promise<PersonPaper[]> {
   const shard = await loadShard(shardOf(personId));
-  return (shard[personId] ?? []).map(([wid, year, citations, authors, s, cm, cp, title, doi, ux, uy]) => ({
+  return (shard[personId] ?? []).map(([wid, year, citations, authors, s, cm, cp, title, doi, ux, uy, fwci]) => ({
     wid,
     year,
     citations,
@@ -94,6 +96,7 @@ export async function fetchPersonPapers(personId: string): Promise<PersonPaper[]
     doi,
     ux: ux != null && ux >= 0 ? ux / 1000 : null,
     uy: uy != null && uy >= 0 ? uy / 1000 : null,
+    fwci: fwci != null && fwci >= 0 ? fwci : null,
   }));
 }
 

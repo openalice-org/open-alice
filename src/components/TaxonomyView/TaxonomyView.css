@@ -192,9 +192,7 @@
    hover cards is busy enough (arcs, mosaic, labels) that the default 14px
    blur/0.62 opacity leaves text hard to read. Scoped to this view only. */
 .tax-view .tooltip {
-  background: rgba(246, 244, 238, 0.88);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  background: #fdfdfb;
 }
 
 .tax-roster-empty {

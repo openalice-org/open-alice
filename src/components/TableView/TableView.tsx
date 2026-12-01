@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
@@ -7,6 +7,12 @@ import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
+import { DetailContext } from "./DetailContext";
+import { PaperFocusContext } from "../PersonExplorer/PaperFocusContext";
+import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
+
+// The full researcher view (profile + 3D paper explorer); loaded on first use, like in App.
+const PersonExplorer = lazy(() => import("../PersonExplorer/PersonExplorer"));
 
 interface TableViewProps {
   people: Person[]; // pre-filtered by App to the current scope (Nordics/country/university)
@@ -37,9 +43,146 @@ function shareOf(p: Person, k: DomainKey): number {
   return (k === "sensing" ? p.sensing_share : k === "communication" ? p.communication_share : p.computing_share) ?? 0;
 }
 
+type CorpusTab = "works" | "recent" | "collaborators" | "topics";
+const CORPUS_TABS: { key: CorpusTab; label: string }[] = [
+  { key: "works", label: "Most cited works" },
+  { key: "recent", label: "Most recent works" },
+  { key: "collaborators", label: "Top collaborators" },
+  { key: "topics", label: "Top topics" },
+];
+const LIST_SIZE = 5;
+// Remembered across people: the panel remounts per person, and hopping collaborator to collaborator should keep
+// the Top collaborators tab open.
+let lastCorpusTab: CorpusTab = "works";
+
+/** Small switchable list under "Example corpus works": most cited works, top collaborators, top OpenAlex topics. */
+function CorpusList({ person }: { person: Person }) {
+  const { state, dispatch } = useAppState();
+  const { collaborations, peopleById } = useContext(DetailContext);
+  const focus = useContext(PaperFocusContext);
+  const [tab, setTabState] = useState<CorpusTab>(lastCorpusTab);
+  const setTab = (t: CorpusTab) => {
+    lastCorpusTab = t;
+    setTabState(t);
+  };
+  const [papers, setPapers] = useState<PersonPaper[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if ((tab !== "works" && tab !== "recent") || papers || failed) return;
+    let alive = true;
+    fetchPersonPapers(person.id)
+      .then((p) => alive && setPapers(p))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [tab, papers, failed, person.id]);
+
+  // never leave a paper lit in the 3D view when the list goes away or changes
+  useEffect(() => () => focus.hover(null), [focus, tab, person.id]);
+
+  const topWorks = useMemo(() => {
+    if (!papers) return null;
+    const byCitations = (a: PersonPaper, b: PersonPaper) => b.citations - a.citations;
+    const sorted = [...papers].sort(tab === "recent" ? (a, b) => b.year - a.year || byCitations(a, b) : byCitations);
+    return sorted.slice(0, LIST_SIZE);
+  }, [papers, tab]);
+  const coauthors = useMemo(
+    () =>
+      (collaborations?.[person.id]?.top_coauthors ?? [])
+        .filter((c) => c.id !== person.id && c.name !== person.name)
+        .slice(0, LIST_SIZE),
+    [collaborations, person.id, person.name],
+  );
+  const topics = (person.topics ?? (person.topic ? [person.topic] : [])).slice(0, LIST_SIZE);
+
+  // Leave the explorer modal (if open), switch to the collaborator's scope, and pin them: the table scrolls to
+  // their row, the map views highlight them.
+  function goTo(id: string) {
+    const target = peopleById.get(id);
+    if (!target) return;
+    lastCorpusTab = "collaborators"; // the next person's panel opens on collaborators
+    if (target.university !== state.scope) dispatch({ type: "SET_SCOPE", scope: target.university });
+    // FOCUS_PERSON also closes the explorer modal and pins; the scatter map then zooms to the person
+    dispatch({ type: "FOCUS_PERSON", id });
+    if (state.mapMode === "list" || state.mapMode === "geo" || state.mapMode === "taxonomy") {
+      dispatch({ type: "FOCUS_PERSON", id: null }); // no scatter map to consume the request
+    }
+  }
+
+  let body;
+  if (tab === "works" || tab === "recent") {
+    if (failed) body = <div className="detail-empty">Could not load works</div>;
+    else if (!topWorks) body = <div className="detail-empty">Loading…</div>;
+    else if (!topWorks.length) body = <div className="detail-empty">No works available</div>;
+    else
+      body = (
+        <ul className="detail-works-list">
+          {topWorks.map((w) => (
+            <li key={w.wid} onMouseEnter={() => focus.hover(w.wid)} onMouseLeave={() => focus.hover(null)}>
+              <button type="button" className="detail-work-link detail-link-btn" onClick={() => focus.select(w.wid)}>
+                <RichTitle text={w.title} />
+              </button>
+              <span className="detail-work-meta">
+                {w.year} · {w.citations.toLocaleString()} {w.citations === 1 ? "citation" : "citations"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      );
+  } else if (tab === "collaborators") {
+    body = coauthors.length ? (
+      <ul className="detail-works-list">
+        {coauthors.map((c) => (
+          <li key={c.id}>
+            {peopleById.has(c.id) ? (
+              <button type="button" className="detail-work-link detail-link-btn" onClick={() => goTo(c.id)}>
+                {c.name}
+              </button>
+            ) : (
+              c.name
+            )}
+            <span className="detail-work-meta">{c.papers} shared papers</span>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div className="detail-empty">No collaborators available</div>
+    );
+  } else {
+    body = topics.length ? (
+      <ul className="detail-works-list">
+        {topics.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    ) : (
+      <div className="detail-empty">No topics available</div>
+    );
+  }
+
+  return (
+    <>
+      <select
+        className="detail-select"
+        value={tab}
+        onChange={(e) => setTab(e.target.value as CorpusTab)}
+        aria-label="What to list for this researcher"
+      >
+        {CORPUS_TABS.map((t) => (
+          <option key={t.key} value={t.key}>
+            {t.label}
+          </option>
+        ))}
+      </select>
+      {body}
+    </>
+  );
+}
+
 export function PersonDetail({ person, onExplore }: { person: Person; onExplore?: () => void }) {
   const dom = dominantDomainOf(person);
-  const titles = person.example_titles ?? [];
   const hasYearly = person.yearly && Object.keys(person.yearly).length >= 2;
   return (
     <div className="detail-panel">
@@ -60,6 +203,15 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
           <span>Total works</span>
           <b>{person.total_papers}</b>
         </div>
+        {person.current_institution && (
+          <div className="detail-line">
+            <span>Current institution</span>
+            <b>
+              {person.current_institution.name}
+              {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
+            </b>
+          </div>
+        )}
         <div className="detail-line">
           <span>Active years</span>
           <b>
@@ -92,20 +244,7 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
         )}
       </div>
       <div className="detail-col">
-        <div className="detail-section-label">
-          Example corpus works ({titles.length} of {person.quantum_papers})
-        </div>
-        {titles.length ? (
-          <ul className="detail-works-list">
-            {titles.map((t) => (
-              <li key={t}>
-                <RichTitle text={t} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="detail-empty">No example works available</div>
-        )}
+        <CorpusList person={person} />
       </div>
     </div>
   );
@@ -138,6 +277,25 @@ export default function TableView({ people }: TableViewProps) {
   const [sortKey, setSortKey] = useState<SortKey>("quantum_papers");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(0);
+
+  // Bring a freshly opened row to the top of the table, just under the sticky header, so the whole view is on
+  // screen. The previously opened row collapses over ~0.28s and shifts everything below it, so the scroll is
+  // aligned again once that has finished.
+  useEffect(() => {
+    if (!state.pinnedPersonId) return;
+    const id = state.pinnedPersonId;
+    const align = () => {
+      const row = document.querySelector<HTMLElement>(`[data-person-row="${CSS.escape(id)}"]`);
+      const box = row?.closest<HTMLElement>(".table-scroll");
+      if (!row || !box) return;
+      const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head;
+      box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    };
+    align();
+    const t = window.setTimeout(align, 320);
+    return () => window.clearTimeout(t);
+  }, [state.pinnedPersonId]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -217,6 +375,7 @@ export default function TableView({ people }: TableViewProps) {
                   <Fragment key={p.id}>
                     <tr
                       className={expanded ? "pinned-row" : ""}
+                      data-person-row={p.id}
                       onClick={() => dispatch({ type: "SET_PINNED", id: expanded ? null : p.id })}
                     >
                       <td>{p.name}</td>
@@ -228,7 +387,17 @@ export default function TableView({ people }: TableViewProps) {
                       <td colSpan={COLUMNS.length}>
                         <div className={"detail-collapse" + (expanded ? " expanded" : "")}>
                           <div className="detail-collapse-inner">
-                            <PersonDetail person={p} onExplore={() => dispatch({ type: "OPEN_EXPLORER", id: p.id })} />
+                            {expanded && (
+                              <Suspense fallback={<div className="detail-empty">Loading…</div>}>
+                                <PersonExplorer
+                                  key={p.id}
+                                  embedded
+                                  person={p}
+                                  detail={<PersonDetail person={p} />}
+                                  onClose={() => dispatch({ type: "SET_PINNED", id: null })}
+                                />
+                              </Suspense>
+                            )}
                           </div>
                         </div>
                       </td>

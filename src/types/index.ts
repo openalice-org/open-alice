@@ -23,6 +23,8 @@ export interface Person {
   communication_share?: number | null;
   computing_share?: number | null;
   example_titles?: string[];
+  /** The person's top OpenAlex topics (most prevalent first). */
+  topics?: string[];
   /** Per-year {papers, citations} over quantum-corpus papers only, keyed by
    * year as a string (e.g. "2021"). Optional and possibly absent/empty —
    * added after the initial schema, so data built before this field existed
@@ -38,6 +40,12 @@ export interface Person {
    * (experiments/dedup-splink) — the same real person had been split across
    * several OpenAlex author profiles. Present only on a merged record. */
   merged_from?: string[];
+  /** Where the researcher is active NOW: the last known institution on their OpenAlex profile
+   * (open-alice-data, `make author-facts`). Can differ from `institution`, which is where the
+   * papers in our corpus were written, so it is shown next to it and never used for the maps. */
+  current_institution?: { id: string; name: string; country: string | null; type: string | null } | null;
+  /** The real number of works on the OpenAlex profile; `total_papers` carries the same value. */
+  openalex_works_count?: number | null;
 }
 
 export interface PatentRecord {
