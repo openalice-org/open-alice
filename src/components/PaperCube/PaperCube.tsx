@@ -25,6 +25,11 @@ interface PaperCubeProps {
   yearMax: number;
   sizeBy: PaperSizeMetric;
   selectedWid: number | null;
+  /** A paper the pointer is over elsewhere (the researcher panel's lists): drawn in front and larger. */
+  hoverWid?: number | null;
+  /** Screen position (px, relative to this view) of the selected paper, or null when none is shown. Called whenever the
+   * camera moves or the selection changes, so a callout can follow the paper. */
+  onAnchor?: (a: { x: number; y: number } | null) => void;
   onSelect: (wid: number | null) => void;
   mode: CubeMode;
   space: CubeSpace;
@@ -45,6 +50,7 @@ const SIDE = 10;
 const HEIGHT = 10;
 const R_MIN = 0.09;
 const R_MAX = 0.42;
+const HOVER_SCALE = 1.7; // a paper hovered in the researcher panel is drawn this much larger
 const GHOST_SCALE = 0.5; // paper icons shrink to this fraction behind the roots
 const GHOST_ALPHA = 0.28;
 const HIGHLIGHT_SCALE = 1.3; // highlight pages are a little bigger than the ghosts behind them
@@ -480,6 +486,9 @@ interface Scene3D {
   nodes: THREE.InstancedMesh | null;
   traj: THREE.Group;
   halo: THREE.Sprite;
+  /** A paper hovered in the researcher panel, redrawn on top of the others and larger. */
+  hover: THREE.Sprite;
+  hoverWid: number | null;
   render: () => void;
   /** Materials that fade as the camera rises toward a top-down view (set by the dots effect). */
   /** Crossfade the year chips between faces, and fade the dots, for the current camera angle. */
@@ -677,7 +686,7 @@ function buildChrome(s: Scene3D, space: CubeSpace, yearMin: number, yearMax: num
 
   if (space === "umap") {
     // No box: a soft ground gradient fading out from the axis, and one vertical time axis through the
-    // centre, with a small cross and a year chip per tick.
+    // centre, with a small cross per tick and a single year chip at the bottom.
     const ground = groundGlow(GROUND_RADIUS);
     ground.position.y = 0.005;
     chrome.add(ground);
@@ -691,10 +700,11 @@ function buildChrome(s: Scene3D, space: CubeSpace, yearMin: number, yearMax: num
           faintMat,
         ),
       );
-      const lbl = chipSprite(String(yr));
-      lbl.position.set(0.9, y, 0); // no userData.face: syncView leaves it alone, so it stays visible from every angle
-      chrome.add(lbl);
     }
+    // one year chip, at the foot of the axis (the earliest year); the crosses above mark the other years
+    const lbl = chipSprite(String(yearMin));
+    lbl.position.set(0.9, 0, 0); // no userData.face: syncView leaves it alone, so it stays visible from every angle
+    chrome.add(lbl);
     s.chromeSpace = space;
     applyChromeAlpha(s);
     return;
@@ -762,6 +772,8 @@ export default function PaperCube({
   yearMax,
   sizeBy,
   selectedWid,
+  hoverWid = null,
+  onAnchor,
   onSelect,
   mode,
   space,
@@ -773,6 +785,8 @@ export default function PaperCube({
 }: PaperCubeProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const s3 = useRef<Scene3D | null>(null);
+  const onAnchorRef = useRef(onAnchor);
+  onAnchorRef.current = onAnchor;
   const papersRef = useRef<PersonPaper[]>([]);
   const onSelectRef = useRef(onSelect);
   const highlightsRef = useRef<PersonPaper[]>([]);
@@ -832,6 +846,12 @@ export default function PaperCube({
     scene.add(halo);
     halo.visible = false;
 
+    const hoverMat = new THREE.SpriteMaterial({ map: undefined, depthTest: false, transparent: true, alphaTest: 0.02 });
+    const hoverSprite = new THREE.Sprite(hoverMat);
+    hoverSprite.renderOrder = 8; // above the paper icons, below the selection ring and the labels
+    hoverSprite.visible = false;
+    scene.add(hoverSprite);
+
     let raf = 0;
     const render = () => {
       if (raf) return;
@@ -845,10 +865,59 @@ export default function PaperCube({
     const setSpace = (sp: CubeSpace) => {
       faces = facesOf(sp);
     };
+    const hoverM = new THREE.Matrix4();
+    const hoverPos = new THREE.Vector3();
+    const hoverScl = new THREE.Vector3();
+    const hoverCol = new THREE.Color();
+    // put the hovered paper's twin on top of the icon it mirrors, bigger and fully opaque
+    const placeHover = (sc: Scene3D) => {
+      let mesh: THREE.InstancedMesh | null = null;
+      let i = -1;
+      if (sc.hoverWid != null) {
+        if (sc.nodes) {
+          i = highlightsRef.current.findIndex((p) => p.wid === sc.hoverWid);
+          if (i >= 0) mesh = sc.nodes;
+        }
+        if (!mesh && sc.points) {
+          i = papersRef.current.findIndex((p) => p.wid === sc.hoverWid);
+          if (i >= 0) mesh = sc.points;
+        }
+      }
+      if (!mesh || i < 0) {
+        sc.hover.visible = false;
+        return;
+      }
+      mesh.getMatrixAt(i, hoverM);
+      hoverM.decompose(hoverPos, new THREE.Quaternion(), hoverScl);
+      sc.hover.position.copy(hoverPos);
+      sc.hover.scale.set(hoverScl.x * HOVER_SCALE, hoverScl.y * HOVER_SCALE, 1);
+      const mat = sc.hover.material as THREE.SpriteMaterial;
+      mat.map = sc.paperTex;
+      if (mesh.instanceColor) {
+        mesh.getColorAt(i, hoverCol);
+        mat.color.copy(hoverCol);
+      } else {
+        mat.color.set(0xffffff);
+      }
+      mat.needsUpdate = true;
+      sc.hover.visible = true;
+    };
     const syncView = () => {
       const sc = s3.current;
       if (sc?.points && sc.icons) placeIcons(sc.points, sc.icons, camera, controls.target);
       if (sc?.nodes && sc.hIcons) placeIcons(sc.nodes, sc.hIcons, camera, controls.target);
+      if (sc) placeHover(sc);
+      if (sc && onAnchorRef.current) {
+        if (sc.halo.visible) {
+          camera.updateMatrixWorld(); // project() reads matrixWorldInverse, which is otherwise refreshed only at render time
+          const v = sc.halo.position.clone().project(camera);
+          const w = renderer.domElement.clientWidth;
+          const h = renderer.domElement.clientHeight;
+          onAnchorRef.current({ x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h });
+        } else {
+          onAnchorRef.current(null);
+        }
+      }
       if (sc) sc.rootK.value = zoomK(camera, controls.target);
       const dx = camera.position.x - controls.target.x;
       const dy = camera.position.y - controls.target.y;
@@ -882,9 +951,7 @@ export default function PaperCube({
       renderer.domElement.style.width = `${w}px`;
       renderer.domElement.style.height = `${h}px`;
       camera.aspect = w / h;
-      // centre the scene in the free band between the Views panel (left) and the year ruler (right)
-      if (w > 900) camera.setViewOffset(w, h, -24, 0, w, h);
-      else camera.clearViewOffset();
+      camera.clearViewOffset();
       camera.updateProjectionMatrix();
       render();
     };
@@ -930,7 +997,7 @@ export default function PaperCube({
     const ramp = toonRamp();
     const paperTex = paperTexture();
     s3.current = {
-      renderer, scene, camera, controls, chrome, dots, ramp, paperTex, icons: null, points: null, nodes: null, traj, halo,
+      renderer, scene, camera, controls, chrome, dots, ramp, paperTex, icons: null, points: null, nodes: null, traj, halo, hover: hoverSprite, hoverWid: null,
       render, syncView, setSpace,
       chromeSpace: "triangle", chromeAlpha: 1, dotsSpace: "triangle", posByWid: new Map(), introDone: false,
       years: [0, 1], anim: null, hIcons: null, rootK: { value: 1 }, growth: null, regrow: null, trajMode: "papers",
@@ -1261,8 +1328,18 @@ export default function PaperCube({
       s.halo.scale.setScalar(scl.y * 1.35); // paper icons are tall quads: scale.y is the height
       s.halo.visible = true;
     }
+    s.syncView(); // re-emit the callout anchor for the new selection
     s.render();
   }, [selectedWid, mode, highlights, papers, yearMin, yearMax, sizeBy, ghost, space, frame]);
+
+  // ---- hover from the researcher panel -----------------------------------------
+  useEffect(() => {
+    const s = s3.current;
+    if (!s) return;
+    s.hoverWid = hoverWid;
+    s.syncView();
+    s.render();
+  }, [hoverWid]);
 
   return <div className="paper-cube" ref={hostRef} />;
 }
