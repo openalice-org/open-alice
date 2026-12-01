@@ -1,132 +1,132 @@
 {
   "by_country": {
-    "DK": 22096,
-    "EE": 1555,
-    "FI": 13377,
-    "IS": 1156,
-    "LT": 2512,
-    "LV": 1252,
-    "NO": 9357,
-    "SE": 35655
+    "DK": 22255,
+    "EE": 1560,
+    "FI": 13527,
+    "IS": 1170,
+    "LT": 2518,
+    "LV": 1259,
+    "NO": 9405,
+    "SE": 35891
   },
   "by_institution": {
-    "Aalborg University": 681,
-    "Aalto University": 3215,
-    "Aarhus University": 5091,
-    "Center for Physical Sciences and Technology": 607,
-    "Chalmers": 6065,
+    "Aalborg University": 689,
+    "Aalto University": 3269,
+    "Aarhus University": 5108,
+    "Center for Physical Sciences and Technology": 612,
+    "Chalmers": 6129,
     "Copenhagen Business School (CBS)": 16,
-    "Gothenburg": 2105,
+    "Gothenburg": 2114,
     "IT University of Copenhagen": 53,
-    "KTH": 6609,
+    "KTH": 6654,
     "Karolinska Institutet": 290,
     "Kaunas University of Technology": 347,
-    "LUT University": 230,
-    "Link\u00f6ping University": 3038,
-    "Lund": 8830,
+    "LUT University": 231,
+    "Link\u00f6ping University": 3050,
+    "Lund": 8867,
     "Nord University": 5,
-    "Nordita": 1720,
+    "Nordita": 1728,
     "Norwegian University of Life Sciences (NMBU)": 206,
-    "Norwegian University of Science and Technology (NTNU)": 2907,
-    "OsloMet \u2013 Oslo Metropolitan University": 174,
+    "Norwegian University of Science and Technology (NTNU)": 2934,
+    "OsloMet \u2013 Oslo Metropolitan University": 175,
     "Reykjav\u00edk University": 160,
     "Riga Technical University": 204,
     "Roskilde University": 239,
-    "Stockholm University": 5082,
+    "Stockholm University": 5132,
     "Tallinn University of Technology": 273,
-    "Tampere University": 515,
-    "Technical University of Denmark (DTU)": 5009,
+    "Tampere University": 526,
+    "Technical University of Denmark (DTU)": 5061,
     "UiT The Arctic University of Norway": 421,
-    "Ume\u00e5 University": 1141,
+    "Ume\u00e5 University": 1147,
     "University of Agder (UiA)": 87,
     "University of Akureyri": 1,
-    "University of Bergen (UiB)": 1798,
-    "University of Copenhagen": 10087,
+    "University of Bergen (UiB)": 1801,
+    "University of Copenhagen": 10170,
     "University of Eastern Finland": 462,
-    "University of Helsinki": 5330,
-    "University of Iceland": 1087,
+    "University of Helsinki": 5368,
+    "University of Iceland": 1101,
     "University of Inland Norway": 1,
-    "University of Jyv\u00e4skyl\u00e4": 3234,
+    "University of Jyv\u00e4skyl\u00e4": 3265,
     "University of Lapland": 1,
-    "University of Latvia": 1094,
-    "University of Oslo (UiO)": 4090,
-    "University of South-Eastern Norway (USN)": 87,
-    "University of Southern Denmark": 2056,
-    "University of Stavanger (UiS)": 385,
-    "University of Tartu": 1309,
-    "University of Turku": 1453,
+    "University of Latvia": 1101,
+    "University of Oslo (UiO)": 4104,
+    "University of South-Eastern Norway (USN)": 91,
+    "University of Southern Denmark": 2066,
+    "University of Stavanger (UiS)": 386,
+    "University of Tartu": 1314,
+    "University of Turku": 1476,
     "University of Vaasa": 44,
-    "Uppsala University": 6802,
-    "Vilnius University": 1850,
-    "\u00c5bo Akademi University": 338
+    "Uppsala University": 6833,
+    "Vilnius University": 1852,
+    "\u00c5bo Akademi University": 339
   },
   "domain_by_country": {
     "DK": {
-      "communication": 5616,
-      "computing": 6833,
-      "sensing": 6800
+      "communication": 5684,
+      "computing": 6876,
+      "sensing": 6855
     },
     "EE": {
-      "communication": 387,
-      "computing": 357,
-      "sensing": 627
+      "communication": 386,
+      "computing": 359,
+      "sensing": 631
     },
     "FI": {
-      "communication": 3284,
-      "computing": 4186,
-      "sensing": 4038
+      "communication": 3314,
+      "computing": 4258,
+      "sensing": 4091
     },
     "IS": {
-      "communication": 254,
+      "communication": 260,
       "computing": 549,
-      "sensing": 226
+      "sensing": 234
     },
     "LT": {
-      "communication": 502,
+      "communication": 497,
       "computing": 834,
-      "sensing": 993
+      "sensing": 1004
     },
     "LV": {
-      "communication": 255,
-      "computing": 449,
-      "sensing": 419
+      "communication": 256,
+      "computing": 453,
+      "sensing": 421
     },
     "NO": {
-      "communication": 2302,
-      "computing": 2709,
-      "sensing": 3023
+      "communication": 2307,
+      "computing": 2724,
+      "sensing": 3052
     },
     "SE": {
-      "communication": 8286,
-      "computing": 12199,
-      "sensing": 10872
+      "communication": 8337,
+      "computing": 12290,
+      "sensing": 10970
     }
   },
   "domain_by_institution": {
     "Aalborg University": {
-      "communication": 158,
-      "computing": 206,
-      "sensing": 206
+      "communication": 161,
+      "computing": 210,
+      "sensing": 207
     },
     "Aalto University": {
-      "communication": 507,
-      "computing": 1339,
-      "sensing": 900
+      "communication": 512,
+      "computing": 1370,
+      "sensing": 919
     },
     "Aarhus University": {
-      "communication": 1068,
+      "communication": 1072,
       "computing": 1690,
-      "sensing": 1789
+      "sensing": 1802
     },
     "Center for Physical Sciences and Technology": {
-      "communication": 111,
-      "computing": 235,
-      "sensing": 226
+      "communication": 109,
+      "computing": 239,
+      "sensing": 229
     },
     "Chalmers": {
-      "communication": 1113,
-      "computing": 2313,
-      "sensing": 1846
+      "communication": 1123,
+      "computing": 2347,
+      "sensing": 1868
     },
     "Copenhagen Business School (CBS)": {
       "communication": 8,
@@ -134,9 +134,9 @@
       "sensing": 0
     },
     "Gothenburg": {
-      "communication": 318,
-      "computing": 879,
-      "sensing": 678
+      "communication": 320,
+      "computing": 882,
+      "sensing": 683
     },
     "IT University of Copenhagen": {
       "communication": 16,
@@ -144,9 +144,9 @@
       "sensing": 7
     },
     "KTH": {
-      "communication": 1735,
-      "computing": 1952,
-      "sensing": 2112
+      "communication": 1747,
+      "computing": 1966,
+      "sensing": 2131
     },
     "Karolinska Institutet": {
       "communication": 42,
@@ -154,24 +154,24 @@
       "sensing": 133
     },
     "Kaunas University of Technology": {
-      "communication": 121,
-      "computing": 121,
+      "communication": 122,
+      "computing": 120,
       "sensing": 73
     },
     "LUT University": {
       "communication": 20,
-      "computing": 82,
+      "computing": 83,
       "sensing": 98
     },
     "Link\u00f6ping University": {
-      "communication": 441,
-      "computing": 1513,
-      "sensing": 834
+      "communication": 443,
+      "computing": 1517,
+      "sensing": 840
     },
     "Lund": {
-      "communication": 2295,
-      "computing": 2971,
-      "sensing": 2862
+      "communication": 2299,
+      "computing": 2988,
+      "sensing": 2879
     },
     "Nord University": {
       "communication": 0,
@@ -179,9 +179,9 @@
       "sensing": 1
     },
     "Nordita": {
-      "communication": 492,
-      "computing": 527,
-      "sensing": 393
+      "communication": 494,
+      "computing": 529,
+      "sensing": 397
     },
     "Norwegian University of Life Sciences (NMBU)": {
       "communication": 43,
@@ -189,13 +189,13 @@
       "sensing": 140
     },
     "Norwegian University of Science and Technology (NTNU)": {
-      "communication": 450,
-      "computing": 1058,
-      "sensing": 1004
+      "communication": 456,
+      "computing": 1066,
+      "sensing": 1017
     },
     "OsloMet \u2013 Oslo Metropolitan University": {
       "communication": 40,
-      "computing": 62,
+      "computing": 63,
       "sensing": 39
     },
     "Reykjav\u00edk University": {
@@ -204,19 +204,19 @@
       "sensing": 19
     },
     "Riga Technical University": {
-      "communication": 53,
+      "communication": 52,
       "computing": 41,
-      "sensing": 81
+      "sensing": 82
     },
     "Roskilde University": {
       "communication": 25,
-      "computing": 36,
-      "sensing": 149
+      "computing": 35,
+      "sensing": 150
     },
     "Stockholm University": {
-      "communication": 1562,
-      "computing": 1478,
-      "sensing": 1355
+      "communication": 1578,
+      "computing": 1495,
+      "sensing": 1372
     },
     "Tallinn University of Technology": {
       "communication": 54,
@@ -224,24 +224,24 @@
       "sensing": 98
     },
     "Tampere University": {
-      "communication": 138,
-      "computing": 165,
-      "sensing": 120
+      "communication": 143,
+      "computing": 172,
+      "sensing": 123
     },
     "Technical University of Denmark (DTU)": {
-      "communication": 1277,
-      "computing": 1653,
-      "sensing": 1558
+      "communication": 1310,
+      "computing": 1661,
+      "sensing": 1572
     },
     "UiT The Arctic University of Norway": {
-      "communication": 37,
+      "communication": 38,
       "computing": 241,
       "sensing": 90
     },
     "Ume\u00e5 University": {
-      "communication": 239,
-      "computing": 242,
-      "sensing": 511
+      "communication": 240,
+      "computing": 245,
+      "sensing": 513
     },
     "University of Agder (UiA)": {
       "communication": 15,
@@ -255,13 +255,13 @@
     },
     "University of Bergen (UiB)": {
       "communication": 823,
-      "computing": 254,
-      "sensing": 501
+      "computing": 253,
+      "sensing": 505
     },
     "University of Copenhagen": {
-      "communication": 2757,
-      "computing": 2958,
-      "sensing": 2914
+      "communication": 2785,
+      "computing": 2994,
+      "sensing": 2937
     },
     "University of Eastern Finland": {
       "communication": 48,
@@ -269,54 +269,54 @@
       "sensing": 219
     },
     "University of Helsinki": {
-      "communication": 1768,
-      "computing": 1386,
-      "sensing": 1485
+      "communication": 1780,
+      "computing": 1396,
+      "sensing": 1501
     },
     "University of Iceland": {
-      "communication": 244,
+      "communication": 250,
       "computing": 505,
-      "sensing": 215
+      "sensing": 223
     },
     "University of Jyv\u00e4skyl\u00e4": {
-      "communication": 820,
-      "computing": 1125,
-      "sensing": 948
+      "communication": 823,
+      "computing": 1143,
+      "sensing": 958
     },
     "University of Latvia": {
-      "communication": 215,
-      "computing": 419,
-      "sensing": 356
+      "communication": 217,
+      "computing": 423,
+      "sensing": 357
     },
     "University of Oslo (UiO)": {
-      "communication": 1149,
-      "computing": 1042,
-      "sensing": 1374
+      "communication": 1147,
+      "computing": 1049,
+      "sensing": 1383
     },
     "University of South-Eastern Norway (USN)": {
       "communication": 19,
       "computing": 10,
-      "sensing": 37
+      "sensing": 41
     },
     "University of Southern Denmark": {
-      "communication": 509,
-      "computing": 739,
-      "sensing": 576
+      "communication": 512,
+      "computing": 741,
+      "sensing": 581
     },
     "University of Stavanger (UiS)": {
       "communication": 80,
-      "computing": 168,
-      "sensing": 66
+      "computing": 167,
+      "sensing": 68
     },
     "University of Tartu": {
-      "communication": 340,
-      "computing": 293,
-      "sensing": 542
+      "communication": 339,
+      "computing": 295,
+      "sensing": 546
     },
     "University of Turku": {
-      "communication": 393,
-      "computing": 299,
-      "sensing": 525
+      "communication": 395,
+      "computing": 309,
+      "sensing": 536
     },
     "University of Vaasa": {
       "communication": 6,
@@ -324,149 +324,149 @@
       "sensing": 10
     },
     "Uppsala University": {
-      "communication": 1623,
-      "computing": 2360,
-      "sensing": 1960
+      "communication": 1629,
+      "computing": 2368,
+      "sensing": 1978
     },
     "Vilnius University": {
-      "communication": 338,
-      "computing": 599,
-      "sensing": 791
+      "communication": 333,
+      "computing": 597,
+      "sensing": 800
     },
     "\u00c5bo Akademi University": {
       "communication": 40,
-      "computing": 131,
+      "computing": 132,
       "sensing": 119
     }
   },
   "last10": {
     "by_country": {
-      "DK": 8452,
-      "EE": 650,
-      "FI": 5481,
-      "IS": 652,
-      "LT": 1138,
-      "LV": 574,
-      "NO": 3678,
-      "SE": 12508
+      "DK": 8576,
+      "EE": 655,
+      "FI": 5563,
+      "IS": 658,
+      "LT": 1141,
+      "LV": 578,
+      "NO": 3708,
+      "SE": 12640
     },
     "by_institution": {
-      "Aalborg University": 307,
-      "Aalto University": 2020,
-      "Aarhus University": 1944,
-      "Center for Physical Sciences and Technology": 334,
-      "Chalmers": 2020,
+      "Aalborg University": 312,
+      "Aalto University": 2058,
+      "Aarhus University": 1952,
+      "Center for Physical Sciences and Technology": 336,
+      "Chalmers": 2059,
       "Copenhagen Business School (CBS)": 15,
-      "Gothenburg": 715,
+      "Gothenburg": 718,
       "IT University of Copenhagen": 52,
-      "KTH": 2683,
+      "KTH": 2707,
       "Karolinska Institutet": 116,
       "Kaunas University of Technology": 250,
-      "LUT University": 140,
-      "Link\u00f6ping University": 874,
-      "Lund": 2858,
+      "LUT University": 141,
+      "Link\u00f6ping University": 882,
+      "Lund": 2883,
       "Nord University": 5,
-      "Nordita": 599,
+      "Nordita": 604,
       "Norwegian University of Life Sciences (NMBU)": 201,
-      "Norwegian University of Science and Technology (NTNU)": 1099,
-      "OsloMet \u2013 Oslo Metropolitan University": 150,
+      "Norwegian University of Science and Technology (NTNU)": 1115,
+      "OsloMet \u2013 Oslo Metropolitan University": 151,
       "Reykjav\u00edk University": 95,
       "Riga Technical University": 137,
       "Roskilde University": 61,
-      "Stockholm University": 2428,
+      "Stockholm University": 2459,
       "Tallinn University of Technology": 117,
-      "Tampere University": 504,
-      "Technical University of Denmark (DTU)": 2210,
-      "UiT The Arctic University of Norway": 195,
-      "Ume\u00e5 University": 227,
+      "Tampere University": 515,
+      "Technical University of Denmark (DTU)": 2258,
+      "UiT The Arctic University of Norway": 196,
+      "Ume\u00e5 University": 228,
       "University of Agder (UiA)": 56,
       "University of Bergen (UiB)": 593,
-      "University of Copenhagen": 3308,
+      "University of Copenhagen": 3370,
       "University of Eastern Finland": 217,
-      "University of Helsinki": 1437,
-      "University of Iceland": 597,
+      "University of Helsinki": 1448,
+      "University of Iceland": 603,
       "University of Inland Norway": 1,
-      "University of Jyv\u00e4skyl\u00e4": 1369,
+      "University of Jyv\u00e4skyl\u00e4": 1386,
       "University of Lapland": 1,
-      "University of Latvia": 465,
-      "University of Oslo (UiO)": 1350,
-      "University of South-Eastern Norway (USN)": 83,
-      "University of Southern Denmark": 1058,
-      "University of Stavanger (UiS)": 329,
-      "University of Tartu": 539,
-      "University of Turku": 486,
+      "University of Latvia": 469,
+      "University of Oslo (UiO)": 1358,
+      "University of South-Eastern Norway (USN)": 87,
+      "University of Southern Denmark": 1068,
+      "University of Stavanger (UiS)": 330,
+      "University of Tartu": 544,
+      "University of Turku": 497,
       "University of Vaasa": 21,
-      "Uppsala University": 2813,
-      "Vilnius University": 708,
+      "Uppsala University": 2832,
+      "Vilnius University": 710,
       "\u00c5bo Akademi University": 61
     },
     "domain_by_country": {
       "DK": {
-        "communication": 2342,
-        "computing": 2896,
-        "sensing": 2059
+        "communication": 2393,
+        "computing": 2944,
+        "sensing": 2091
       },
       "EE": {
-        "communication": 248,
-        "computing": 108,
-        "sensing": 192
+        "communication": 249,
+        "computing": 110,
+        "sensing": 194
       },
       "FI": {
-        "communication": 1262,
-        "computing": 1873,
-        "sensing": 1395
+        "communication": 1277,
+        "computing": 1922,
+        "sensing": 1419
       },
       "IS": {
-        "communication": 147,
+        "communication": 150,
         "computing": 312,
-        "sensing": 114
+        "sensing": 117
       },
       "LT": {
-        "communication": 270,
+        "communication": 269,
         "computing": 391,
-        "sensing": 395
+        "sensing": 399
       },
       "LV": {
         "communication": 134,
-        "computing": 195,
-        "sensing": 196
+        "computing": 198,
+        "sensing": 197
       },
       "NO": {
-        "communication": 873,
-        "computing": 1144,
-        "sensing": 1004
+        "communication": 875,
+        "computing": 1155,
+        "sensing": 1021
       },
       "SE": {
-        "communication": 3060,
-        "computing": 4502,
-        "sensing": 3218
+        "communication": 3087,
+        "computing": 4564,
+        "sensing": 3264
       }
     },
     "domain_by_institution": {
       "Aalborg University": {
-        "communication": 95,
-        "computing": 115,
+        "communication": 96,
+        "computing": 119,
         "sensing": 41
       },
       "Aalto University": {
-        "communication": 332,
-        "computing": 860,
-        "sensing": 481
+        "communication": 336,
+        "computing": 884,
+        "sensing": 493
       },
       "Aarhus University": {
-        "communication": 385,
-        "computing": 718,
-        "sensing": 599
+        "communication": 386,
+        "computing": 720,
+        "sensing": 604
       },
       "Center for Physical Sciences and Technology": {
         "communication": 57,
-        "computing": 124,
-        "sensing": 129
+        "computing": 125,
+        "sensing": 130
       },
       "Chalmers": {
-        "communication": 362,
-        "computing": 793,
-        "sensing": 529
+        "communication": 366,
+        "computing": 820,
+        "sensing": 538
       },
       "Copenhagen Business School (CBS)": {
         "communication": 7,
@@ -475,8 +475,8 @@
       },
       "Gothenburg": {
         "communication": 106,
-        "computing": 286,
-        "sensing": 233
+        "computing": 287,
+        "sensing": 235
       },
       "IT University of Copenhagen": {
         "communication": 16,
@@ -484,9 +484,9 @@
         "sensing": 7
       },
       "KTH": {
-        "communication": 699,
-        "computing": 924,
-        "sensing": 668
+        "communication": 702,
+        "computing": 933,
+        "sensing": 680
       },
       "Karolinska Institutet": {
         "communication": 22,
@@ -494,24 +494,24 @@
         "sensing": 49
       },
       "Kaunas University of Technology": {
-        "communication": 93,
-        "computing": 89,
+        "communication": 94,
+        "computing": 88,
         "sensing": 49
       },
       "LUT University": {
         "communication": 18,
-        "computing": 55,
+        "computing": 56,
         "sensing": 38
       },
       "Link\u00f6ping University": {
-        "communication": 170,
-        "computing": 406,
-        "sensing": 171
+        "communication": 172,
+        "computing": 409,
+        "sensing": 174
       },
       "Lund": {
-        "communication": 856,
-        "computing": 971,
-        "sensing": 765
+        "communication": 866,
+        "computing": 979,
+        "sensing": 773
       },
       "Nord University": {
         "communication": 0,
@@ -519,9 +519,9 @@
         "sensing": 1
       },
       "Nordita": {
-        "communication": 143,
-        "computing": 207,
-        "sensing": 139
+        "communication": 144,
+        "computing": 209,
+        "sensing": 141
       },
       "Norwegian University of Life Sciences (NMBU)": {
         "communication": 43,
@@ -529,13 +529,13 @@
         "sensing": 135
       },
       "Norwegian University of Science and Technology (NTNU)": {
-        "communication": 144,
-        "computing": 490,
-        "sensing": 280
+        "communication": 146,
+        "computing": 495,
+        "sensing": 289
       },
       "OsloMet \u2013 Oslo Metropolitan University": {
         "communication": 36,
-        "computing": 57,
+        "computing": 58,
         "sensing": 26
       },
       "Reykjav\u00edk University": {
@@ -544,19 +544,19 @@
         "sensing": 11
       },
       "Riga Technical University": {
-        "communication": 48,
+        "communication": 47,
         "computing": 22,
-        "sensing": 50
+        "sensing": 51
       },
       "Roskilde University": {
         "communication": 5,
-        "computing": 5,
-        "sensing": 42
+        "computing": 4,
+        "sensing": 43
       },
       "Stockholm University": {
-        "communication": 691,
-        "computing": 771,
-        "sensing": 622
+        "communication": 697,
+        "computing": 783,
+        "sensing": 635
       },
       "Tallinn University of Technology": {
         "communication": 22,
@@ -564,24 +564,24 @@
         "sensing": 37
       },
       "Tampere University": {
-        "communication": 136,
-        "computing": 163,
-        "sensing": 118
+        "communication": 141,
+        "computing": 170,
+        "sensing": 121
       },
       "Technical University of Denmark (DTU)": {
-        "communication": 650,
-        "computing": 759,
-        "sensing": 553
+        "communication": 682,
+        "computing": 767,
+        "sensing": 564
       },
       "UiT The Arctic University of Norway": {
-        "communication": 18,
+        "communication": 19,
         "computing": 113,
         "sensing": 30
       },
       "Ume\u00e5 University": {
         "communication": 50,
         "computing": 50,
-        "sensing": 84
+        "sensing": 85
       },
       "University of Agder (UiA)": {
         "communication": 15,
@@ -589,14 +589,14 @@
         "sensing": 6
       },
       "University of Bergen (UiB)": {
-        "communication": 289,
+        "communication": 288,
         "computing": 57,
-        "sensing": 151
+        "sensing": 152
       },
       "University of Copenhagen": {
-        "communication": 989,
-        "computing": 1126,
-        "sensing": 701
+        "communication": 1006,
+        "computing": 1163,
+        "sensing": 713
       },
       "University of Eastern Finland": {
         "communication": 27,
@@ -604,54 +604,54 @@
         "sensing": 104
       },
       "University of Helsinki": {
-        "communication": 479,
-        "computing": 414,
-        "sensing": 331
+        "communication": 482,
+        "computing": 417,
+        "sensing": 336
       },
       "University of Iceland": {
-        "communication": 140,
+        "communication": 143,
         "computing": 276,
-        "sensing": 106
+        "sensing": 109
       },
       "University of Jyv\u00e4skyl\u00e4": {
-        "communication": 370,
-        "computing": 483,
-        "sensing": 330
+        "communication": 371,
+        "computing": 495,
+        "sensing": 334
       },
       "University of Latvia": {
-        "communication": 95,
-        "computing": 179,
+        "communication": 96,
+        "computing": 182,
         "sensing": 158
       },
       "University of Oslo (UiO)": {
-        "communication": 436,
-        "computing": 315,
-        "sensing": 373
+        "communication": 435,
+        "computing": 321,
+        "sensing": 376
       },
       "University of South-Eastern Norway (USN)": {
         "communication": 17,
         "computing": 10,
-        "sensing": 35
+        "sensing": 39
       },
       "University of Southern Denmark": {
-        "communication": 311,
-        "computing": 375,
-        "sensing": 236
+        "communication": 315,
+        "computing": 377,
+        "sensing": 240
       },
       "University of Stavanger (UiS)": {
         "communication": 63,
-        "computing": 153,
-        "sensing": 53
+        "computing": 152,
+        "sensing": 55
       },
       "University of Tartu": {
-        "communication": 226,
-        "computing": 89,
-        "sensing": 158
+        "communication": 227,
+        "computing": 91,
+        "sensing": 160
       },
       "University of Turku": {
         "communication": 129,
-        "computing": 120,
-        "sensing": 132
+        "computing": 127,
+        "sensing": 136
       },
       "University of Vaasa": {
         "communication": 2,
@@ -659,14 +659,14 @@
         "sensing": 1
       },
       "Uppsala University": {
-        "communication": 746,
-        "computing": 1056,
-        "sensing": 658
+        "communication": 750,
+        "computing": 1068,
+        "sensing": 662
       },
       "Vilnius University": {
-        "communication": 155,
-        "computing": 235,
-        "sensing": 275
+        "communication": 153,
+        "computing": 236,
+        "sensing": 278
       },
       "\u00c5bo Akademi University": {
         "communication": 4,
@@ -674,136 +674,136 @@
         "sensing": 26
       }
     },
-    "total": 30685
+    "total": 31053
   },
   "last5": {
     "by_country": {
-      "DK": 4524,
-      "EE": 347,
-      "FI": 3145,
-      "IS": 347,
-      "LT": 615,
-      "LV": 350,
-      "NO": 2146,
-      "SE": 6902
+      "DK": 4632,
+      "EE": 350,
+      "FI": 3206,
+      "IS": 350,
+      "LT": 618,
+      "LV": 354,
+      "NO": 2167,
+      "SE": 7006
     },
     "by_institution": {
-      "Aalborg University": 174,
-      "Aalto University": 1077,
-      "Aarhus University": 996,
-      "Center for Physical Sciences and Technology": 172,
-      "Chalmers": 1145,
+      "Aalborg University": 179,
+      "Aalto University": 1103,
+      "Aarhus University": 1000,
+      "Center for Physical Sciences and Technology": 174,
+      "Chalmers": 1177,
       "Copenhagen Business School (CBS)": 12,
-      "Gothenburg": 362,
+      "Gothenburg": 365,
       "IT University of Copenhagen": 43,
-      "KTH": 1420,
+      "KTH": 1440,
       "Karolinska Institutet": 57,
       "Kaunas University of Technology": 132,
-      "LUT University": 65,
-      "Link\u00f6ping University": 446,
-      "Lund": 1548,
+      "LUT University": 66,
+      "Link\u00f6ping University": 451,
+      "Lund": 1569,
       "Nord University": 2,
-      "Nordita": 320,
+      "Nordita": 325,
       "Norwegian University of Life Sciences (NMBU)": 139,
-      "Norwegian University of Science and Technology (NTNU)": 576,
-      "OsloMet \u2013 Oslo Metropolitan University": 111,
+      "Norwegian University of Science and Technology (NTNU)": 586,
+      "OsloMet \u2013 Oslo Metropolitan University": 112,
       "Reykjav\u00edk University": 44,
       "Riga Technical University": 97,
       "Roskilde University": 35,
-      "Stockholm University": 1293,
+      "Stockholm University": 1321,
       "Tallinn University of Technology": 70,
-      "Tampere University": 336,
-      "Technical University of Denmark (DTU)": 1236,
-      "UiT The Arctic University of Norway": 113,
-      "Ume\u00e5 University": 155,
+      "Tampere University": 347,
+      "Technical University of Denmark (DTU)": 1282,
+      "UiT The Arctic University of Norway": 114,
+      "Ume\u00e5 University": 156,
       "University of Agder (UiA)": 41,
       "University of Bergen (UiB)": 332,
-      "University of Copenhagen": 1737,
+      "University of Copenhagen": 1792,
       "University of Eastern Finland": 127,
-      "University of Helsinki": 854,
-      "University of Iceland": 317,
+      "University of Helsinki": 863,
+      "University of Iceland": 320,
       "University of Inland Norway": 1,
-      "University of Jyv\u00e4skyl\u00e4": 864,
+      "University of Jyv\u00e4skyl\u00e4": 879,
       "University of Lapland": 1,
-      "University of Latvia": 266,
-      "University of Oslo (UiO)": 837,
-      "University of South-Eastern Norway (USN)": 54,
-      "University of Southern Denmark": 595,
+      "University of Latvia": 270,
+      "University of Oslo (UiO)": 844,
+      "University of South-Eastern Norway (USN)": 57,
+      "University of Southern Denmark": 602,
       "University of Stavanger (UiS)": 184,
-      "University of Tartu": 280,
-      "University of Turku": 242,
+      "University of Tartu": 283,
+      "University of Turku": 247,
       "University of Vaasa": 13,
-      "Uppsala University": 1698,
-      "Vilnius University": 393,
+      "Uppsala University": 1710,
+      "Vilnius University": 395,
       "\u00c5bo Akademi University": 29
     },
     "domain_by_country": {
       "DK": {
-        "communication": 1246,
-        "computing": 1618,
-        "sensing": 1046
+        "communication": 1293,
+        "computing": 1658,
+        "sensing": 1072
       },
       "EE": {
-        "communication": 148,
+        "communication": 151,
         "computing": 52,
         "sensing": 84
       },
       "FI": {
-        "communication": 747,
-        "computing": 1127,
-        "sensing": 710
+        "communication": 757,
+        "computing": 1168,
+        "sensing": 726
       },
       "IS": {
-        "communication": 89,
+        "communication": 91,
         "computing": 169,
-        "sensing": 53
+        "sensing": 54
       },
       "LT": {
         "communication": 150,
         "computing": 206,
-        "sensing": 212
+        "sensing": 215
       },
       "LV": {
         "communication": 86,
-        "computing": 117,
-        "sensing": 117
+        "computing": 120,
+        "sensing": 118
       },
       "NO": {
-        "communication": 529,
-        "computing": 688,
-        "sensing": 560
+        "communication": 530,
+        "computing": 699,
+        "sensing": 569
       },
       "SE": {
-        "communication": 1773,
-        "computing": 2574,
-        "sensing": 1655
+        "communication": 1792,
+        "computing": 2629,
+        "sensing": 1688
       }
     },
     "domain_by_institution": {
       "Aalborg University": {
-        "communication": 60,
-        "computing": 67,
+        "communication": 61,
+        "computing": 71,
         "sensing": 18
       },
       "Aalto University": {
-        "communication": 205,
-        "computing": 473,
-        "sensing": 227
+        "communication": 208,
+        "computing": 493,
+        "sensing": 232
       },
       "Aarhus University": {
-        "communication": 216,
+        "communication": 217,
         "computing": 385,
-        "sensing": 293
+        "sensing": 296
       },
       "Center for Physical Sciences and Technology": {
         "communication": 27,
-        "computing": 63,
-        "sensing": 68
+        "computing": 64,
+        "sensing": 69
       },
       "Chalmers": {
-        "communication": 197,
-        "computing": 510,
-        "sensing": 267
+        "communication": 198,
+        "computing": 534,
+        "sensing": 275
       },
       "Copenhagen Business School (CBS)": {
         "communication": 7,
@@ -812,7 +812,7 @@
       },
       "Gothenburg": {
         "communication": 59,
-        "computing": 158,
+        "computing": 161,
         "sensing": 110
       },
       "IT University of Copenhagen": {
@@ -821,9 +821,9 @@
         "sensing": 6
       },
       "KTH": {
-        "communication": 391,
-        "computing": 542,
-        "sensing": 298
+        "communication": 395,
+        "computing": 551,
+        "sensing": 305
       },
       "Karolinska Institutet": {
         "communication": 10,
@@ -831,29 +831,29 @@
         "sensing": 26
       },
       "Kaunas University of Technology": {
-        "communication": 46,
-        "computing": 50,
+        "communication": 47,
+        "computing": 49,
         "sensing": 24
       },
       "LUT University": {
         "communication": 15,
-        "computing": 23,
+        "computing": 24,
         "sensing": 7
       },
       "Link\u00f6ping University": {
-        "communication": 98,
-        "computing": 203,
-        "sensing": 74
+        "communication": 99,
+        "computing": 205,
+        "sensing": 76
       },
       "Lund": {
-        "communication": 455,
-        "computing": 536,
-        "sensing": 404
+        "communication": 464,
+        "computing": 543,
+        "sensing": 410
       },
       "Nordita": {
-        "communication": 92,
-        "computing": 107,
-        "sensing": 85
+        "communication": 93,
+        "computing": 110,
+        "sensing": 86
       },
       "Norwegian University of Life Sciences (NMBU)": {
         "communication": 31,
@@ -861,13 +861,13 @@
         "sensing": 89
       },
       "Norwegian University of Science and Technology (NTNU)": {
-        "communication": 62,
-        "computing": 274,
-        "sensing": 146
+        "communication": 63,
+        "computing": 279,
+        "sensing": 150
       },
       "OsloMet \u2013 Oslo Metropolitan University": {
         "communication": 23,
-        "computing": 51,
+        "computing": 52,
         "sensing": 15
       },
       "Reykjav\u00edk University": {
@@ -876,9 +876,9 @@
         "sensing": 2
       },
       "Riga Technical University": {
-        "communication": 37,
+        "communication": 36,
         "computing": 12,
-        "sensing": 34
+        "sensing": 35
       },
       "Roskilde University": {
         "communication": 2,
@@ -886,9 +886,9 @@
         "sensing": 27
       },
       "Stockholm University": {
-        "communication": 405,
-        "computing": 450,
-        "sensing": 299
+        "communication": 410,
+        "computing": 461,
+        "sensing": 311
       },
       "Tallinn University of Technology": {
         "communication": 17,
@@ -896,24 +896,24 @@
         "sensing": 16
       },
       "Tampere University": {
-        "communication": 74,
-        "computing": 112,
-        "sensing": 88
+        "communication": 79,
+        "computing": 119,
+        "sensing": 91
       },
       "Technical University of Denmark (DTU)": {
-        "communication": 389,
-        "computing": 409,
-        "sensing": 303
+        "communication": 420,
+        "computing": 417,
+        "sensing": 313
       },
       "UiT The Arctic University of Norway": {
-        "communication": 12,
+        "communication": 13,
         "computing": 64,
         "sensing": 14
       },
       "Ume\u00e5 University": {
         "communication": 40,
         "computing": 29,
-        "sensing": 55
+        "sensing": 56
       },
       "University of Agder (UiA)": {
         "communication": 12,
@@ -921,14 +921,14 @@
         "sensing": 3
       },
       "University of Bergen (UiB)": {
-        "communication": 163,
+        "communication": 162,
         "computing": 41,
-        "sensing": 90
+        "sensing": 91
       },
       "University of Copenhagen": {
-        "communication": 464,
-        "computing": 663,
-        "sensing": 338
+        "communication": 481,
+        "computing": 693,
+        "sensing": 348
       },
       "University of Eastern Finland": {
         "communication": 14,
@@ -936,39 +936,39 @@
         "sensing": 57
       },
       "University of Helsinki": {
-        "communication": 271,
-        "computing": 284,
-        "sensing": 177
+        "communication": 272,
+        "computing": 287,
+        "sensing": 182
       },
       "University of Iceland": {
-        "communication": 86,
+        "communication": 88,
         "computing": 145,
-        "sensing": 52
+        "sensing": 53
       },
       "University of Jyv\u00e4skyl\u00e4": {
         "communication": 249,
-        "computing": 322,
-        "sensing": 179
+        "computing": 333,
+        "sensing": 183
       },
       "University of Latvia": {
-        "communication": 52,
-        "computing": 109,
+        "communication": 53,
+        "computing": 112,
         "sensing": 88
       },
       "University of Oslo (UiO)": {
-        "communication": 291,
-        "computing": 208,
-        "sensing": 192
+        "communication": 290,
+        "computing": 213,
+        "sensing": 195
       },
       "University of South-Eastern Norway (USN)": {
         "communication": 11,
         "computing": 7,
-        "sensing": 21
+        "sensing": 24
       },
       "University of Southern Denmark": {
-        "communication": 174,
-        "computing": 225,
-        "sensing": 118
+        "communication": 175,
+        "computing": 227,
+        "sensing": 122
       },
       "University of Stavanger (UiS)": {
         "communication": 41,
@@ -976,14 +976,14 @@
         "sensing": 36
       },
       "University of Tartu": {
-        "communication": 131,
+        "communication": 134,
         "computing": 42,
         "sensing": 70
       },
       "University of Turku": {
-        "communication": 62,
-        "computing": 56,
-        "sensing": 62
+        "communication": 61,
+        "computing": 60,
+        "sensing": 64
       },
       "University of Vaasa": {
         "communication": 2,
@@ -991,14 +991,14 @@
         "sensing": 1
       },
       "Uppsala University": {
-        "communication": 507,
-        "computing": 606,
-        "sensing": 395
+        "communication": 508,
+        "computing": 616,
+        "sensing": 397
       },
       "Vilnius University": {
-        "communication": 96,
-        "computing": 122,
-        "sensing": 152
+        "communication": 95,
+        "computing": 123,
+        "sensing": 154
       },
       "\u00c5bo Akademi University": {
         "communication": 1,
@@ -1006,7 +1006,7 @@
         "sensing": 9
       }
     },
-    "total": 17052
+    "total": 17341
   },
-  "total": 81264
+  "total": 81867
 }

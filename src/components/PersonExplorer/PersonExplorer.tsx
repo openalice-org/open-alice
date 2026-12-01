@@ -15,6 +15,9 @@ interface PersonExplorerProps {
   /** Left-hand pane: the same detail panel the table row expands to. */
   detail: ReactNode;
   onClose: () => void;
+  /** Rendered inline (inside the expanded table row) instead of as a full-screen modal: no backdrop, no close
+   * button, a fixed-height region. Esc still calls `onClose`. */
+  embedded?: boolean;
 }
 
 // Topics space: a person's papers are scaled to roughly this many world units across (within these bounds).
@@ -25,13 +28,14 @@ const UMAP_SCALE_MAX = 80;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export default function PersonExplorer({ person, detail, onClose }: PersonExplorerProps) {
+export default function PersonExplorer({ person, detail, onClose, embedded = false }: PersonExplorerProps) {
   const [papers, setPapers] = useState<PersonPaper[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<CubeMode>("papers");
   const [space, setSpace] = useState<CubeSpace>("triangle");
-  const [sizeBy, setSizeBy] = useState<PaperSizeMetric>("citations");
-  const [ghost, setGhost] = useState(true);
+  const sizeBy: PaperSizeMetric = "citations"; // paper icons are sized by citations
+  const [domainColour, setDomainColour] = useState(true); // Topics space: tint papers by domain, or plain grey
+  const ghost = true; // in the trajectory, the other papers stay visible as faint context
   const [range, setRange] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [view, setView] = useState({ n: 0 }); // bump n to send the camera back to the default view
@@ -68,6 +72,11 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
   }, [papers]);
 
   const [lo, hi] = range ?? bounds ?? [0, 0];
+
+  // the camera fits the papers on screen: refit when they load or the year window changes (a space switch refits itself)
+  useEffect(() => {
+    if (papers) resetView();
+  }, [papers, lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
   const yearCounts = useMemo(() => {
     const m = new Map<number, number>();
     for (const p of papers ?? []) if (p.year > 0) m.set(p.year, (m.get(p.year) ?? 0) + 1);
@@ -96,7 +105,7 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
     () => (papers ?? []).filter((p) => p.year >= lo && p.year <= hi && (space !== "umap" || hasUmap(p))),
     [papers, lo, hi, space],
   );
-  const highlights = useMemo(() => pickHighlights(visible), [visible]);
+  const highlights = useMemo(() => pickHighlights(visible), [visible]); // the line follows each year's most cited paper
   const setWindow = (r: [number, number]) => (bounds && r[0] === bounds[0] && r[1] === bounds[1] ? setRange(null) : setRange(r));
   const yearWindow: YearWindow | null = bounds
     ? { min: bounds[0], max: bounds[1], lo, hi, filtered, onChange: setWindow, onReset: () => setRange(null) }
@@ -106,11 +115,21 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
   const sel = selected == null ? null : (visible.find((p) => p.wid === selected) ?? null);
 
   return (
-    <div className="person-explorer" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pe-modal" role="dialog" aria-modal="true" aria-label={`Details for ${person.name}`}>
-        <button type="button" className="pe-close rail-btn glass-panel" onClick={onClose} aria-label="Close" title="Close (Esc)">
-          <i className="ph-light ph-x" />
-        </button>
+    <div
+      className={embedded ? "pe-embedded" : "person-explorer"}
+      onMouseDown={embedded ? undefined : (e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className={"pe-modal" + (embedded ? " embedded" : "")}
+        role={embedded ? "region" : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-label={`Details for ${person.name}`}
+      >
+        {!embedded && (
+          <button type="button" className="pe-close rail-btn glass-panel" onClick={onClose} aria-label="Close" title="Close (Esc)">
+            <i className="ph-light ph-x" />
+          </button>
+        )}
         <div className="pe-left">
           <div className="pe-head">
             <div className="pe-name">{person.name}</div>
@@ -132,6 +151,7 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
               space={space}
               frame={frame}
               ghost={ghost}
+              colorByDomain={space === "umap" ? domainColour : true} // in Domains the colour is the legend, always on
               highlights={highlights}
               view={view}
             />
@@ -141,11 +161,8 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
               space={space}
               onSpace={changeSpace}
               umapAvailable={umapAvailable}
-              sizeBy={sizeBy}
-              onSizeBy={setSizeBy}
-              ghost={ghost}
-              onGhost={setGhost}
-              onResetView={resetView}
+              domainColour={domainColour}
+              onDomainColour={setDomainColour}
             />
             {bounds && bounds[1] > bounds[0] && (
               <YearRuler
@@ -164,7 +181,7 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
             {papers && papers.length === 0 && <div className="pe-msg">No papers in the corpus for this person.</div>}
             <div className="pe-count">
               {mode === "trajectory"
-                ? `${plural(highlights.length, "highlight")} · ${plural(visible.length, "paper")}`
+                ? `most cited per year · ${plural(highlights.length, "paper")} on the line · ${plural(visible.length, "paper")}`
                 : plural(visible.length, "paper")}
               {space === "umap" && <span> · papers closer together are about more similar topics</span>}
               <span> · drag to rotate · right-drag to pan · scroll to zoom</span>
@@ -172,25 +189,19 @@ export default function PersonExplorer({ person, detail, onClose }: PersonExplor
 
             {mode === "trajectory" && (
               <div className="pe-help">
-                <button type="button" className="pe-help-btn" aria-label="How the roots are drawn" aria-describedby="pe-help-tip">
+                <button type="button" className="pe-help-btn" aria-label="How the trajectory is drawn" aria-describedby="pe-help-tip">
                   ?
                 </button>
                 <div className="pe-help-tip" role="tooltip" id="pe-help-tip">
-                  <b>How the roots are drawn</b>
+                  <b>How the trajectory is drawn</b>
                   <p>
-                    The roots grow up the time axis through this person&rsquo;s <em>highlights</em>: for each year, the most-cited paper,
-                    plus up to two more that have at least one citation (60 highlights at most; the least cited go first).
+                    One smooth line climbs the time axis through a single paper from each year: the most cited paper of that
+                    year.
                   </p>
                   <p>
-                    The roots start at the first highlight in the selected years. Every other highlight hangs off the{" "}
-                    <em>nearest highlight from an earlier year</em> (or off the first one, if it is from the same year).
-                    &ldquo;Nearest&rdquo; means closest on the floor plane of the current space (the domain mix, or the topic
-                    map), with a little weight on how far apart in time they are. Change the years and the roots regrow from the
-                    new first paper.
-                  </p>
-                  <p>
-                    Thicker lines carry more later highlights. A branch takes the colour of the paper it ends on. The lines show
-                    similarity, not citations: they do not mean one paper cites another.
+                    The line passes through the chosen papers in the current space (the domain mix or the topic map) and takes
+                    the colour of the paper it is nearest to. Change the years and it is redrawn for the new window. The line
+                    shows a person&rsquo;s path over time, not citations between papers.
                   </p>
                 </div>
               </div>

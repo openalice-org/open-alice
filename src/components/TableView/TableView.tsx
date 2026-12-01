@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
@@ -7,6 +7,9 @@ import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
+
+// The full researcher view (profile + 3D paper explorer); loaded on first use, like in App.
+const PersonExplorer = lazy(() => import("../PersonExplorer/PersonExplorer"));
 
 interface TableViewProps {
   people: Person[]; // pre-filtered by App to the current scope (Nordics/country/university)
@@ -60,6 +63,15 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
           <span>Total works</span>
           <b>{person.total_papers}</b>
         </div>
+        {person.current_institution && (
+          <div className="detail-line">
+            <span>Current institution</span>
+            <b>
+              {person.current_institution.name}
+              {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
+            </b>
+          </div>
+        )}
         <div className="detail-line">
           <span>Active years</span>
           <b>
@@ -139,6 +151,13 @@ export default function TableView({ people }: TableViewProps) {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(0);
 
+  // bring a freshly opened row to the top of the table so the whole view is on screen
+  useEffect(() => {
+    if (!state.pinnedPersonId) return;
+    const row = document.querySelector(`[data-person-row="${CSS.escape(state.pinnedPersonId)}"]`);
+    row?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [state.pinnedPersonId]);
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const rows = needle ? people.filter((person) => matchesPersonSearch(person, needle)) : people;
@@ -217,6 +236,7 @@ export default function TableView({ people }: TableViewProps) {
                   <Fragment key={p.id}>
                     <tr
                       className={expanded ? "pinned-row" : ""}
+                      data-person-row={p.id}
                       onClick={() => dispatch({ type: "SET_PINNED", id: expanded ? null : p.id })}
                     >
                       <td>{p.name}</td>
@@ -228,7 +248,17 @@ export default function TableView({ people }: TableViewProps) {
                       <td colSpan={COLUMNS.length}>
                         <div className={"detail-collapse" + (expanded ? " expanded" : "")}>
                           <div className="detail-collapse-inner">
-                            <PersonDetail person={p} onExplore={() => dispatch({ type: "OPEN_EXPLORER", id: p.id })} />
+                            {expanded && (
+                              <Suspense fallback={<div className="detail-empty">Loading…</div>}>
+                                <PersonExplorer
+                                  key={p.id}
+                                  embedded
+                                  person={p}
+                                  detail={<PersonDetail person={p} />}
+                                  onClose={() => dispatch({ type: "SET_PINNED", id: null })}
+                                />
+                              </Suspense>
+                            )}
                           </div>
                         </div>
                       </td>
