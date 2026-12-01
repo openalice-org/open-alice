@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Person } from "../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
-import { pickHighlights, type FollowMetric } from "../../lib/highlights";
+import { pickHighlights } from "../../lib/highlights";
 import YearRuler from "./YearRuler";
 import ExplorerControls from "./ExplorerControls";
 import PaperCube, { type CubeMode, type CubeSpace, type PaperSizeMetric, type UmapFrame } from "../PaperCube/PaperCube";
@@ -33,9 +33,8 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<CubeMode>("papers");
   const [space, setSpace] = useState<CubeSpace>("triangle");
-  const [sizeBy, setSizeBy] = useState<PaperSizeMetric>("citations");
-  const [ghost, setGhost] = useState(true);
-  const [follow, setFollow] = useState<FollowMetric>("citations");
+  const sizeBy: PaperSizeMetric = "citations"; // paper icons are sized by citations
+  const ghost = true; // in the trajectory, the other papers stay visible as faint context
   const [range, setRange] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [view, setView] = useState({ n: 0 }); // bump n to send the camera back to the default view
@@ -100,8 +99,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
     () => (papers ?? []).filter((p) => p.year >= lo && p.year <= hi && (space !== "umap" || hasUmap(p))),
     [papers, lo, hi, space],
   );
-  const highlights = useMemo(() => pickHighlights(visible, follow), [visible, follow]);
-  const fwciAvailable = useMemo(() => (papers ?? []).some((p) => p.fwci != null), [papers]);
+  const highlights = useMemo(() => pickHighlights(visible), [visible]); // the line follows each year's most cited paper
   const setWindow = (r: [number, number]) => (bounds && r[0] === bounds[0] && r[1] === bounds[1] ? setRange(null) : setRange(r));
   const yearWindow: YearWindow | null = bounds
     ? { min: bounds[0], max: bounds[1], lo, hi, filtered, onChange: setWindow, onReset: () => setRange(null) }
@@ -156,13 +154,6 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
               space={space}
               onSpace={changeSpace}
               umapAvailable={umapAvailable}
-              sizeBy={sizeBy}
-              onSizeBy={setSizeBy}
-              ghost={ghost}
-              onGhost={setGhost}
-              follow={follow}
-              onFollow={setFollow}
-              fwciAvailable={fwciAvailable}
               onResetView={resetView}
             />
             {bounds && bounds[1] > bounds[0] && (
@@ -182,7 +173,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
             {papers && papers.length === 0 && <div className="pe-msg">No papers in the corpus for this person.</div>}
             <div className="pe-count">
               {mode === "trajectory"
-                ? `${follow === "fwci" ? "top FWCI" : "most cited"} per year · ${plural(highlights.length, "paper")} on the line · ${plural(visible.length, "paper")}`
+                ? `most cited per year · ${plural(highlights.length, "paper")} on the line · ${plural(visible.length, "paper")}`
                 : plural(visible.length, "paper")}
               {space === "umap" && <span> · papers closer together are about more similar topics</span>}
               <span> · drag to rotate · right-drag to pan · scroll to zoom</span>
@@ -196,17 +187,8 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
                 <div className="pe-help-tip" role="tooltip" id="pe-help-tip">
                   <b>How the trajectory is drawn</b>
                   <p>
-                    One smooth line climbs the time axis through a single paper from each year: the{" "}
-                    {follow === "fwci" ? (
-                      <>
-                        paper with the highest <em>FWCI</em> (field-weighted citation impact: citations corrected for the paper&rsquo;s
-                        field, year and type, so 1 is average and 2 is twice the average)
-                      </>
-                    ) : (
-                      <>most cited paper</>
-                    )}{" "}
-                    of that year. Use &ldquo;Follow&rdquo; in the gear menu to switch between the two. A year with no value
-                    for FWCI falls back to citations.
+                    One smooth line climbs the time axis through a single paper from each year: the most cited paper of that
+                    year.
                   </p>
                   <p>
                     The line passes through the chosen papers in the current space (the domain mix or the topic map) and takes

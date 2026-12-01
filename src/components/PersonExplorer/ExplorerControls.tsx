@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Popout } from "../Rail/Rail";
-import type { CubeMode, CubeSpace, PaperSizeMetric } from "../PaperCube/PaperCube";
-import type { FollowMetric } from "../../lib/highlights";
+import type { CubeMode, CubeSpace } from "../PaperCube/PaperCube";
 import "./ExplorerControls.css";
 
 interface ExplorerControlsProps {
@@ -11,15 +10,6 @@ interface ExplorerControlsProps {
   onSpace: (s: CubeSpace) => void;
   /** False when this person's shard has no UMAP positions (the Topics space is then unavailable). */
   umapAvailable: boolean;
-  sizeBy: PaperSizeMetric;
-  onSizeBy: (s: PaperSizeMetric) => void;
-  ghost: boolean;
-  onGhost: (g: boolean) => void;
-  /** Trajectory mode: what the line follows in each year. */
-  follow: FollowMetric;
-  onFollow: (f: FollowMetric) => void;
-  /** False when none of this person's papers has an FWCI value. */
-  fwciAvailable: boolean;
   onResetView: () => void;
 }
 
@@ -31,12 +21,6 @@ const MODES: { key: CubeMode; label: string; icon: string }[] = [
 const SPACES: { key: CubeSpace; label: string; hint: string }[] = [
   { key: "triangle", label: "Domains", hint: "Position by Sensing / Communication / Computing mix" },
   { key: "umap", label: "Topics", hint: "Position by topic similarity (UMAP of paper embeddings)" },
-];
-
-const SIZE: { key: PaperSizeMetric; label: string }[] = [
-  { key: "citations", label: "Citations" },
-  { key: "coauthors", label: "Coauthors" },
-  { key: "constant", label: "Equal" },
 ];
 
 /**
@@ -62,8 +46,8 @@ function usePresence(open: boolean, exitMs = 200) {
 }
 
 /**
- * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory), the space, the size
- * and, for the trajectory, what the line follows, plus the camera reset. (Popouts are portaled, same as the Rail's.)
+ * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory), the space (Domains or
+ * Topics) and the camera reset. (Popouts are portaled, same as the Rail's.)
  */
 export default function ExplorerControls(props: ExplorerControlsProps) {
   const { mode, onMode, onResetView } = props;
@@ -121,29 +105,6 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
                   {o.label}
                 </button>
               ))}
-              <span className="config-sep">|</span>
-              <span className="config-label">Size by</span>
-              {SIZE.map((o) => btn(o.key === props.sizeBy, o.label, () => props.onSizeBy(o.key)))}
-              {mode === "trajectory" && (
-                <>
-                  <span className="config-sep">|</span>
-                  <span className="config-label">Follow</span>
-                  {btn(props.follow === "citations", "Most cited", () => props.onFollow("citations"))}
-                  <button
-                    type="button"
-                    title={props.fwciAvailable ? "Field-weighted citation impact: citations corrected for field, year and type" : "No FWCI values for this person"}
-                    disabled={!props.fwciAvailable}
-                    className={"config-btn" + (props.follow === "fwci" ? " active" : "")}
-                    onClick={() => props.onFollow("fwci")}
-                  >
-                    FWCI
-                  </button>
-                  <span className="config-sep">|</span>
-                  <span className="config-label">Other papers</span>
-                  {btn(props.ghost, "Show", () => props.onGhost(true))}
-                  {btn(!props.ghost, "Hide", () => props.onGhost(false))}
-                </>
-              )}
               <span className="config-sep">|</span>
               <button type="button" className="config-btn" onClick={onResetView}>
                 Reset view
