@@ -8,7 +8,8 @@ import YearlyChart from "../YearlyChart/YearlyChart";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";
-import { doiUrl, fetchPersonPapers, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
+import { PaperFocusContext } from "../PersonExplorer/PaperFocusContext";
+import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
 
 // The full researcher view (profile + 3D paper explorer); loaded on first use, like in App.
 const PersonExplorer = lazy(() => import("../PersonExplorer/PersonExplorer"));
@@ -42,9 +43,10 @@ function shareOf(p: Person, k: DomainKey): number {
   return (k === "sensing" ? p.sensing_share : k === "communication" ? p.communication_share : p.computing_share) ?? 0;
 }
 
-type CorpusTab = "works" | "collaborators" | "topics";
+type CorpusTab = "works" | "recent" | "collaborators" | "topics";
 const CORPUS_TABS: { key: CorpusTab; label: string }[] = [
   { key: "works", label: "Most cited works" },
+  { key: "recent", label: "Most recent works" },
   { key: "collaborators", label: "Top collaborators" },
   { key: "topics", label: "Top topics" },
 ];
@@ -57,6 +59,7 @@ let lastCorpusTab: CorpusTab = "works";
 function CorpusList({ person }: { person: Person }) {
   const { state, dispatch } = useAppState();
   const { collaborations, peopleById } = useContext(DetailContext);
+  const focus = useContext(PaperFocusContext);
   const [tab, setTabState] = useState<CorpusTab>(lastCorpusTab);
   const setTab = (t: CorpusTab) => {
     lastCorpusTab = t;
@@ -66,7 +69,7 @@ function CorpusList({ person }: { person: Person }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (tab !== "works" || papers || failed) return;
+    if ((tab !== "works" && tab !== "recent") || papers || failed) return;
     let alive = true;
     fetchPersonPapers(person.id)
       .then((p) => alive && setPapers(p))
@@ -76,10 +79,15 @@ function CorpusList({ person }: { person: Person }) {
     };
   }, [tab, papers, failed, person.id]);
 
-  const topWorks = useMemo(
-    () => (papers ? [...papers].sort((a, b) => b.citations - a.citations).slice(0, LIST_SIZE) : null),
-    [papers],
-  );
+  // never leave a paper lit in the 3D view when the list goes away or changes
+  useEffect(() => () => focus.hover(null), [focus, tab, person.id]);
+
+  const topWorks = useMemo(() => {
+    if (!papers) return null;
+    const byCitations = (a: PersonPaper, b: PersonPaper) => b.citations - a.citations;
+    const sorted = [...papers].sort(tab === "recent" ? (a, b) => b.year - a.year || byCitations(a, b) : byCitations);
+    return sorted.slice(0, LIST_SIZE);
+  }, [papers, tab]);
   const coauthors = useMemo(
     () =>
       (collaborations?.[person.id]?.top_coauthors ?? [])
@@ -104,7 +112,7 @@ function CorpusList({ person }: { person: Person }) {
   }
 
   let body;
-  if (tab === "works") {
+  if (tab === "works" || tab === "recent") {
     if (failed) body = <div className="detail-empty">Could not load works</div>;
     else if (!topWorks) body = <div className="detail-empty">Loading…</div>;
     else if (!topWorks.length) body = <div className="detail-empty">No works available</div>;
@@ -112,17 +120,12 @@ function CorpusList({ person }: { person: Person }) {
       body = (
         <ul className="detail-works-list">
           {topWorks.map((w) => (
-            <li key={w.wid}>
-              <a
-                className="detail-work-link"
-                href={w.doi ? doiUrl(w.doi) : openAlexWorkUrl(w.wid)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+            <li key={w.wid} onMouseEnter={() => focus.hover(w.wid)} onMouseLeave={() => focus.hover(null)}>
+              <button type="button" className="detail-work-link detail-link-btn" onClick={() => focus.select(w.wid)}>
                 <RichTitle text={w.title} />
-              </a>
+              </button>
               <span className="detail-work-meta">
-                {w.year} · {w.citations.toLocaleString()} citations
+                {w.year} · {w.citations.toLocaleString()} {w.citations === 1 ? "citation" : "citations"}
               </span>
             </li>
           ))}
@@ -161,20 +164,18 @@ function CorpusList({ person }: { person: Person }) {
 
   return (
     <>
-      <div className="detail-tabs" role="tablist">
+      <select
+        className="detail-select"
+        value={tab}
+        onChange={(e) => setTab(e.target.value as CorpusTab)}
+        aria-label="What to list for this researcher"
+      >
         {CORPUS_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            className={"detail-tab" + (tab === t.key ? " active" : "")}
-            onClick={() => setTab(t.key)}
-          >
+          <option key={t.key} value={t.key}>
             {t.label}
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
       {body}
     </>
   );
@@ -243,7 +244,6 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
         )}
       </div>
       <div className="detail-col">
-        <div className="detail-section-label">Corpus works &amp; network</div>
         <CorpusList person={person} />
       </div>
     </div>

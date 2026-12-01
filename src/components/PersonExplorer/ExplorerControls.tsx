@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Popout } from "../Rail/Rail";
-import type { CubeMode, CubeSpace } from "../PaperCube/PaperCube";
+import type { CubeMode } from "../PaperCube/PaperCube";
 import "./ExplorerControls.css";
 
 interface ExplorerControlsProps {
   mode: CubeMode;
   onMode: (m: CubeMode) => void;
-  space: CubeSpace;
-  onSpace: (s: CubeSpace) => void;
-  /** False when this person's shard has no UMAP positions (the Topics space is then unavailable). */
-  umapAvailable: boolean;
-  /** Topics space: tint the papers by domain (on) or show them in plain grey (off). */
+  /** Tint the papers by domain (on) or show them in plain grey (off). */
   domainColour: boolean;
   onDomainColour: (on: boolean) => void;
 }
@@ -18,11 +14,6 @@ interface ExplorerControlsProps {
 const MODES: { key: CubeMode; label: string; icon: string }[] = [
   { key: "papers", label: "Papers", icon: "ph-dots-nine" },
   { key: "trajectory", label: "Trajectory", icon: "ph-path" },
-];
-
-const SPACES: { key: CubeSpace; label: string; hint: string }[] = [
-  { key: "triangle", label: "Domains", hint: "Position by Sensing / Communication / Computing mix" },
-  { key: "umap", label: "Topics", hint: "Position by topic similarity (UMAP of paper embeddings)" },
 ];
 
 /**
@@ -48,28 +39,18 @@ function usePresence(open: boolean, exitMs = 200) {
 }
 
 /**
- * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory), the space (Domains or
- * Topics). (Popouts are portaled, same as the Rail's.)
+ * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory) and the domain colour. (Popouts are portaled, same as the Rail's.)
  */
 export default function ExplorerControls(props: ExplorerControlsProps) {
   const { mode, onMode } = props;
   const [open, setOpen] = useState<"config" | null>(null);
   const cfgRef = useRef<HTMLDivElement>(null);
 
+  // closed by default; any click elsewhere closes it again
   useEffect(() => {
     const close = () => setOpen(null);
-    // Deferred past mount, for two reasons: (1) the click that opened this modal is still
-    // bubbling to `document` and would close the menu at once; (2) a Popout measures its
-    // anchor in a layout effect, which on the very first commit runs before the anchor's ref
-    // is attached. The cog starts open, like the app's own rail.
-    const t = window.setTimeout(() => {
-      setOpen("config");
-      document.addEventListener("click", close);
-    }, 0);
-    return () => {
-      window.clearTimeout(t);
-      document.removeEventListener("click", close);
-    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
   }, []);
 
   const cfgPresence = usePresence(open === "config");
@@ -94,27 +75,9 @@ export default function ExplorerControls(props: ExplorerControlsProps) {
               <span className="config-label">View</span>
               {MODES.map((m) => btn(m.key === mode, m.label, () => onMode(m.key)))}
               <span className="config-sep">|</span>
-              <span className="config-label">Space</span>
-              {SPACES.map((o) => (
-                <button
-                  key={o.key}
-                  type="button"
-                  title={o.key === "umap" && !props.umapAvailable ? "No topic positions in this data build" : o.hint}
-                  disabled={o.key === "umap" && !props.umapAvailable}
-                  className={"config-btn" + (o.key === props.space ? " active" : "")}
-                  onClick={() => props.onSpace(o.key)}
-                >
-                  {o.label}
-                </button>
-              ))}
-              {props.space === "umap" && (
-                <>
-                  <span className="config-sep">|</span>
-                  <span className="config-label">Domain colour</span>
-                  {btn(props.domainColour, "On", () => props.onDomainColour(true))}
-                  {btn(!props.domainColour, "Off", () => props.onDomainColour(false))}
-                </>
-              )}
+              <span className="config-label">Domain colour</span>
+              {btn(props.domainColour, "On", () => props.onDomainColour(true))}
+              {btn(!props.domainColour, "Off", () => props.onDomainColour(false))}
             </Popout>
           )}
           <div
