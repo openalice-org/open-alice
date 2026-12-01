@@ -33,7 +33,7 @@ export default function YearlyChart({ yearly }: { yearly: Yearly }) {
 
   const keys = Object.keys(yearly).map(Number);
   if (keys.length < 2) return null;
-  // Inside the explorer the axis is the ruler's own extent, so the handles can reach
+  // Inside the explorer the axis is the whole extent of the person's papers, so the handles can reach
   // "everything" exactly; elsewhere it spans the years we have data for.
   const first = win ? win.min : Math.min(...keys);
   const last = win ? win.max : Math.max(...keys);
@@ -45,7 +45,7 @@ export default function YearlyChart({ yearly }: { yearly: Yearly }) {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const noun = (n: number) => METRICS[metric].unit[n === 1 ? 0 : 1];
 
-  // --- optional year window, shared with the explorer's vertical ruler ---
+  // --- optional year window, shared with the explorer (it filters the 3D view) ---
   const n = years.length;
   const wlo = win ? win.lo : first;
   const whi = win ? win.hi : last;
