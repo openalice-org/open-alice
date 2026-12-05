@@ -20,5 +20,14 @@ export const compositionNO: CountryComposition = {
   marks,
   artworkBounds: Object.fromEntries(Object.values(marks).map(mark => [mark.file, { offset: 0, visibleWidth: mark.w }])),
   columnLeft: { left: 15, right: 465 },
-  leaderOffsets: {},
+  // Optical logo-side endpoints from the annotated Norway composition.
+  leaderOffsets: {
+    "UiT The Arctic University of Norway": [8, -12],
+    "University of Oslo (UiO)": [26, 7],
+    "University of Bergen (UiB)": [-12, 5],
+    "University of Stavanger (UiS)": [-15, -13],
+    "University of Agder (UiA)": [-12, -11],
+    "Norwegian University of Life Sciences (NMBU)": [5, -9],
+    "University of South-Eastern Norway (USN)": [0, -10],
+  },
 };
