@@ -1034,16 +1034,22 @@ export default function CountryGeoView({ people, paperCounts }: GeoViewProps) {
               </svg>
             </button>
             )}
-            {logoSketch && selectedStudyDomain === "all" && <div className="aid-domain">
+            {logoSketch && selectedStudyDomain !== null && <div className="aid-domain"
+              onMouseEnter={() => setHoveredPanelDomain(selectedStudyDomain === "all" ? null : selectedStudyDomain)}
+              onMouseLeave={() => setHoveredPanelDomain(null)}>
               <div className="aid-domain-head study-total-heading">
-                <span className="aid-domain-label">All domains</span>
+                <span className="aid-domain-label">{selectedStudyDomain === "all" ? "All domains" : DOMAIN_LABELS[selectedStudyDomain]}</span>
               </div>
-              <StudyLeaderboard id="study-ranking-all" rows={panelTotalRanking} onChoose={chooseInstitution} />
+              {/* Keep the same list mounted: rows move between ranks while the
+                  panel retains its natural height throughout domain changes. */}
+              <StudyLeaderboard id={`study-ranking-${selectedStudyDomain}`}
+                rows={selectedStudyDomain === "all" ? panelTotalRanking : panelDomainRanking[selectedStudyDomain]}
+                onChoose={chooseInstitution} />
             </div>}
             {PANEL_DOMAIN_ORDER.map((k, d) => (
               <div
                 key={k}
-                hidden={logoSketch && selectedStudyDomain !== null && selectedStudyDomain !== k}
+                hidden={logoSketch && selectedStudyDomain !== null}
                 className="aid-domain"
                 style={!logoSketch && hoveredPanelDomain === k ? { backgroundColor: hexToRgba(DOMAIN_COLORS_VIVID[k], 0.1) } : undefined}
                 onMouseEnter={() => setHoveredPanelDomain(k)}
@@ -1076,7 +1082,7 @@ export default function CountryGeoView({ people, paperCounts }: GeoViewProps) {
                   </span>}
                 </div>
                 {/* rows are positioned by rank and keyed by name, so a re-rank slides them to their new slot */}
-                {logoSketch ? (selectedStudyDomain === k && <StudyLeaderboard id={`study-ranking-${k}`} rows={panelDomainRanking[k]} onChoose={chooseInstitution} />) : <div className="aid-domain-list" style={{ height: panelDomainRanking[k].length * AID_ROW_H }}>
+                {!logoSketch && <div className="aid-domain-list" style={{ height: panelDomainRanking[k].length * AID_ROW_H }}>
                   {panelDomainRanking[k].map((row, i) => (
                     <div className="aid-domain-row" key={row.name} style={{
                         transform: `translateY(${i * AID_ROW_H}px)`,

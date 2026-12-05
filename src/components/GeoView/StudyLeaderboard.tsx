@@ -16,13 +16,17 @@ export function StudyLeaderboard({ id, rows, onChoose }: { id: string; rows: Row
     if (!list) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const nextPositions = new Map<string, number>();
+    const listTop = list.getBoundingClientRect().top;
     for (const element of Array.from(list.children) as HTMLElement[]) {
       const name = element.dataset.institution!;
-      const top = element.offsetTop;
       const previousTop = positions.current.get(name);
       // Include any remaining movement when a second period is chosen mid-slide.
       const transform = getComputedStyle(element).transform;
       const remainingY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      // Measure in the list's coordinate system: offsetTop for static grid
+      // children differs across engines. Remove the in-flight transform to
+      // retain the new layout position, including fractional row heights.
+      const top = element.getBoundingClientRect().top - listTop - remainingY;
       rowAnimations.current.get(name)?.cancel();
       rowAnimations.current.delete(name);
       nextPositions.set(name, top);
@@ -32,15 +36,15 @@ export function StudyLeaderboard({ id, rows, onChoose }: { id: string; rows: Row
           rowAnimations.current.set(name, element.animate([
             { transform: `translateY(${delta}px)` },
             { transform: "translateY(0)" },
-          ], { duration: 750, easing: "cubic-bezier(.22,.7,.25,1)" }));
+          ], { duration: 1200, easing: "cubic-bezier(.333333,0,.666667,1)" }));
         }
       }
     }
     positions.current = nextPositions;
     if (!mounted.current && !reduced) {
       entrance.current = list.animate([
-        { height: "0px", opacity: 0 },
-        { height: `${list.scrollHeight}px`, opacity: 1 },
+        { opacity: 0, transform: "translateY(8px)" },
+        { opacity: 1, transform: "translateY(0)" },
       ], { duration: 600, easing: "cubic-bezier(.22,.7,.25,1)" });
     }
     mounted.current = true;

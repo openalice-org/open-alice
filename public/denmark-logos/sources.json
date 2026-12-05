@@ -7,19 +7,26 @@
     },
     "sdu.svg": {
       "url": "https://www.sdu.dk/en",
-      "note": "Official header SVG extracted unchanged."
+      "note": "Official header SVG extracted unchanged; the primary SDU logo is black and stays black on hover.",
+      "colourSource": "https://designguide.sdu.dk/"
     },
     "aau.svg": {
       "url": "https://www.en.aau.dk/",
-      "note": "Official horizontal English logo extracted unchanged from the homepage."
+      "note": "Official source geometry and proportions retained; primary identity colour applied to the standalone artwork. Grayscale is applied only by the interface until hover or focus.",
+      "colourSource": "https://www.design.aau.dk/",
+      "colour": "#211a52"
     },
     "dtu.svg": {
       "url": "https://www.dtu.dk/english",
-      "note": "Official dtu-logo sprite symbol extracted into standalone SVG; paths unchanged."
+      "note": "Official source geometry and proportions retained; primary identity colour applied to the standalone artwork. Grayscale is applied only by the interface until hover or focus.",
+      "colourSource": "https://designguide.dtu.dk/colours",
+      "colour": "#990000"
     },
     "cbs.svg": {
       "url": "https://www.cbs.dk/themes/custom/campus/assets/svg/svg-sprite.svg?v=14#CBS-logo",
-      "note": "Official CBS-logo symbol extracted into standalone SVG; paths unchanged."
+      "note": "Official source geometry and proportions retained; primary identity colour applied to the standalone artwork. Grayscale is applied only by the interface until hover or focus.",
+      "colourSource": "https://design.cbs.dk/en/cbslogo-fonts-colours-and-design/",
+      "colour": "#4967aa"
     },
     "ruc.svg": {
       "url": "https://ruc.dk/profiles/ruc_profile/themes/school/assets/images/icons.svg#logo",
@@ -27,7 +34,9 @@
     },
     "au.svg": {
       "url": "https://cdn.au.dk/2016/assets/img/logos.svg#au-en",
-      "note": "Official English group extracted; paths and proportions unchanged. White header artwork rendered black for the light study background."
+      "note": "Official source geometry and proportions retained; primary identity colour applied to the standalone artwork. Grayscale is applied only by the interface until hover or focus.",
+      "colourSource": "https://medarbejdere.au.dk/en/administration/communication/guidelines/guidelinesforcolours",
+      "colour": "#003d73"
     }
   }
 }

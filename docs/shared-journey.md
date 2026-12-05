@@ -47,6 +47,14 @@ Safari desktop checks completed:
 
 Denmark checks in the in-app browser: direct entry; map → Technical University of Denmark → A. Davidson → Denmark with the profile still open; Sensing ranking → University of Copenhagen → Denmark → New Nordics; clicking the Danish silhouette outside its marker reopens Denmark. All seven dataset institutions appear, with 2,184 people and 22,255 papers in the settled country panel/footer. Copenhagen Business School also opens Disciplines with its three-person roster. A fresh-load check reported no console errors. Denmark retains all source coordinates, including the shared Copenhagen/DTU/CBS anchor.
 
+Denmark layout refinement: the wider silhouette is centred vertically rather than north-aligned. Roskilde and Copenhagen leaders no longer cross; CBS has clearance below the island. Domain and All domains selections reuse one leaderboard, with no height animation on its container. Ranking movement uses list-relative bounding rectangles and a 1.2-second ease for both domain and period changes. Safari screenshots captured Sensing rows between positions during Since 2022 → Since 1950 and then in their settled order. In-app checks covered Communication/All domains and both period directions with unchanged panel height.
+
+Official primary colours are restored in DTU, Aarhus, Aalborg and CBS artwork and revealed on hover/focus. SDU and RUC retain black artwork. DTU red was visually checked in Safari and CBS blue in the in-app browser; colour sources are recorded alongside the assets.
+
+![Denmark composition](images/denmark-journey.jpg)
+
+![CBS hover colour and island clearance](images/denmark-cbs-hover.jpg)
+
 Additional browser checks: Sweden silhouette click, northern Norway click far from its marker, country hover/focus highlight, and University of Oslo heading/navigation/profile labels without the parenthesized abbreviation.
 
 The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
