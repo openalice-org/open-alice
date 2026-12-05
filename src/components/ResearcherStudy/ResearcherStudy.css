@@ -1,0 +1,6 @@
+/* Chapters 2–3 are isolated from Current and the geography/discipline panels. */
+.researcher-study { display: contents; --glass: rgba(255, 255, 255, .62); }
+.researcher-study .glass-panel {
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}

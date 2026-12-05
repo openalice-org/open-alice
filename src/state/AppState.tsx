@@ -102,7 +102,9 @@ function saveViewConfig(mode: MapMode, config: ViewConfig): void {
 
 function baseInitialState(): AppState {
   return {
-    scope: NORDICS_SCOPE,
+    // One shared prototype; optional country links use the same interaction.
+    scope: typeof window !== "undefined" && ["SE", "FI", "NO", "DK", "IS", "EE", "LV", "LT"].includes(new URLSearchParams(window.location.search).get("country") ?? "")
+      ? `country:${new URLSearchParams(window.location.search).get("country")}` : "Nordics",
     glassesMode: "quantum_h_index",
     mapMode: "geo",
     aggMode: "none",
@@ -118,6 +120,23 @@ function baseInitialState(): AppState {
 }
 
 function createInitialState(): AppState {
+  // Researcher links stay in Sketch and use ordinary browser history. The
+  // departure entry contains its own list/filter/scroll state for Back/Forward.
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "sketch") {
+      const returned = window.history.state?.aliceListReturn?.app as AppState | undefined;
+      if (returned) return returned;
+      const researcher = params.get("researcher");
+      if (researcher && /^A\d+$/.test(researcher)) {
+        const state = baseInitialState();
+        const id = `https://openalex.org/${researcher}`;
+        const popup = params.get("researcherView") === "popup";
+        return { ...state, scope: "Nordics", mapMode: popup ? "geo" : "list",
+          pinnedPersonId: popup ? null : id, explorerPersonId: popup ? id : null };
+      }
+    }
+  }
   const state = baseInitialState();
   const saved = loadConfigByMode()[state.mapMode];
   return saved ? { ...state, ...saved } : state;

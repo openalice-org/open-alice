@@ -1,0 +1,391 @@
+.study-switch {
+  position: fixed;
+  z-index: 1000;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.study-switch button {
+  padding: 7px 17px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+.study-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.study-switch button:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 3px;
+}
+.country-heading-study { display: contents; }
+/* Keep comparison switching immediate rather than replaying the arrival fade. */
+.country-heading-study .geo-back { animation: none; }
+.country-study-title { display: none; }
+html[data-study-view="sketch"] .country-heading-study {
+  display: block;
+  position: absolute;
+  left: clamp(24px, 5vw, 72px);
+  top: clamp(72px, 12vh, 130px);
+}
+html[data-study-view="sketch"] .country-study-title {
+  display: block;
+  margin: 0 0 13px;
+  font: 400 clamp(36px, 3.5vw, 52px)/1.05 var(--serif);
+  color: var(--ink);
+}
+html[data-study-view="sketch"] .country-heading-study .geo-back {
+  position: static;
+  display: block;
+  max-width: none;
+  font: 400 14px/1.5 var(--sans);
+  color: var(--ink-faint);
+  animation: none;
+}
+html[data-study-view="sketch"] .geo-back br,
+html[data-study-view="sketch"] .geo-back-arrow { display: none; }
+html[data-study-view="sketch"] .geo-back-region { padding-left: 0; }
+html[data-study-view="sketch"] .geo-back-region::before { content: " "; }
+html[data-study-view="sketch"] .geo-back:hover { color: var(--ink); }
+html[data-study-view="sketch"] .geo-back:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+
+/* The study protects map space. The panel compresses, then moves below it. */
+html:has(.logo-country-sketch), body:has(.logo-country-sketch) {
+  height: auto;
+  overflow: auto;
+}
+#root:has(.logo-country-sketch), .app-root:has(.logo-country-sketch) {
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+.geo-view.has-panel.logo-country-sketch {
+  position: relative;
+  inset: auto;
+  display: grid;
+  grid-template-columns: minmax(560px, 1fr) clamp(280px, 27vw, 360px);
+  grid-template-areas: "map panel";
+  gap: 20px 36px;
+  align-items: start;
+  justify-content: normal;
+  padding: 104px clamp(24px, 4vw, 64px) 20px;
+}
+html[data-study-view="sketch"] .logo-country-sketch .country-heading-study {
+  grid-area: heading;
+  position: static;
+}
+.country-logo-map {
+  grid-area: map;
+  min-width: 0;
+  overflow-x: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4px 0;
+}
+.country-logo-svg {
+  display: block;
+  flex: 0 0 auto;
+  width: min(100%, 620px);
+  min-width: 560px;
+  height: auto;
+}
+.logo-map-outline {
+  fill: var(--paper-deep);
+  stroke: #8c8c84;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.logo-map-leaders line {
+  stroke: #a4a49b;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.logo-map-leaders circle { fill: #b56b12; stroke: var(--paper); stroke-width: 1.4; paint-order: stroke fill; }
+.institution-logo { cursor: pointer; outline: none; }
+.logo-hit-area { fill: transparent; stroke: transparent; pointer-events: all; }
+.institution-logo:hover .logo-hit-area { fill: transparent; }
+.institution-logo:focus-visible .logo-hit-area { stroke: var(--thinker); stroke-width: 2; }
+.logo-country-sketch .geo-aid-panel {
+  grid-area: panel;
+  position: sticky;
+  top: 148px;
+  margin-top: 44px;
+  right: auto;
+  transform: none;
+  width: 100%;
+  min-width: 0;
+  padding: 18px;
+  gap: 16px;
+  max-height: calc(100vh - 172px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  transform-origin: center center;
+  animation: none;
+}
+.logo-country-sketch .aid-head { font-size: 16px; }
+.study-year { display: inline-block; position: relative; width: 4ch; height: 1.2em; overflow: hidden; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+.study-year-frame { display: block; position: relative; height: 100%; }
+.study-year-in, .study-year-out, .study-year-static { display: block; line-height: 1.2; }
+.study-year-out { position: absolute; inset: 0; animation: study-year-out 800ms cubic-bezier(.22,.7,.25,1) both; }
+.study-year-in { animation: study-year-in 800ms cubic-bezier(.22,.7,.25,1) both; }
+.study-year-accessible { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes study-year-out { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@keyframes study-year-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .study-year-out { display: none; }
+  .study-year-in { animation: none; }
+}
+.logo-country-sketch .aid-sub { font-size: 14px; line-height: 1.5; }
+.logo-country-sketch .aid-overview { gap: 12px; position: relative; }
+.logo-country-sketch .aid-pie-svg { width: 78px; height: 78px; overflow: visible; }
+.study-pie-slice { transition: opacity 180ms ease; }
+.study-pie-slice:focus-visible { outline: none; stroke: var(--ink); stroke-width: 1.5; }
+@media (prefers-reduced-motion: reduce) { .study-pie-slice { transition: none; } }
+.logo-country-sketch .aid-caption { font-size: 14px; line-height: 1.4; }
+.logo-country-sketch .study-pie-help {
+  position: absolute;
+  left: 94px;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+.study-pie-help > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.logo-country-sketch .aid-overview:has(.aid-pie-svg:hover, .aid-pie-svg :focus-visible) .study-pie-help { visibility: visible; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .logo-country-sketch .study-pie-help { transition: none; } }
+.logo-country-sketch .aid-domain { padding: 12px 0; margin: 0; border-radius: 0; }
+.logo-country-sketch .aid-domain[hidden] { display: none; }
+.logo-country-sketch .aid-domains { position: relative; }
+.study-all-domains { position: absolute; left: 0; top: 9px; z-index: 1; display: flex; align-items: center; justify-content: flex-start; color: var(--ink-faint); padding: 0; width: 28px; height: 32px; cursor: pointer; }
+.study-back-icon { width: 22px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.study-back-tail { stroke-dasharray: 17; stroke-dashoffset: 17; opacity: 0; transition: stroke-dashoffset 180ms ease, opacity 180ms ease; }
+.study-all-domains:is(:hover, :focus-visible) .study-back-tail { stroke-dashoffset: 0; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .study-back-tail { transition: none; } }
+.study-all-domains[data-visible="false"] { visibility: hidden; pointer-events: none; }
+.study-all-domains:hover { color: var(--ink); }
+.study-all-domains:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.study-pie-all { cursor: pointer; }
+.study-pie-all-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.study-pie-all-line { fill: none; stroke: var(--ink-faint); stroke-width: 1.4; opacity: .25; pointer-events: none; transition: opacity 180ms ease, stroke-width 180ms ease; }
+.study-pie-all[data-active="true"] .study-pie-all-line { opacity: 1; stroke-width: 2; }
+.study-pie-all:focus-visible { outline: none; }
+.study-pie-all:focus-visible .study-pie-all-line { stroke: var(--thinker); stroke-width: 2.5; opacity: 1; }
+.study-pie-all-sweep {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
+  animation: study-ring-turn 1000ms cubic-bezier(.333333,0,.666667,1) 1;
+}
+@keyframes study-ring-turn {
+  0% { stroke-dashoffset: 0; opacity: 0; }
+  15% { opacity: .8; }
+  75% { opacity: .8; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-pie-all-line { transition: none; }
+  .study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep { animation: none; }
+}
+.logo-country-sketch .aid-domain-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 8px;
+  font-size: 14px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.logo-country-sketch .aid-domain-head[data-selected="true"] { grid-template-columns: minmax(0, 1fr); cursor: default; }
+.logo-country-sketch .study-total-heading { grid-template-columns: minmax(0, 1fr); cursor: default; }
+.logo-country-sketch .aid-domain-head[data-selected="true"],
+.logo-country-sketch .study-total-heading { padding-left: 30px; }
+.logo-country-sketch .aid-domain-label { grid-column: 1; grid-row: 1; }
+/* Dot + margin + label gap matches the selected heading's 30px inset. */
+.logo-country-sketch .aid-domain-dot { margin-right: 17px; }
+.logo-country-sketch .aid-domain-count {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.logo-country-sketch .aid-domain-head[role="button"]:is(:hover, :focus-visible) .aid-domain-label { color: var(--thinker); }
+.logo-country-sketch .aid-domain-head:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.logo-country-sketch .aid-domain-list { height: auto !important; display: grid; gap: 7px; margin-top: 12px; }
+.logo-country-sketch .aid-domain-list[hidden] { display: none; }
+.logo-country-sketch .aid-domain-row {
+  position: static;
+  transform: none !important;
+  height: auto;
+  min-height: 22px;
+  animation: none;
+  font-size: 16px;
+}
+.logo-country-sketch .aid-domain-row .rank,
+.logo-country-sketch .aid-domain-row .value { font-size: 14px; }
+.logo-country-sketch .aid-domain-row .rank { width: 22px; }
+.logo-country-sketch .aid-domain-row .name { white-space: normal; overflow: visible; }
+.study-leaderboard { position: relative; display: grid; gap: 7px; list-style: none; padding: 0; margin: 12px 0 0; overflow: hidden; }
+.study-leaderboard-row { display: flex; gap: 8px; align-items: baseline; min-width: 0; min-height: 22px; padding: 1px 0; font: 16px/1.4 var(--serif); color: var(--ink-dim); }
+.study-leaderboard-row .rank, .study-leaderboard-row .value { font: 14px/1.4 var(--mono); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.study-leaderboard-row .rank { flex: 0 0 22px; }
+.study-leaderboard-row .name { flex: 1; min-width: 0; }
+.study-institution-link { display: block; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.study-institution-link:hover { color: var(--thinker); }
+.study-institution-link:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.study-leaderboard-row .value { flex: none; white-space: nowrap; }
+.app-root:has(.logo-country-sketch) .colophon {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: 0 clamp(24px, 4vw, 64px);
+  padding: 12px 0 28px;
+  max-width: none;
+}
+@media (max-width: 1150px) {
+  .geo-view.has-panel.logo-country-sketch { column-gap: 24px; padding-left: 24px; padding-right: 24px; }
+  .logo-country-sketch .geo-aid-panel { padding: 16px; }
+  .logo-country-sketch .aid-overview { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 1000px) {
+  .geo-view.has-panel.logo-country-sketch {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "map" "panel";
+    row-gap: 24px;
+  }
+  .logo-country-sketch .geo-aid-panel {
+    position: static;
+    margin-top: 0;
+    max-height: none;
+    max-width: 620px;
+    justify-self: center;
+    overflow: visible;
+  }
+  .logo-country-sketch .aid-overview { flex-direction: row; align-items: center; }
+}
+@media (max-width: 608px) {
+  .country-logo-map { justify-content: flex-start; }
+  .geo-view.has-panel.logo-country-sketch { padding-left: 16px; padding-right: 16px; }
+}
+
+/* Second experiment: clear the land, quiet the identities, reveal colour on intent. */
+.logo-country-sketch .logo-map-leaders line { stroke: #b8b8b0; stroke-width: .8; }
+.institution-logo-art { filter: url(#institution-greyscale); }
+.institution-logo:hover .institution-logo-art,
+.institution-logo:focus-visible .institution-logo-art { filter: none; }
+.institution-logo-arrival {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: institution-arrive 480ms cubic-bezier(.2,.7,.25,1) var(--logo-delay, 0ms) both;
+}
+@keyframes institution-arrive {
+  0% { opacity: 0; transform: scale(.82); }
+  68% { opacity: 1; transform: scale(1.035); }
+  100% { opacity: 1; transform: scale(1); }
+}
+html[data-study-view="sketch"] .logo-country-sketch .country-study-title,
+html[data-study-view="sketch"] .logo-country-sketch .geo-back-prefix { display: none; }
+html[data-study-view="sketch"] .logo-country-sketch .geo-back-region::before { content: none; }
+@media (prefers-reduced-motion: reduce) {
+  .institution-logo-arrival { animation: none; }
+  .institution-logo-art { transition: none; }
+}
+
+/* The study card grows out of the edge attached to its institution. */
+.study-hover-card { width: min(280px, calc(100vw - 24px)); min-width: 0; background: var(--paper); }
+.study-hover-card[data-ready="true"] { animation: study-card-arrive 380ms cubic-bezier(.2,.7,.25,1) both; }
+.study-card-arrow { position: absolute; width: 10px; height: 10px; background: var(--paper); transform: rotate(45deg); }
+.study-hover-card[data-side="right"] .study-card-arrow { left: -6px; top: calc(var(--card-arrow) - 5px); border-left: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.study-hover-card[data-side="left"] .study-card-arrow { right: -6px; top: calc(var(--card-arrow) - 5px); border-right: 1px solid var(--line-soft); border-top: 1px solid var(--line-soft); }
+.study-hover-card[data-side="bottom"] .study-card-arrow { top: -6px; left: calc(var(--card-arrow) - 5px); border-left: 1px solid var(--line-soft); border-top: 1px solid var(--line-soft); }
+.study-hover-card[data-side="top"] .study-card-arrow { bottom: -6px; left: calc(var(--card-arrow) - 5px); border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+@keyframes study-card-arrive {
+  0% { opacity: 0; transform: scale(.12, .55); }
+  65% { opacity: 1; transform: scale(1.025, 1.01); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .study-hover-card[data-ready="true"] { animation: none; } }
+
+.logo-country-sketch .logo-map-leaders line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke 220ms ease, stroke-width 220ms ease;
+}
+.logo-country-sketch .country-logo-map[data-inspecting="true"] .logo-map-leaders line[data-active="false"] { stroke: #d3d3cc; }
+.logo-country-sketch .logo-map-leaders line[data-active="true"] { stroke: #85857c; stroke-width: 1.5; }
+@media (prefers-reduced-motion: reduce) { .logo-country-sketch .logo-map-leaders line { transition: none; } }
+
+.logo-country-sketch .geo-aid-panel { transition: filter 220ms ease; }
+.logo-country-sketch .geo-aid-panel[data-obscured="true"] { filter: blur(3px); }
+@media (prefers-reduced-motion: reduce) { .logo-country-sketch .geo-aid-panel { transition: none; } }
+
+/* Finland anchors its northern edge at zero; Sweden retains its original SVG composition and inset. */
+.logo-country-sketch { --country-content-top: 44px; }
+.logo-country-sketch .country-logo-map { padding-top: var(--country-content-top); }
+.logo-country-sketch .geo-aid-panel { margin-top: var(--country-content-top); }
+.institution-caption { font: 12px var(--sans); fill: var(--ink); }
+@media (max-width: 1000px) {
+  .logo-country-sketch { --country-content-top: 0px; }
+}
+
+/* Country navigation shares the discipline view's typographic hierarchy. */
+.country-panel-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 0 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.country-panel-back {
+  padding: 0;
+  font: 500 14px/1.4 var(--sans);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.country-panel-back:hover { color: var(--thinker); }
+.country-panel-back:focus-visible { outline: 2px solid var(--thinker); outline-offset: 4px; }
+.country-panel-header h1 {
+  margin: 0;
+  font: 600 36px/1.05 var(--serif);
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+.country-panel-context {
+  font: 400 13px/1.6 var(--mono);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.institution-logo[data-active="true"] .institution-logo-art {
+  filter: drop-shadow(0 2px 3px rgba(24, 24, 22, .2));
+}
+.country-panel-context .study-year { height: 1.6em; vertical-align: top; }
+.country-panel-context :is(.study-year-static, .study-year-in, .study-year-out) { line-height: 1.6; }
+
+.logo-country-sketch[data-country="SE"] .country-logo-map { padding-top: 4px; }

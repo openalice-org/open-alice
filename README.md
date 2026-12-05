@@ -12,6 +12,10 @@ for ways to ask a question, report a problem, or propose a change.
 
 This Vite/React application is deployed automatically to a private Amazon S3 bucket and served publicly through CloudFront.
 
+## Shared journey draft
+
+See [the integrated design study](docs/shared-journey.md) for the Current/Sketch comparison, all eight Nordic–Baltic country routes, the researcher modal/list studies, verification and remaining review.
+
 ## Run locally
 
 Use Node.js 24 or later, then start the Vite development server.
