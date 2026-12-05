@@ -1,18 +1,18 @@
 # Shared research journey — draft design integration
 
-The landing, country and discipline studies can now be reviewed as one runnable journey. Sweden, Finland, Norway and Denmark have composed institution maps; the other countries retain their existing country view until their compositions are added. Keep this PR in draft while extending coverage and reviewing the interaction.
+The landing, country and discipline studies can now be reviewed as one runnable journey. Sweden, Finland, Norway, Denmark and Iceland have composed institution maps; the other countries retain their existing country view until their compositions are added. Keep this PR in draft while extending coverage and reviewing the interaction.
 
 ## Run and compare
 
-Use Node.js 24 or later. Run `npm ci`, then `npm run dev`. Open the printed local URL with `?view=sketch`; direct country entries use `?view=sketch&country=SE` `?view=sketch&country=FI` `?view=sketch&country=NO` or `?view=sketch&country=DK`. The Current/Sketch switch preserves the inherited comparison. This branch retains the lab title, comparison controls and noindex marker deliberately; these need a production decision before merge.
+Use Node.js 24 or later. Run `npm ci`, then `npm run dev`. Open the printed local URL with `?view=sketch`; direct country entries use `?view=sketch&country=SE` `?view=sketch&country=FI` `?view=sketch&country=NO`, `?view=sketch&country=DK` or `?view=sketch&country=IS`. The Current/Sketch switch preserves the inherited comparison. This branch retains the lab title, comparison controls and noindex marker deliberately; these need a production decision before merge.
 
 ## What is connected
 
 - New Nordics: eight neutral country markers, finite arrival sequence, domain and People/Papers rankings, and time-window transitions. Each full country silhouette also opens the country. Hover and keyboard focus subtly highlight its outline; the marker remains the single keyboard stop for that country.
-- Sweden, Finland, Norway and Denmark: one shared interaction with country-specific geometry and institution identities. Select a university on the map or in a ranking to enter Disciplines.
+- Sweden, Finland, Norway, Denmark and Iceland: one shared interaction with country-specific geometry and institution identities. Select a university on the map or in a ranking to enter Disciplines.
 - University and researcher: quieter metadata, roster sorting/search, staged person focus with a raised white block and nearby profile card. Close restores the overview; parent navigation returns to the country's map, then New Nordics.
 
-Country-specific layout belongs in `src/components/GeoView/countryCompositionSE.ts` and `countryCompositionFI.ts`, `countryCompositionNO.ts` and `countryCompositionDK.ts`. `CountryLogoMap.tsx` owns shared rendering. New country compositions should reuse that interaction and retain the dataset coordinates, with documented artwork sources. The integrated source follows the frozen design chapters: [Cleaner landing page](https://openalice.org/lab/cleaner-landing-page-2026-11-29/) and [Calmer death star](https://openalice.org/lab/calmer-death-star-2026-12-03/).
+Country-specific layout belongs in `src/components/GeoView/countryCompositionSE.ts` and `countryCompositionFI.ts`, `countryCompositionNO.ts`, `countryCompositionDK.ts` and `countryCompositionIS.ts`. `CountryLogoMap.tsx` owns shared rendering. New country compositions should reuse that interaction and retain the dataset coordinates, with documented artwork sources. The integrated source follows the frozen design chapters: [Cleaner landing page](https://openalice.org/lab/cleaner-landing-page-2026-11-29/) and [Calmer death star](https://openalice.org/lab/calmer-death-star-2026-12-03/).
 
 ## Integration boundary and navigation contract
 
@@ -21,7 +21,7 @@ This is one self-contained integration against main, not a country-only change t
 | Part | Code in this draft | Acceptance still tracked by |
 | --- | --- | --- |
 | Landing entry, rankings and period motion | Included | #25, #26, #27 |
-| Country compositions | Sweden, Finland, Norway and Denmark included | This integration draft |
+| Country compositions | Sweden, Finland, Norway, Denmark and Iceland included | This integration draft |
 | University entry and return | Included, contract below | This integration draft and #22 |
 | Discipline roster/navigation, labels and focus | Calmer study implementation included | #22, #23, #24 |
 | Area and colour meaning | Existing calculation retained | #21, requires product decision |
@@ -55,6 +55,10 @@ Official primary colours are restored in DTU, Aarhus, Aalborg and CBS artwork an
 
 ![CBS hover colour and island clearance](images/denmark-cbs-hover.jpg)
 
+Iceland checks in the in-app browser: direct entry; Reykjavík University logo opened with Enter → Anna Sitek → Iceland with the profile still open; All domains ranking → University of Iceland → Ágúst Kvaran → Iceland → New Nordics; clicking the Iceland silhouette reopened the composed map. Both source institutions appear, with 80 people and 1,170 distinct country papers. Since 2022 settles at 57 people and 350 country papers (institution rows: 320 and 44); returning to the full period restores 80/1,170. Both hover colour variants were visually checked: University of Iceland blue and Reykjavík red. No console errors were reported. The shared Reykjavík dataset coordinate is unchanged; two leaders connect it to the separate official homepage identities.
+
+![Iceland composition](images/iceland-journey.jpg)
+
 Additional browser checks: Sweden silhouette click, northern Norway click far from its marker, country hover/focus highlight, and University of Oslo heading/navigation/profile labels without the parenthesized abbreviation.
 
 The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
@@ -64,7 +68,7 @@ The underlying data files are unchanged. Helper checks cover period-specific pap
 - Keyboard/touch equivalence, narrow viewports and reduced motion across the combined journey.
 - Search-clearing/scrolling, sorting, rapid changes and full metadata dwell/cancellation checks in the integrated build.
 - Area, colour and repeated-profile interpretation remains tracked in #21; this draft preserves the existing calculations. Country panel attribution and footer totals retain their existing differing populations/aggregation semantics.
-- Institution identities include provisional visual treatments. Provenance and adaptations are recorded in `public/logo-study/sources.json` and `public/finland-logos/sources.json` and `public/norway-logos/sources.json` and `public/denmark-logos/sources.json`; the study does not establish additional logo reuse rights.
+- Institution identities include provisional visual treatments. Provenance and adaptations are recorded in `public/logo-study/sources.json` and `public/finland-logos/sources.json` and `public/norway-logos/sources.json` and `public/denmark-logos/sources.json` and `public/iceland-logos/sources.json`; the study does not establish additional logo reuse rights.
 - Remove or adapt the study harness and review component duplication before production acceptance.
 
 Related work: #22 (navigation), #23 (metadata), #24 (person focus), #25–27 (landing). This draft does not automatically close them. Further countries can join this branch while the PR remains open.

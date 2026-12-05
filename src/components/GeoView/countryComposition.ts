@@ -1,6 +1,6 @@
 // Country composition stays independent of shared interaction and data metrics.
 export type CountryComposition = {
-  code: "SE" | "FI" | "NO" | "DK";
+  code: "SE" | "FI" | "NO" | "DK" | "IS";
   name: string;
   assetDirectory: string;
   viewBox: string;
