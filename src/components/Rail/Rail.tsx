@@ -5,6 +5,7 @@ import type { AggMode, GeoSizeMetric, MapMode, Person } from "../../types";
 import { isGeoScope, universityCountryMap } from "../../lib/institutions";
 import { taxScopeAllowed } from "../../lib/taxonomy";
 import "./Rail.css";
+import { useStudyView } from "../../useStudyView";
 
 // The unified view picker — every way of looking at the data, in one menu.
 const VIEWS: { key: MapMode; label: string; icon: string; badge: string }[] = [
@@ -140,6 +141,7 @@ interface RailProps {
 }
 
 export default function Rail({ people }: RailProps) {
+  const sketch = useStudyView();
   const { state, dispatch } = useAppState();
   const [openMenu, setOpenMenu] = useState<"view" | "config" | null>("config");
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
@@ -310,15 +312,15 @@ export default function Rail({ people }: RailProps) {
 
               {state.mapMode === "geo" && (
                 <>
-                  <span className="config-label">Size by</span>
-                  {GEO_CONFIG.map((o) => (
+                  <span className="config-label">{sketch ? "Rank by" : "Size by"}</span>
+                  {(sketch ? GEO_CONFIG.filter(o => o.key !== "citations") : GEO_CONFIG).map((o) => (
                     <button
                       key={o.key}
                       type="button"
                       className={"config-btn" + (o.key === state.geoSizeMetric ? " active" : "")}
                       onClick={() => dispatch({ type: "SET_GEO_SIZE_METRIC", metric: o.key })}
                     >
-                      {o.label}
+                      {sketch && o.key === "people" ? "People" : o.label}
                     </button>
                   ))}
                 </>

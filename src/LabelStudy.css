@@ -1,0 +1,191 @@
+/* Taxonomy study styles; the shared harness owns the comparison switch. */
+.tax-readable-label { pointer-events: auto; cursor: default; outline: none; }
+html[data-study-view="sketch"] .tax-center-hole {
+  fill: var(--paper);
+  stroke: none;
+}
+.tax-readable-label .tax-sector-band {
+  stroke-dasharray: 3 3;
+  stroke: rgb(65 68 61 / 12%);
+  stroke-width: .5;
+  vector-effect: non-scaling-stroke;
+}
+.discipline-intro { pointer-events: none; }
+.discipline-intro .discipline-callout {
+  animation: bloom-name 2800ms cubic-bezier(.37, 0, .63, 1) var(--bloom-delay) both;
+}
+.discipline-intro .discipline-callout h2 { font-size: 15px; }
+.discipline-intro .discipline-callout p { font-size: 10px; margin-bottom: 3px; }
+.discipline-callouts.discipline-intro path {
+  stroke-width: .8;
+  stroke-dasharray: 1;
+  animation: bloom-leader 2800ms cubic-bezier(.37, 0, .63, 1) var(--bloom-delay) both;
+}
+.discipline-intro circle { animation: bloom-point 2800ms cubic-bezier(.37, 0, .63, 1) var(--bloom-delay) both; }
+.tax-readable-label .tax-bloom-band { animation: bloom-band 2800ms cubic-bezier(.37, 0, .63, 1) var(--bloom-delay) both; }
+@keyframes bloom-name {
+  0% { opacity: 0; transform: translateX(var(--bloom-x)); }
+  15%, 40% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(calc(var(--bloom-x) * -1)); }
+}
+@keyframes bloom-leader {
+  0%, 100% { stroke-dashoffset: 1; opacity: 0; }
+  15%, 40% { stroke-dashoffset: 0; opacity: .7; }
+}
+@keyframes bloom-point {
+  0%, 100% { opacity: 0; }
+  15%, 40% { opacity: .8; }
+}
+@keyframes bloom-band {
+  0%, 100% { stroke: rgb(65 68 61 / 12%); }
+  15%, 40% { stroke: rgb(78 109 128 / 50%); }
+}
+.tax-readable-label:focus-visible .tax-sector-band { stroke: #4e6d80; stroke-width: 1.5; }
+.discipline-callouts { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
+.discipline-callouts > svg { position: absolute; inset: 0; overflow: visible; }
+.discipline-callouts path { fill: none; stroke: #4e6d80; stroke-width: 1.2; }
+.discipline-callouts circle { fill: #4e6d80; stroke: var(--paper); stroke-width: 1; }
+.discipline-callout { position: absolute; color: var(--ink); }
+.discipline-callout.left { text-align: right; }
+.discipline-callout p { margin: 0 0 6px; font: 400 11px/1.4 "Courier New", Courier, monospace; color: var(--ink-faint); letter-spacing: .07em; text-transform: uppercase; }
+.discipline-callout h2 { margin: 0; font: 500 20px/1.15 var(--serif); overflow-wrap: anywhere; }
+.discipline-card { position: absolute; padding: 22px 18px; border: 1px dashed #9aa8ad; border-radius: 3px; background: #fff; box-shadow: none; color: var(--ink); }
+.discipline-card-level { position: relative; border-left: 1px solid #d6dcdf; padding-left: 11px; }
+.discipline-card-level[data-depth="2"] { margin-left: 14px; }
+.discipline-card-level[data-depth="3"] { margin-left: 28px; }
+.discipline-card-level + .discipline-card-level { margin-top: 23px; }
+.discipline-card p { margin: 0 0 6px; font: 400 9px/1.4 "Courier New", Courier, monospace; color: var(--ink-faint); letter-spacing: .08em; text-transform: uppercase; }
+.discipline-card h2 { margin: 0; font: 600 15px/1.3 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.discipline-card-level[data-depth="2"] h2 { font-size: 14px; font-weight: 500; line-height: 1.35; }
+.discipline-card-level[data-depth="3"] h2 { font-size: 13px; font-weight: 400; line-height: 1.4; }
+.discipline-card-level[data-active="true"] { border-left-color: #4e6d80; }
+html[data-study-view="sketch"] .tax-roster { top: 106px; transform: none; max-height: min(60vh, calc(100dvh - 212px)); }
+.discipline-card { animation: subject-card-in 260ms ease-out both; }
+.discipline-card-level { animation: subject-level-in 650ms cubic-bezier(.22,.7,.25,1) both; }
+.discipline-card-level[data-depth="2"] { animation-delay: 220ms; }
+.discipline-card-level[data-depth="3"] { animation-delay: 440ms; }
+@keyframes subject-level-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@keyframes subject-card-in { from { opacity: 0; } to { opacity: 1; } }
+html[data-study-view="sketch"] .tax-view .tooltip.pinned { animation: person-card-in 300ms cubic-bezier(.22,.7,.25,1) both; }
+@keyframes person-card-in {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+.tax-roster-sort { display: flex; justify-content: flex-end; align-items: center; gap: 10px; font: 400 10px/1.4 "Courier New", Courier, monospace; color: var(--ink-faint); }
+.tax-roster-sort-menu { position: relative; }
+.tax-roster-sort select { appearance: none; border: 0; border-radius: 0; background: transparent; padding: 3px; font: inherit; color: inherit; text-align: right; cursor: pointer; }
+.tax-roster-sort select:hover { color: var(--ink); }
+.tax-roster-sort select:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.tax-roster-footer { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin: 0 -14px -14px; padding: 8px 14px; border-radius: 0 0 12px 12px; background: rgb(65 68 61 / 3%); }
+.tax-roster-search-line { position: relative; flex: 1; min-width: 0; }
+.tax-roster-search-line::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: #92958e; transform: scaleX(0); transform-origin: right center; transition: transform 650ms cubic-bezier(.37,0,.63,1); }
+.tax-roster-footer[data-search-open="true"] .tax-roster-search-line::after { transform: scaleX(1); }
+.tax-roster-footer .tax-roster-search { width: 100%; min-width: 0; appearance: none; border: 0; border-radius: 0; background: transparent; padding: 4px 0; opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s 180ms; }
+.tax-roster-footer[data-search-open="true"] .tax-roster-search { opacity: 1; visibility: visible; transition: opacity 240ms ease 80ms, visibility 0s; }
+.tax-roster-footer .tax-roster-search::-webkit-search-cancel-button { display: none; }
+.tax-roster-footer .tax-roster-search-toggle { margin-left: auto; flex-shrink: 0; }
+.tax-roster-search-toggle { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--ink-faint); }
+.tax-roster-search-toggle:hover { color: var(--ink); }
+.tax-roster-search-toggle:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.tax-roster-context { padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.tax-roster-parent { min-height: 22px; }
+.tax-roster-context button { display: block; font: 400 11px/1.4 var(--sans); color: var(--ink-faint); padding: 0 0 6px; }
+.tax-roster-context button:hover { color: var(--ink); text-decoration: underline; }
+.tax-roster-context button:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+.tax-roster-context h2 { margin: 0; font: 500 24px/1.1 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.tax-roster-context p { margin: 8px 0 0; font: 400 11px/1.5 "Courier New", Courier, monospace; color: var(--ink-faint); }
+
+/* Preserve the institution's footprint; only the hovered island glows. */
+.tax-mosaic-tile.university-context-tile { opacity: .63; }
+.tax-mosaic-tile.branch-tile { opacity: 1; }
+.tax-island-outline.university-profile {
+  stroke: #555d58;
+  stroke-width: 1.2;
+  stroke-opacity: .85;
+  vector-effect: non-scaling-stroke;
+}
+.tax-island-outline.university-context {
+  stroke: #555d58;
+  stroke-width: .8;
+  stroke-opacity: .38;
+  vector-effect: non-scaling-stroke;
+}
+.tax-island-outline.branch-focus {
+  fill: rgb(255 255 255 / 7%);
+  stroke: #4e6d80;
+  stroke-width: 1.8;
+  stroke-opacity: 1;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 2px rgb(98 150 178 / 55%));
+  animation: branch-pop 520ms cubic-bezier(.2,.7,.25,1) both;
+}
+.tax-readable-label.branch-label .tax-sector-band {
+  stroke: #4e6d80;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes branch-pop {
+  0% { transform: scale(.97); stroke-opacity: .35; filter: drop-shadow(0 0 0 rgb(98 150 178 / 0%)); }
+  45% { transform: scale(1.035); stroke-opacity: 1; filter: drop-shadow(0 0 7px rgb(98 150 178 / 80%)); }
+  100% { transform: scale(1); stroke-opacity: 1; filter: drop-shadow(0 0 2px rgb(98 150 178 / 55%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discipline-card, .discipline-card-level { animation: none; }
+  html[data-study-view="sketch"] .tax-view .tooltip.pinned { animation: none; }
+  .tax-roster-search-line::after, .tax-roster-footer .tax-roster-search { transition: none; }
+  .discipline-intro { display: none; animation: none; }
+  .tax-readable-label .tax-bloom-band { animation: none; }
+  .tax-island-outline.branch-focus { animation: none; }
+  html[data-study-view="sketch"] .tax-mosaic-tile { transition: none; }
+}
+
+/* Keep moving rows from creating accidental hover highlights under the pointer. */
+.tax-roster-list[data-reordering] .tax-roster-row { pointer-events: none; }
+.tax-roster-row[role="button"]:focus-visible { outline: 2px solid var(--thinker); outline-offset: -2px; }
+.tax-roster-exits .tax-roster-row { pointer-events: none; }
+.tax-country-name { display: flex; align-items: center; gap: 10px; flex: 1; }
+.tax-country-flag { width: 18px; height: 12px; flex: none; outline: 1px solid rgb(24 24 22 / 10%); outline-offset: -1px; }
+.tax-country-enter { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--ink-faint); stroke-width: 1.2; opacity: 0; transform: translateX(-3px); transition: opacity 220ms ease, transform 220ms ease; }
+.tax-roster-row:hover .tax-country-enter, .tax-roster-row:focus-visible .tax-country-enter { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .tax-country-enter { transition: none; } }
+
+.tax-person-profile { margin: 14px 0; }
+.tax-person-profile dl { margin: 0 0 14px; }
+.tax-person-profile dl > div { margin: 0 0 10px; padding-left: 10px; border-left: 1px solid #d6dcdf; }
+.tax-person-profile dl > div:nth-child(2) { margin-left: 10px; }
+.tax-person-profile dl > div:nth-child(3) { margin-left: 20px; border-color: #537385; }
+.tax-person-profile dt, .tax-profile-caption { font: 9px/1.4 "Courier New", monospace; letter-spacing: .1em; text-transform: uppercase; color: #777972; }
+.tax-person-profile dd { margin: 4px 0 0; font: 13px/1.35 var(--sans); color: #252724; }
+.tax-person-profile dl > div:first-child dd { font-weight: 600; }
+.tax-profile-caption { margin: 0 0 7px; }
+.tax-profile-bar { display: flex; height: 5px; gap: 1px; overflow: hidden; opacity: .7; }
+.tax-profile-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 8px; font-size: 10px; color: #646660; }
+.tax-profile-scores > span { display: flex; justify-content: space-between; gap: 5px; }
+.tax-profile-scores b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.tax-profile-note, .tax-profile-map-note { font-size: 10px; line-height: 1.4; color: #777972; }
+.tax-profile-note { margin: 6px 0 0; }
+.tax-profile-map-note { margin: 10px 0 0; }
+.tax-person-hover .tax-mosaic-tile { transition: opacity 300ms ease, filter 300ms ease; }
+.tax-person-hover .tax-mosaic-tile.dim { opacity: .58; }
+.tax-person-hover .tax-mosaic-tile.branch-tile { filter: saturate(1.3) contrast(1.08); }
+.tax-person-hover .tax-island-outline.university-profile {
+  stroke: #4e6d80;
+  stroke-width: 1.8;
+  stroke-opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tax-person-hover .tax-mosaic-tile { transition: none; }
+}
+.tax-profile-surface { pointer-events: none; opacity: 0; transition: opacity 650ms cubic-bezier(.22, .61, .36, 1); }
+.tax-profile-surface.is-raised { opacity: 1; }
+.tax-profile-raised-face { transform: translate(0, 0) scale(1); transition: transform 650ms cubic-bezier(.22, .61, .36, 1); }
+.tax-profile-surface.is-raised .tax-profile-raised-face { transform: translate(var(--profile-x), var(--profile-y)) scale(var(--profile-scale)); }
+.tax-person-selected.tax-surface-raised .tax-mosaic-tile.branch-tile { opacity: 0; }
+.tax-person-selected .tax-mosaic-tile.dim { opacity: .22; }
+.tax-person-selected .tax-mosaic-tile { transition: opacity 700ms cubic-bezier(.37, 0, .63, 1); }
+.tax-person-selected .tax-island-outline.university-profile { stroke: #707972; stroke-width: 1; stroke-opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .tax-profile-surface, .tax-profile-raised-face { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tax-person-selected .tax-mosaic-tile { transition: none; } }

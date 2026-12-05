@@ -1,0 +1,156 @@
+{
+  "retrieved_on": "2026-12-02",
+  "purpose": "Local design study. Not a grant of reuse rights.",
+  "logos": [
+    {
+      "id": "kth",
+      "institution": "KTH",
+      "file": "kth.svg",
+      "source_page": "https://intra.kth.se/en/administration/kommunikation/varumarke/grafiskprofil/logotyp-1.845049",
+      "asset_url": "https://intra.kth.se/img/logotype-blue-ff671d438dd60cb940a663d2fd5e0cf9.svg",
+      "sha256": "b6f7053c87c67528d6337124512b97ccae90093aa6e0f469b58fc26875aa29d3",
+      "bytes": 56526
+    },
+    {
+      "id": "lund",
+      "institution": "Lund",
+      "file": "lund.svg",
+      "source_page": "https://www.lunduniversity.lu.se/",
+      "asset_url": "https://www.lunduniversity.lu.se/sites/www.lunduniversity.lu.se/files/Lund_university_L_CMYK.svg",
+      "sha256": "2945a39638961fc218e254469c4541aabe53018de3deb92a5c610217372008cb",
+      "bytes": 90596
+    },
+    {
+      "id": "uppsala",
+      "institution": "Uppsala University",
+      "file": "uppsala.svg",
+      "source_page": "https://www.uu.se/en",
+      "asset_url": "https://www.uu.se/images/18.17dda5f1791cdbd287d9b55/1622452923523/uu-logo-red.svg",
+      "sha256": "1d6d946b11ee53efc8cd8bc8e9986ded38f74852f7786a55e56323143d830775",
+      "bytes": 70794
+    },
+    {
+      "id": "stockholm",
+      "institution": "Stockholm University",
+      "file": "stockholm.svg",
+      "source_page": "https://www.su.se/english/",
+      "asset_url": "https://www.su.se/images/18.5ada87bc18adbd044d7728a/1696316109189/su_logo_horizontal_english.svg",
+      "sha256": "7b95a17366f74e2e5d41e2656cf81896a33958382265fe887644921fabb157a2",
+      "bytes": 32816
+    },
+    {
+      "id": "karolinska",
+      "institution": "Karolinska Institutet",
+      "file": "karolinska.svg",
+      "source_page": "https://ki.se/en",
+      "asset_url": "https://ki.se/themes/custom/kise/logo.svg",
+      "sha256": "9b9d9384b9e835155bd83c0b4a25b36beb13d5c5107be8cda626cf87f09ca912",
+      "bytes": 32658
+    },
+    {
+      "id": "gothenburg",
+      "institution": "Gothenburg",
+      "file": "gothenburg.svg",
+      "source_page": "https://www.gu.se/en",
+      "asset_url": "https://www.gu.se/profiles/contrib/gu_profile/themes/custom/gu_base_theme/images/svgs/logo-en.svg",
+      "sha256": "c7388d287add6747c680b7e198a1e6aa6d6ee5a201b9c8d010e4360e1fa3514f",
+      "bytes": 22385
+    },
+    {
+      "id": "linkoping",
+      "institution": "Linköping University",
+      "file": "linkoping.svg",
+      "source_page": "https://liu.se/en",
+      "asset_url": "https://liu.se/dist/global/images/logo-main-en.svg",
+      "sha256": "aa8ee436659ae8189839af62a30f8a8192dc5a5c33eb53385620b599ddc59372",
+      "bytes": 2397
+    },
+    {
+      "id": "chalmers",
+      "institution": "Chalmers",
+      "file": "chalmers.svg",
+      "source_page": "https://www.chalmers.se/en/",
+      "extraction": "Unmodified inline SVG from official homepage",
+      "sha256": "9129392fc127eac498cac45e91bec5f0c1d000566d807260c949210e2f7f1692",
+      "bytes": 8031,
+      "display_color": "rgb(71, 45, 190)",
+      "color_source": "https://www.chalmers.se/_next/static/chunks/3vxo7spoix2t2.css",
+      "note": "Original currentColor SVG is displayed with its official homepage CSS colour; standalone image defaults to black."
+    },
+    {
+      "id": "nordita",
+      "institution": "Nordita",
+      "file": "nordita.svg",
+      "source_page": "https://nordita.org/",
+      "extraction": "Unmodified inline SVG from official homepage",
+      "sha256": "e0a681b71c42feaa075bef0ee680793ffcb9510624d67d896326aac21aae8a5b",
+      "bytes": 2185
+    },
+    {
+      "id": "umea",
+      "institution": "Umeå University",
+      "file": "umea.svg",
+      "source_page": "https://www.umu.se/en/",
+      "asset_url": "https://www.umu.se/Static/img/umu-logotyp-EN.svg",
+      "sha256": "5c467dd9ecaaee8228c6befe94069800ed5863ffeffe1e52cf0ed0932531a010",
+      "bytes": 45718
+    }
+  ],
+  "usage_notes": [
+    {
+      "institution": "Stockholm University",
+      "note": "Official guidance asks other users to seek Communications Office permission. Download does not establish approval for public reuse.",
+      "url": "https://medarbetare.su.se/en/our-su/communicate-su/graphic-profile/logotype"
+    },
+    {
+      "institution": "Uppsala University",
+      "note": "Official guideline retains seal and Swedish name together; do not separate or recolour.",
+      "url": "https://www.uu.se/en/staff/service-and-tools/communications-and-marketing/visual-guidelines/the-logo"
+    },
+    {
+      "institution": "Linköping University",
+      "note": "Use the international black/white full logo, retaining symbol and name together.",
+      "url": "https://liu.se/en/organisation/liu/uf/kom/download-logotype"
+    }
+  ],
+  "additional_variants": [
+    {
+      "file": "stockholm-positive.svg",
+      "asset_url": "https://www.su.se/images/18.7e64877b1926afdc099b19e/1729174936131/su_logo_print_english.svg",
+      "sha256": "9ec0a9149691f1d62aa38f9345f6441587ed49a6dc3fbe152168df2b87a46b26"
+    },
+    {
+      "file": "karolinska-positive.svg",
+      "asset_url": "https://ki.se/themes/custom/theorell/dist/images/ki-logo-header.svg",
+      "sha256": "7db2f47d2c2644c44fe1ba0430c287a9379d034ff59507a02cb83d5c06acd6f0"
+    }
+  ],
+  "derived_display_variants": [
+    {
+      "file": "linkoping-black.svg",
+      "derived_from": "linkoping.svg",
+      "change": "White fill replaced with black; paths and proportions unchanged. Both colours are specified in the official logo guidelines.",
+      "guidelines": "https://liu.se/en/organisation/liu/uf/kom/download-logotype",
+      "sha256": "2aca047dded16834b9020a733239e845653fa15c399caec6acedf8cd9f422f43"
+    },
+    {
+      "file": "chalmers-display.svg",
+      "derived_from": "chalmers.svg",
+      "change": "Official homepage CSS colour embedded on the root SVG for external-image rendering. Paths and proportions unchanged.",
+      "sha256": "8bab59d3c51f3830f3d12d906dd29b43f4772dde316e6fb45d6d691c9916ba77"
+    },
+    {
+      "file": "gothenburg-transparent-study.svg",
+      "derived_from": "gothenburg.svg",
+      "change": "Local monochrome study: removed background rectangle and changed white artwork to black; all seal and wordmark paths, spacing and viewBox preserved. Not presented as an officially downloaded transparent variant.",
+      "guideline_reference": "https://www.gu.se/sites/default/files/2024-10/Regler%20f%C3%B6r%20visuell%20identitet.pdf",
+      "sha256": "ff0ed1926fe1fe65a1297f063f519deafe11ffbca80774ec7bcaa1c8a8d9cba2"
+    },
+    {
+      "file": "umea-balanced-study.svg",
+      "derived_from": "umea.svg",
+      "change": "Local optical-balance experiment: seal enlarged 35%, wordmark reduced 20%, spacing adjusted. Original paths preserved via clipped groups. Not an official logo lockup.",
+      "sha256": "73ae3637006929cfe88e6885b27fb8643ab317506ee573582357df165abe7405"
+    }
+  ]
+}

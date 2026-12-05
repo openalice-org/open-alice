@@ -28,6 +28,25 @@ export function timeWindowCutoff(window: Exclude<TimeWindow, "all">): number {
   return new Date().getFullYear() - years + 1;
 }
 
+/** Display the same corpus-wide period in the footer and roster. */
+export function timeWindowLabel(people: Person[], window: TimeWindow): string {
+  if (window !== "all") return `Since ${timeWindowCutoff(window)}`;
+  let oldestYear: number | null = null;
+  for (const person of people) {
+    if (person.first_year != null && (oldestYear == null || person.first_year < oldestYear)) oldestYear = person.first_year;
+  }
+  return oldestYear != null ? `Since ${oldestYear}` : "All corpus";
+}
+
+/** Quantum papers in the selected publication window; missing year data stays unknown. */
+export function personPaperCountForWindow(person: Person, window: TimeWindow): number | null {
+  if (window === "all") return person.quantum_papers;
+  if (!person.yearly || Object.keys(person.yearly).length === 0) return null;
+  const cutoff = timeWindowCutoff(window);
+  return Object.entries(person.yearly).reduce((sum, [year, counts]) =>
+    Number(year) >= cutoff ? sum + counts.papers : sum, 0);
+}
+
 export function filterByTimeWindow(people: Person[], window: TimeWindow): Person[] {
   if (window === "all") return people;
   const cutoff = timeWindowCutoff(window);

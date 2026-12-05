@@ -1,0 +1,40 @@
+# Shared research journey — draft design integration
+
+The landing, country and discipline studies can now be reviewed as one runnable journey. Sweden and Finland have composed institution maps; the other countries retain their existing country view until their compositions are added. Keep this PR in draft while extending coverage and reviewing the interaction.
+
+## Run and compare
+
+Use Node.js 24 or later. Run `npm ci`, then `npm run dev`. Open the printed local URL with `?view=sketch`; direct country entries use `?view=sketch&country=SE` or `?view=sketch&country=FI`. The Current/Sketch switch preserves the inherited comparison. This branch retains the lab title, comparison controls and noindex marker deliberately; these need a production decision before merge.
+
+## What is connected
+
+- New Nordics: eight neutral country markers, finite arrival sequence, domain and People/Papers rankings, and time-window transitions.
+- Sweden and Finland: one shared interaction with country-specific geometry and institution identities. Select a university on the map or in a ranking to enter Disciplines.
+- University and researcher: quieter metadata, roster sorting/search, staged person focus with a raised white block and nearby profile card. Close restores the overview; parent navigation returns to the country's map, then New Nordics.
+
+Country-specific layout belongs in `src/components/GeoView/countryCompositionSE.ts` and `countryCompositionFI.ts`. `CountryLogoMap.tsx` owns shared rendering. New country compositions should reuse that interaction and retain the dataset coordinates, with documented artwork sources. The integrated source follows the frozen design chapters: [Cleaner landing page](https://openalice.org/lab/cleaner-landing-page-2026-11-29/) and [Calmer death star](https://openalice.org/lab/calmer-death-star-2026-12-03/).
+
+## Verification
+
+The integrated source passes TypeScript and production build. Lint exits successfully with existing application/study React hook, ref and effect warnings; the build retains the large-chunk warning.
+
+Safari desktop checks completed:
+
+- New Nordics → Finland → Aalto University → Faluke Aikebaier → close → Aalto → Finland → New Nordics.
+- New Nordics → Sweden → KTH → A. V. Balatsky → Sweden → New Nordics, including parent navigation with a person card open.
+- The selected face is white with a complete border/shadow, next to its profile card. Observed desaturation before zoom and a return frame with the shrinking face; closing restores colour and overview scale.
+- No selected person card survives the return to geography. The final landing panel and footer agree at 81,867 papers.
+
+The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
+
+## Remaining review
+
+- Keyboard/touch equivalence, narrow viewports and reduced motion across the combined journey.
+- Search-clearing/scrolling, sorting, rapid changes and full metadata dwell/cancellation checks in the integrated build.
+- Area, colour and repeated-profile interpretation remains tracked in #21; this draft preserves the existing calculations. Country panel attribution and footer totals retain their existing differing populations/aggregation semantics.
+- Institution identities include provisional visual treatments. Provenance and adaptations are recorded in `public/logo-study/sources.json` and `public/finland-logos/sources.json`; the study does not establish additional logo reuse rights.
+- Remove or adapt the study harness and review component duplication before production acceptance.
+
+Related work: #22 (navigation), #23 (metadata), #24 (person focus), #25–27 (landing). This draft does not automatically close them. Norway is the next country composition; further countries can join this branch while the PR remains open.
+
+A normal `codex/*` branch does not deploy. The existing workflow deploys `main`, `publish/*` and tags, so a public runnable preview is a separate intentional step.

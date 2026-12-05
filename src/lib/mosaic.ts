@@ -9,6 +9,7 @@
 import { cellPath, contentRingIn, hash01, mixHex, taxNodePath, type TaxHierarchyNode, type TaxRings } from "./taxonomy";
 import { DOMAIN_COLORS, type DomainKey } from "./ternary";
 import type { DomainProbs, TaxPerson } from "../types";
+import { islandBounds, type Bounds } from "./taxonomyFocus";
 
 /** Synthetic per-arc entry the country wheel collapses a university's people
  * into, so the mosaic shows one island per university instead of one per
@@ -50,6 +51,8 @@ export function isUniOwner(o: MosaicOwner): o is UniAggregateOwner {
 export interface AnchorEntry {
   a: number;
   ancestorSet: Set<TaxHierarchyNode>;
+  /** Deepest level supported by this person's classification. */
+  node: TaxHierarchyNode;
 }
 
 interface MosaicEntry {
@@ -77,10 +80,12 @@ export interface MosaicIsland {
   owner: MosaicOwner;
   /** Boundary path — stroked (not filled) as the hover "hot" outline. */
   d: string;
+  bounds: Bounds;
 }
 
 export interface MosaicTile {
   id: string;
+  islandId: string;
   ownerId: string;
   owner: MosaicOwner;
   fill: string;
@@ -125,12 +130,14 @@ function assignedEntriesForArc(
   nd: TaxHierarchyNode,
   scopedPeople: TaxPerson[],
   anchorOf: Map<string, AnchorEntry>,
+  singleLevel = false,
 ): MosaicEntry[] {
   const out: MosaicEntry[] = [];
   scopedPeople.forEach((p) => {
     const t = anchorOf.get(p.id);
     const w = aggWeight(p);
     if (!t || w <= 0 || !t.ancestorSet.has(nd)) return;
+    if (singleLevel && t.node !== nd) return;
     out.push({ owner: p, w, seed: crystalSeed(p, nd, anchorOf) });
   });
   out.sort((a, b) => a.seed - b.seed || compareByName(a, b));
@@ -365,13 +372,16 @@ export function buildMosaic(
   rings: TaxRings,
   isCountryWheel: boolean,
   uniTotals: Map<string, { people: number; papers: number }>,
+  continuousDomains = false,
+  singleLevel = false,
+  personMarkers = false,
 ): MosaicResult {
   const islands: MosaicIsland[] = [];
   const tiles: MosaicTile[] = [];
 
   arcs.forEach((nd) => {
     const pathKey = taxNodePath(nd);
-    const entries = assignedEntriesForArc(nd, scopedPeople, anchorOf);
+    const entries = assignedEntriesForArc(nd, scopedPeople, anchorOf, singleLevel);
     if (!entries.length) return;
     const aggregated: AggregatedEntry[] = isCountryWheel ? uniAggregateEntries(entries, uniTotals, nd.data.name) : entries;
     if (!aggregated.length) return;
@@ -382,14 +392,73 @@ export function buildMosaic(
       r0: contentRingIn(nd.depth, rings.ringIn, rings.ringOut),
       r1: rings.ringOut[nd.depth],
     };
-    const rawIslands = layoutAuthorIslands(aggregated, box);
+    // Equal allocation for researchers: publication volume affects neither
+    // marker size nor the space used to place the marker.
+    const rawIslands = layoutAuthorIslands(personMarkers
+      ? aggregated.map(entry => ({ ...entry, w: 1 })) : aggregated, box);
 
     rawIslands.forEach((island, islandIdx) => {
+      if (personMarkers) {
+        const a = (island.a0 + island.a1) / 2;
+        const r = (island.r0 + island.r1) / 2;
+        const x = Math.sin(a) * r;
+        const y = -Math.cos(a) * r;
+        const radius = 3.5;
+        const id = `${pathKey}::${islandIdx}::${island.ownerId}`;
+        const circle = `M${x},${y-radius}a${radius},${radius} 0 1 1 0,${radius*2}a${radius},${radius} 0 1 1 0,${-radius*2}Z`;
+        islands.push({ id, ownerId: island.ownerId, owner: island.owner, d: circle,
+          bounds: { x0: x-radius, x1: x+radius, y0: y-radius, y1: y+radius } });
+        const probs = domainProbsOf(island.owner);
+        const weights = PROB_KEYS.map(key => Math.max(0, probs[key] || 0));
+        if (!weights.some(w => w > 0)) weights[3] = 1;
+        const total = weights.reduce((sum, w) => sum + w, 0);
+        let angle = 0;
+        PROB_KEYS.forEach((key, index) => {
+          const share = weights[index] / total;
+          if (!share) return;
+          const end = angle + share * Math.PI * 2;
+          const startX = x + Math.sin(angle) * radius;
+          const startY = y - Math.cos(angle) * radius;
+          const endX = x + Math.sin(end) * radius;
+          const endY = y - Math.cos(end) * radius;
+          const d = share >= 1 - 1e-10 ? circle
+            : `M${x},${y}L${startX},${startY}A${radius},${radius} 0 ${share > .5 ? 1 : 0} 1 ${endX},${endY}Z`;
+          tiles.push({ id: `${id}::domain-${key}`, islandId: id, ownerId: island.ownerId,
+            owner: island.owner, d,
+            fill: key === "other" ? grayAtLightness(65) : mixHex(DOMAIN_COLORS[key], "#ffffff", .35) });
+          angle = end;
+        });
+        return;
+      }
+
       const inset = islandInset(island);
       if (inset.a1 <= inset.a0 || inset.r1 <= inset.r0) return;
       const islandD = cellPath(inset.a0, inset.a1, inset.r0, inset.r1);
       const islandId = `${pathKey}::${islandIdx}::${island.ownerId}`;
-      if (islandD) islands.push({ id: islandId, ownerId: island.ownerId, owner: island.owner, d: islandD });
+      if (islandD) islands.push({ id: islandId, ownerId: island.ownerId, owner: island.owner, d: islandD,
+        bounds: islandBounds(inset.a0, inset.a1, inset.r0, inset.r1) });
+
+      if (continuousDomains) {
+        // Angular slices retain the island's full radial extent, making each
+        // colour's area proportional to the owner's domain probability.
+        // These are profile shares, not individual publications.
+        const probs = domainProbsOf(island.owner);
+        const weights = PROB_KEYS.map(key => Math.max(0, probs[key] || 0));
+        if (!weights.some(w => w > 0)) weights[3] = 1;
+        const total = weights.reduce((sum, w) => sum + w, 0);
+        let cumulative = 0;
+        PROB_KEYS.forEach((key, index) => {
+          const start = cumulative;
+          cumulative += weights[index] / total;
+          if (cumulative <= start) return;
+          const d = cellPath(inset.a0 + (inset.a1 - inset.a0) * start,
+            inset.a0 + (inset.a1 - inset.a0) * cumulative, inset.r0, inset.r1);
+          if (d) tiles.push({ id: `${islandId}::domain-${key}`, islandId,
+            ownerId: island.ownerId, owner: island.owner, d,
+            fill: key === "other" ? grayAtLightness(75) : mixHex(DOMAIN_COLORS[key], "#ffffff", .66) });
+        });
+        return;
+      }
 
       const rawTiles = paperTilesForIsland(inset, rings.taxR, islandId);
       rawTiles.forEach((t, i) => {
@@ -399,6 +468,7 @@ export function buildMosaic(
         if (!tileD) return;
         tiles.push({
           id: t.id,
+          islandId,
           ownerId: island.ownerId,
           owner: island.owner,
           fill: paperColour(island.owner, i),

@@ -2,7 +2,7 @@ import { Suspense, lazy, useMemo } from "react";
 import { AppStateProvider, useAppState } from "./state/AppState";
 import { useDataset } from "./hooks/useDataset";
 import { peopleForScope, universityCountryMap } from "./lib/institutions";
-import { filterByTimeWindow, paperCountsForWindow } from "./lib/people";
+import { filterByTimeWindow, paperCountsForWindow, timeWindowLabel } from "./lib/people";
 import Rail from "./components/Rail/Rail";
 import Colophon from "./components/Colophon/Colophon";
 import ScatterView from "./components/ScatterView/ScatterView";
@@ -79,6 +79,7 @@ function AppInner() {
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
           paperCounts={windowedPaperCounts}
+          paperPeriodLabel={timeWindowLabel(dataset.people, state.timeWindow)}
           patentLinks={patentLinks}
           collaborations={collaborations}
           knownPersonIds={knownPersonIds}

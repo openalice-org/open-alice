@@ -12,7 +12,7 @@ import {
   universityCountryMap,
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
-import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
+import { filterByTimeWindow, paperCountsForWindow, timeWindowLabel } from "../../lib/people";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -80,14 +80,10 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
   // year filterByTimeWindow itself filters on, so the label never drifts
   // out of sync with what's actually included.
   const timeWindowLabels = useMemo<Record<TimeWindow, string>>(() => {
-    let oldestYear: number | null = null;
-    for (const p of people) {
-      if (p.first_year != null && (oldestYear == null || p.first_year < oldestYear)) oldestYear = p.first_year;
-    }
     return {
-      all: oldestYear != null ? `Since ${oldestYear}` : "All corpus",
-      last5: `Since ${timeWindowCutoff("last5")}`,
-      last10: `Since ${timeWindowCutoff("last10")}`,
+      all: timeWindowLabel(people, "all"),
+      last5: timeWindowLabel(people, "last5"),
+      last10: timeWindowLabel(people, "last10"),
     };
   }, [people]);
 
