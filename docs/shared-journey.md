@@ -14,6 +14,22 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`. Open the printed loca
 
 Country-specific layout belongs in `src/components/GeoView/countryCompositionSE.ts` and `countryCompositionFI.ts`. `CountryLogoMap.tsx` owns shared rendering. New country compositions should reuse that interaction and retain the dataset coordinates, with documented artwork sources. The integrated source follows the frozen design chapters: [Cleaner landing page](https://openalice.org/lab/cleaner-landing-page-2026-11-29/) and [Calmer death star](https://openalice.org/lab/calmer-death-star-2026-12-03/).
 
+## Integration boundary and navigation contract
+
+This is one self-contained integration against main, not a country-only change that assumes Calmer death star has already landed. The draft includes the landing, country and discipline implementation together. No unmerged feature branch is a code prerequisite. The open issues remain review and acceptance boundaries; having prototype code here does not complete their acceptance criteria.
+
+| Part | Code in this draft | Acceptance still tracked by |
+| --- | --- | --- |
+| Landing entry, rankings and period motion | Included | #25, #26, #27 |
+| Country compositions | Sweden and Finland included; Norway next | This integration draft |
+| University entry and return | Included, contract below | This integration draft and #22 |
+| Discipline roster/navigation, labels and focus | Calmer study implementation included | #22, #23, #24 |
+| Area and colour meaning | Existing calculation retained | #21, requires product decision |
+
+In **Sketch**, clicking an institution's logo or its country-ranking row selects that institution and opens **Disciplines**, instead of the inherited **Axes** destination, where taxonomy coverage is available. The existing destination remains the fallback when the dataset has no taxonomy coverage. The university's parent button opens its own country's **geographic map**. The country's New Nordics button opens the **landing map**. Leaving a person selection for geography clears the selected person. Current retains the inherited comparison behaviour.
+
+These navigation changes are part of the proposed product behaviour and must be reviewed with the composed maps. They are not an assumed prerequisite hidden outside the PR. Before merge, agree the production entry mode and remove or deliberately retain the comparison harness. Further countries can be added as separate commits in this draft; this does not make every country a prerequisite for accepting the first two.
+
 ## Verification
 
 The integrated source passes TypeScript and production build. Lint exits successfully with existing application/study React hook, ref and effect warnings; the build retains the large-chunk warning.
