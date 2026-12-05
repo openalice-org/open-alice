@@ -20,6 +20,7 @@ import { useStudyView } from "../../useStudyView";
 import CountryLogoMap from "./CountryLogoMap";
 import { compositionSE } from "./countryCompositionSE";
 import { compositionFI } from "./countryCompositionFI";
+import { compositionNO } from "./countryCompositionNO";
 import { studyInstitutionName } from "./studyInstitutionName";
 import { StudyHoverCard } from "./StudyHoverCard";
 import { StudyYear } from "./StudyYear";
@@ -416,7 +417,7 @@ export default function CountryGeoView({ people, paperCounts }: GeoViewProps) {
   const countryScope = state.scope.startsWith("country:") ? state.scope.slice(8) : null;
 
   const sketch = useStudyView();
-  const composition = countryScope === "SE" ? compositionSE : countryScope === "FI" ? compositionFI : null;
+  const composition = countryScope === "SE" ? compositionSE : countryScope === "FI" ? compositionFI : countryScope === "NO" ? compositionNO : null;
   const logoSketch = sketch && composition !== null;
   const chooseInstitution = (name: string) => {
     setHover(null);
