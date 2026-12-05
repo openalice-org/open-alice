@@ -10,7 +10,6 @@ import "./TableView.css";
 import { PaperHoverContext } from "../PersonExplorer/PaperHoverContext";
 import { AlicePeopleContext } from "../PersonExplorer/AlicePeopleContext";
 import { displayPersonName } from "../../../lib/researcherStudy/displayPersonName";
-import { fetchAuthorTopics, type AuthorTopic } from "../../../lib/researcherStudy/authorTopics";
 import { RichTitle } from "../../RichTitle/RichTitle";
 import { doiUrl, fetchPersonPapers, openAlexWorkUrl, type PersonPaper } from "../../../lib/personPapers";
 
@@ -121,8 +120,7 @@ function ExampleWorks({ person, order, collaboration }: { person: Person; order:
   }, [order, person.id, onHoverPaper]);
   const [papers, setPapers] = useState<PersonPaper[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [topics, setTopics] = useState<AuthorTopic[] | null>(null);
-  const [topicsFailed, setTopicsFailed] = useState(false);
+  const topics = (person.topics ?? (person.topic ? [person.topic] : [])).slice(0, 5);
   const listArea = useRef<HTMLDivElement>(null);
   const collaboratorList = useRef<HTMLOListElement>(null);
   const [fittingCollaborators, setFittingCollaborators] = useState(0);
@@ -148,13 +146,6 @@ function ExampleWorks({ person, order, collaboration }: { person: Person; order:
     for (const row of Array.from(list.children)) observer.observe(row);
     return () => observer.disconnect();
   }, [coauthors]);
-  useEffect(() => {
-    let active = true;
-    fetchAuthorTopics(person.id)
-      .then(rows => { if (active) setTopics(rows); })
-      .catch(() => { if (active) setTopicsFailed(true); });
-    return () => { active = false; };
-  }, [person.id]);
   useEffect(() => {
     let active = true;
     fetchPersonPapers(person.id)
@@ -208,15 +199,13 @@ function ExampleWorks({ person, order, collaboration }: { person: Person; order:
         ? "Collaboration data unavailable." : "No collaborators recorded among researchers in Alice."}</li>}
     </ol>
     <ol className={`study-detail-works-list study-detail-works-choice study-detail-topics${order === "topics" ? " is-active" : ""}`}
-      aria-label="Topics from the OpenAlex author profile, mock snapshot"
+      aria-label="Topics from the OpenAlex author profile"
       aria-hidden={order !== "topics"} inert={order !== "topics"}>
-      {(topics ?? []).map(topic => <li key={topic.display_name}>
+      {topics.map(topic => <li key={topic}>
         <span className="study-detail-work-chevron" aria-hidden="true">›</span>
-        <span>{topic.display_name}</span>
-        <span className="study-detail-topic-count">{topic.count}</span>
+        <span>{topic}</span>
       </li>)}
-      {!topics?.length && <li className="study-detail-empty">{topicsFailed ? "Couldn’t load topics."
-        : topics === null ? "Loading topics…" : "Topic data not loaded for this researcher."}</li>}
+      {!topics.length && <li className="study-detail-empty">No topics available for this researcher.</li>}
     </ol>
     </div>
   </>;
@@ -292,7 +281,7 @@ function PersonExamples({ person, collaboration }: { person: Person; collaborati
   return <div className="study-detail-col person-examples">
     <h3 className="study-detail-works-heading">
       <select className="study-detail-works-order" aria-label="Researcher highlights" value={order}
-        title={order === "topics" ? "Five topics and counts from the OpenAlex author profile. Local mock transcribed from the supplied screenshot; production JSON is still to be loaded."
+        title={order === "topics" ? "Top topics from the OpenAlex author profile, in the order supplied by the dataset."
           : order === "collaborators" ? "Researchers in Alice ranked by shared papers in the quantum corpus. This is not the researcher’s complete collaboration network."
           : "Ranked using OpenAlex records. Most cited uses citation counts, then newer years. Most recent uses publication year, then citation counts."}
         onChange={event => {
@@ -306,7 +295,7 @@ function PersonExamples({ person, collaboration }: { person: Person; collaborati
         <option value="topics">Topics</option>
       </select>
       {order === "topics" && <a className="study-detail-topic-source" href={person.id} target="_blank" rel="noopener noreferrer"
-        title="Mock snapshot of the OpenAlex author-page topics. Open the author profile.">OpenAlex · mock ↗</a>}
+        title="Open the OpenAlex author profile.">OpenAlex ↗</a>}
     </h3>
     <ExampleWorks key={person.id} person={person} order={order} collaboration={collaboration} />
   </div>;

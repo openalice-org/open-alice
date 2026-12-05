@@ -329,8 +329,7 @@
 @media (prefers-reduced-motion: reduce) {
   .researcher-study .study-detail-collaborator-links { transition: none; }
 }
-.researcher-study .study-detail-topics > li { grid-template-columns: 10px minmax(0, 1fr) 3ch; column-gap: 6px; }
-.researcher-study .study-detail-topic-count { text-align: right; font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.researcher-study .study-detail-topics > li { grid-template-columns: 10px minmax(0, 1fr); column-gap: 6px; }
 .researcher-study .study-detail-work-chevron { color: var(--ink-faint); font-family: var(--sans); }
 .researcher-study .study-detail-works-choice {
   grid-area: 1 / 1;

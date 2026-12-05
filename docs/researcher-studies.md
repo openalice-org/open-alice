@@ -4,7 +4,7 @@ This draft now integrates the 28 November modal study and its 29 November list c
 
 The 29 November source includes the modal study plus inline expansion, shared paper-hover context, collaborator links and return history. `src/components/ResearcherStudy/` contains that implementation; `src/lib/researcherStudy/` contains its layout, camera, annual-highlight, display-name and history helpers. Current retains its original components. Study classes and keyframes are namespaced to prevent either design from overriding the other.
 
-The imported source was checked byte-for-byte against all 24 relevant component/helper/fixture files in the published [29 November v3 archive](https://github.com/openalice-org/inner-workings/releases/tag/lab-2026-11-29-researcher-list). Archive: `openalice-researcher-list-2026-11-29-v3.zip`; SHA-256: `e0e2e56b53227a486a5753a9b0fcb8f34e151a89eca68e365b55fe80be294e25`. The adaptations below are applied on top of that source.
+The imported source was checked byte-for-byte against all 24 relevant component/helper/fixture files in the published [29 November v3 archive](https://github.com/openalice-org/inner-workings/releases/tag/lab-2026-11-29-researcher-list). Archive: `openalice-researcher-list-2026-11-29-v3.zip`; SHA-256: `e0e2e56b53227a486a5753a9b0fcb8f34e151a89eca68e365b55fe80be294e25`. The adaptations below are applied on top of that source, including replacing its Topics fixture with the existing application JSON.
 
 ## Included behaviour
 
@@ -31,9 +31,9 @@ The standalone lab's preset `kers` search and preselected researcher are removed
 
 The shared application supplies the complete researcher-ID set and collaboration data. Existing dataset schemas, FWCI fields and the Current implementation are preserved. Sketch institution labels continue omitting trailing abbreviations. The shared Current/Sketch control remains visible as part of the review harness.
 
-## Data boundaries retained from the sketch
+## Data sources and boundaries
 
-- **Topics remains explicitly marked mock.** `public/data/author_topics.mock.json` contains the five Kersti Hermansson author-page topics/counts transcribed for the original study. Other researchers show a missing-data message. The UI retains the mock label and source link. Replace this with verified, dated OpenAlex author-topic records before production acceptance; corpus topic labels are not a substitute for career-wide author-topic counts.
+- **Topics uses the existing JSON export.** Both modal and inline views read `person.topics` from `public/data/people_viz.json`, matching Current, with the single `person.topic` as a fallback for older exports. The current export has 1–3 topic names for all 9,164 researchers, in source order. It supplies no per-topic counts, so the view shows names without inventing counts. The original sketch fixture and its loader have been removed; the OpenAlex profile link remains.
 - Collaborators come from the existing corpus export, capped at eight tracked coauthors. They are not a complete career network. A collaborator does not highlight shared papers: per-paper coauthor IDs are not supplied.
 - Per-paper records and summary counts can differ. The sketch's Kersti example has 112 distinct paper records and a summary of 111 corpus works. This integration does not invent or remove data to reconcile them.
 
@@ -42,16 +42,19 @@ The shared application supplies the complete researcher-ID set and collaboration
 In-app browser checks on 5 December 2026:
 
 - Direct modal and inline-list entries for Kersti render the new controls, paper map and compact reading selector without console errors.
-- Colour and trajectory toggles, keyboard year-range change, five-title lists, Topics mock and missing-topic handling follow the integrated source.
+- Colour and trajectory toggles, keyboard year-range change, five-title lists and Topics follow the integrated implementation.
 - Clicked a paper to open its anchored details, then Escape cleared the card while retaining the modal. Clicked a trajectory segment to show the yearly-path explanation.
+- Topics follow-up: Kersti’s modal shows all three exported topic names; Michael M. Probst’s inline view shows both exported names. Neither view shows mock labels or counts; the browser reports no console errors.
 - Keyboard focus on a paper title visibly emphasizes its mapped icon.
 - Kersti → Michael M. Probst → Jan Åke Lindgren, two Back steps and subsequent navigation restore the researcher and reading choice. A focused-link departure restored the exact scroll position (3261px). A `kers` search and Name sorting were restored after visiting a collaborator; the destination search was empty.
 - Inline keyboard collapse/reopen works. Current switches back to the inherited table, then Sketch restores the study view.
 - 720px-wide list spot-check shows the stacked layout; the viewport override was reset afterwards.
 - Landing → Sweden → Uppsala → Kersti → See details opens the new modal; close → Uppsala → Sweden → landing retains the existing return route.
 
-Production build and lint pass with existing application/study warnings. These checks do not constitute exhaustive Safari, touch, reduced-motion or assistive-technology acceptance. Review those along with the explicitly marked Topics fixture before production release.
+Production build and lint pass with existing application/study warnings. These checks do not constitute exhaustive Safari, touch, reduced-motion or assistive-technology acceptance. Review those before production release.
 
 ![Researcher modal](images/researcher-modal-journey.jpg)
 
 ![Researcher expanded in the list](images/researcher-list-journey.jpg)
+
+![Topics from the existing JSON export](images/researcher-topics-json.jpg)
