@@ -1,3 +1,5 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { useStudyView } from "../../useStudyView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
@@ -12,7 +14,7 @@ import {
   universityCountryMap,
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
-import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
+import { filterByTimeWindow, paperCountsForWindow, timeWindowLabel } from "../../lib/people";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -22,6 +24,7 @@ interface ColophonProps {
 
 export default function Colophon({ people, paperCounts }: ColophonProps) {
   const { state, dispatch } = useAppState();
+  const sketch = useStudyView();
   const [open, setOpen] = useState(false);
   // Which level of the picker is showing: null = the Nordics-wide root
   // (All Nordics + one row per country); a country code = that country's
@@ -80,14 +83,10 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
   // year filterByTimeWindow itself filters on, so the label never drifts
   // out of sync with what's actually included.
   const timeWindowLabels = useMemo<Record<TimeWindow, string>>(() => {
-    let oldestYear: number | null = null;
-    for (const p of people) {
-      if (p.first_year != null && (oldestYear == null || p.first_year < oldestYear)) oldestYear = p.first_year;
-    }
     return {
-      all: oldestYear != null ? `Since ${oldestYear}` : "All corpus",
-      last5: `Since ${timeWindowCutoff("last5")}`,
-      last10: `Since ${timeWindowCutoff("last10")}`,
+      all: timeWindowLabel(people, "all"),
+      last5: timeWindowLabel(people, "last5"),
+      last10: timeWindowLabel(people, "last10"),
     };
   }, [people]);
 
@@ -124,7 +123,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
               else openMenu();
             }}
           >
-            <span>{labelForScope(state.scope)}</span>
+            <span>{sketch ? studyInstitutionName(labelForScope(state.scope)) : labelForScope(state.scope)}</span>
           </span>
           {open && (
             <div className="inst-menu glass-panel" role="listbox" onClick={(e) => e.stopPropagation()}>
@@ -179,7 +178,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                       onClick={() => pick(uni)}
                     >
                       <i className={"ph-light inst-check " + (state.scope === uni ? "ph-check-square" : "ph-square")} />
-                      {uni}
+                      {sketch ? studyInstitutionName(uni) : uni}
                     </div>
                   ))}
                 </>

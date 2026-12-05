@@ -102,7 +102,9 @@ function saveViewConfig(mode: MapMode, config: ViewConfig): void {
 
 function baseInitialState(): AppState {
   return {
-    scope: NORDICS_SCOPE,
+    // One shared prototype; optional country links use the same interaction.
+    scope: typeof window !== "undefined" && ["SE", "FI", "NO"].includes(new URLSearchParams(window.location.search).get("country") ?? "")
+      ? `country:${new URLSearchParams(window.location.search).get("country")}` : "Nordics",
     glassesMode: "quantum_h_index",
     mapMode: "geo",
     aggMode: "none",

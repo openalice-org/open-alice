@@ -1,0 +1,38 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "aalto.svg": {
+      "url": "https://www.aalto.fi/themes/custom/aalto_base/images/aalto_logo.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "jyvaskyla.svg": {
+      "url": "https://www.jyu.fi/themes/custom/jyu/images/logos/jyu-logo-en.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "abo.svg": {
+      "url": "https://www.abo.fi/wp-content/uploads/2025/01/logo.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "uef.svg": {
+      "url": "https://www.uef.fi/themes/custom/uef/images/icons/src/LOGO_vaaka.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "turku.svg": {
+      "url": "https://www.utu.fi/sites/default/files/assets/sprite.svg?version=1",
+      "note": "Unchanged logo-en symbol extracted into standalone SVG."
+    },
+    "lut.svg": {
+      "url": "https://www.lut.fi/themes/custom/lut/images/logos/lut-logo-nega.svg",
+      "note": "Local study derivative: white wordmark rendered black for light background. Original negative retained. Geometry and coloured emblem unchanged."
+    },
+    "helsinki.svg": {
+      "url": "https://www.helsinki.fi/themes/custom/helsingin_yliopisto/dist/hudslib-0.12.3/esm/hy-icon-hy-logo.entry.js",
+      "note": "Official flame path extracted unchanged. The separate caption is ordinary interface text, not an official logo lockup."
+    },
+    "tampere.svg": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Tampere_University_logo.svg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Tampere_University_logo.svg",
+      "note": "Unchanged Commons copy credited to Porkka & Kuutsa and sourced from the university media bank."
+    }
+  }
+}

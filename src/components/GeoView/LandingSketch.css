@@ -1,0 +1,226 @@
+/* Lab-only arrival and domain-choice study. Data, projection and all-domain radii are unchanged. */
+.landing-invitation {
+  position: absolute;
+  top: 28px;
+  left: 82px;
+  right: 460px;
+  text-align: center;
+  z-index: 25;
+  pointer-events: none;
+}
+.landing-invitation h1 {
+  margin: 0;
+  font: 400 14px/1.5 var(--sans);
+  color: var(--ink-faint);
+  letter-spacing: 0;
+}
+.landing-invitation p {
+  margin: 12px 0 0;
+  font: 12px/1.5 var(--sans);
+  color: var(--ink-faint);
+}
+.landing-country-picker {
+  display: none;
+  pointer-events: auto;
+  margin: 12px auto 0;
+  padding: 10px 14px;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  font: 13px var(--sans);
+  color: var(--ink-dim);
+  background: var(--paper);
+}
+@media (pointer: coarse), (max-width: 900px) { .landing-country-picker { display: block; } }
+.landing-touch-choice {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.landing-explore { padding: 12px 16px; font-size: 14px; min-height: 44px; }
+.landing-dismiss { padding: 8px 14px; min-height: 44px; font-size: 20px; }
+.landing-touch-choice button:focus-visible { outline: 2px solid var(--ink); border-radius: 22px; }
+.landing-country { outline: none; }
+/* The silhouette shares the marker's action and focus state. Keep one
+   keyboard stop per country, on its existing labelled marker button. */
+.geo-landing .landing-country-outline {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  transition: fill 180ms ease-out, stroke 180ms ease-out;
+}
+.geo-landing .landing-country-outline.is-active {
+  fill: #ddddd4;
+  stroke: #73736b;
+}
+.landing-emphasis {
+  transform: scale(1);
+  transition: transform 220ms ease-out;
+}
+.landing-country.is-active .landing-emphasis {
+  transform: scale(1.14);
+  transition: transform 320ms cubic-bezier(.22, 1.4, .36, 1);
+}
+.landing-halo {
+  fill: #fff;
+  stroke: #9a9a8e;
+  stroke-width: 5px;
+  filter: blur(5px);
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+.landing-country.is-active .landing-halo { opacity: .75; transition-duration: 320ms; }
+.landing-focus-ring { fill: none; stroke: var(--ink-dim); stroke-width: 1.5px; opacity: 0; }
+.landing-country:focus-visible .landing-focus-ring { opacity: 1; }
+.landing-country-label { font-size: 17px; letter-spacing: .015em; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.geo-landing.is-arriving .geo-land { animation: landing-fade 750ms ease-out both; }
+.geo-landing.is-arriving .landing-arrival-glyph { animation: landing-grow 380ms cubic-bezier(.22,.7,.3,1) var(--landing-arrival-delay, 120ms) both; }
+@keyframes landing-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes landing-grow {
+  0% { opacity: 0; transform: scale(.02); }
+  35% { opacity: 1; }
+  68% { opacity: 1; transform: scale(1.18); }
+  84% { opacity: 1; transform: scale(.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+/* The panel keeps its content and appearance, but stacks below the same map on narrow screens. */
+@media (max-width: 900px) {
+  body:has(.geo-sketch) { overflow: auto; }
+  body:has(.geo-sketch) :is(#root, .app-root) { min-width: 0; height: auto; min-height: 100dvh; }
+  .geo-sketch.has-panel { position: relative; inset: auto; padding: 0 0 100px; display: flex; flex-direction: column; }
+  .geo-sketch .landing-invitation { position: relative; inset: auto; width: 100%; padding: 30px 64px 0; }
+  .geo-sketch .landing-invitation h1 { font-size: 14px; }
+  .geo-sketch .geo-svg { display: block; width: 100%; height: auto; aspect-ratio: 10 / 7; flex: none; overflow: visible; }
+  .geo-sketch .geo-aid-panel { position: relative; inset: auto; transform: none; width: calc(100% - 48px); max-width: 480px; margin: 8px 24px 24px; }
+  body:has(.geo-sketch) .colophon { background: var(--paper); left: 0; bottom: 0; width: 100%; max-width: none; }
+  .geo-sketch:not(.geo-landing) { padding-top: 64px; }
+  .geo-sketch .geo-back { top: 24px; max-width: none; font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo-sketch *, .geo-sketch *::before, .geo-sketch *::after { animation: none !important; transition: none !important; }
+  .landing-country.is-active .landing-emphasis { transform: none; }
+}
+@media (max-width: 600px) {
+  .geo-sketch .landing-invitation { padding: 86px 24px 0; }
+  .landing-country-label { font-size: 36px; stroke-width: 7px; }
+}
+
+/* A single brief demonstration of the coloured interaction, radiating from Sweden.
+   Separate wrappers keep arrival, ripple, hover and country zoom independent. */
+.geo-landing.is-arriving .landing-ripple {
+  animation: landing-ripple-pop 760ms ease-out var(--landing-wave-delay) both;
+}
+.geo-landing.is-arriving .landing-ripple .geo-domain-circle {
+  animation: landing-ripple-grey 760ms ease-out var(--landing-wave-delay) both;
+}
+.geo-landing.is-arriving .landing-ripple .geo-uni-pie-fade {
+  animation: landing-ripple-colour 760ms ease-out var(--landing-wave-delay) both;
+}
+.geo-landing.is-arriving .landing-ripple .landing-halo {
+  animation: landing-ripple-glow 760ms ease-out var(--landing-wave-delay) both;
+}
+@keyframes landing-ripple-pop {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.19); }
+  48%, 65% { transform: scale(1.14); }
+}
+@keyframes landing-ripple-grey { 0%, 100% { opacity: 1; } 30%, 65% { opacity: 0; } }
+@keyframes landing-ripple-colour { 0%, 100% { opacity: 0; } 30%, 65% { opacity: 1; } }
+@keyframes landing-ripple-glow { 0%, 100% { opacity: 0; } 30%, 65% { opacity: .75; } }
+
+/* Keep the overview card; simplify its typography and internal divisions. */
+.geo-landing .geo-aid-panel .aid-head {
+  text-transform: none;
+  letter-spacing: .01em;
+  font-size: 13px;
+}
+.geo-landing .aid-caption {
+  font-family: var(--sans);
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.geo-landing .aid-caption > div + div { margin-top: 6px; }
+.geo-landing .aid-domain { border-radius: 0; }
+
+/* Domain choice uses one calm transition; the selected domain stays visible
+   when the pointer moves back to the map. No repeating or staged pulse. */
+.geo-landing :is(.geo-domain-circle, .landing-halo, .landing-focus-ring) {
+  transition: r 400ms ease, fill 400ms ease, opacity 250ms ease;
+}
+.landing-domain-key { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font: 10px/1.5 var(--sans); color: var(--ink-faint); }
+.landing-domain-reset { padding: 6px 0 6px 8px; font: 10px/1.5 var(--sans); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-faint); text-decoration: underline; text-underline-offset: 3px; }
+.landing-domain-choice { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; padding: 6px 0; }
+.landing-domain-choice:focus-visible, .landing-domain-reset:focus-visible { outline: 2px solid var(--ink-dim); outline-offset: 3px; border-radius: 2px; }
+.geo-landing .aid-domain-head { flex-wrap: wrap; }
+@media (pointer: coarse), (max-width: 900px) {
+  .landing-domain-choice, .landing-domain-reset { min-height: 44px; }
+}
+.landing-country-value { font: 11px var(--sans); letter-spacing: 0; }
+@media (max-width: 600px) { .landing-country-value { font-size: 24px; } }
+/* Opaque row surfaces keep text readable while ranked blocks pass each other. */
+.geo-landing .aid-domain { position: relative; background-color: var(--landing-panel-surface); transform-origin: 50% 0; }
+.landing-count-visual { display: inline-block; text-align: right; font-variant-numeric: tabular-nums; }
+.landing-count-final { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Keep temporary leaderboard depth inside the list, beneath other UI. */
+.geo-landing .aid-domains { isolation: isolate; }
+/* A time change briefly reveals every mix, then the map becomes still again. */
+.landing-country.is-time-reveal .landing-halo { opacity: .45; }
+/* Fade in, one finite turn, then rest and fade out. Only pies rotate. */
+.geo-landing .geo-uni-pie-fade { transition: opacity 450ms ease-in-out; }
+.landing-time-turn { transform-origin: 0 0; }
+.landing-time-turn.is-turning {
+  animation: landing-time-turn var(--time-pie-ms, 2400ms) cubic-bezier(.45,0,.2,1) both;
+}
+@keyframes landing-time-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.geo-landing .aid-domain, .geo-landing .aid-domain-row { cursor: pointer; }
+
+.aid-ranking-caption { margin-bottom: 3px; font: 10px/1.5 var(--sans); color: var(--ink-faint); }
+
+.aid-domain-list-full .aid-domain-row { padding-block: 5px; }
+
+/* Neutral surfaces, with rising countries passing above falling rows. */
+.landing-country-ranking { position: relative; isolation: isolate; }
+.geo-landing .landing-country-ranking .aid-domain-row { position: relative; background: var(--landing-panel-surface); }
+
+/* Domain totals sit with their sectors, centred in the overview card. */
+.geo-landing .landing-pie-overview { justify-content: center; }
+.landing-pie-overview .aid-pie-svg { width: 100%; height: auto; overflow: visible; }
+.landing-pie-labels { pointer-events: none; }
+.landing-pie-total { display: flex; align-items: center; justify-content: center; gap: 6px; font: 400 10px/20px var(--mono); color: var(--ink-faint); }
+.landing-pie-total-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; }
+
+/* The expanded leaderboard shares the card surface, without a nested box. */
+.geo-landing .geo-aid-panel { --landing-panel-surface: #fdfdfc; background: var(--landing-panel-surface); }
+.geo-landing .aid-domain-list-full { margin-top: 7px; }
+.geo-landing .aid-domain-list-full .aid-domain-row { padding-block: 6px; }
+
+.landing-pie-domain-name { font-family: var(--sans); margin-right: 3px; }
+
+/* First level compares domain totals; country ranks are a selected-domain detail. */
+.geo-landing .aid-domain:not(.is-selected) { padding-block: 12px; }
+.geo-landing .aid-domain-count { font-size: 13px; color: var(--ink-dim); }
+.landing-selected-total { margin: 2px 0 10px; font: 11px/1.5 var(--mono); color: var(--ink-faint); }
+
+/* Anchor the top edge: drilling into a domain only grows the card downward. */
+@media (min-width: 901px) {
+  .geo-landing .geo-aid-panel { top: var(--landing-panel-top, 88px); transform: none; max-height: calc(100dvh - var(--landing-panel-top, 88px) - 24px); overflow-y: auto; }
+}
+.landing-panel-heading { position: relative; }
+.landing-panel-heading.has-back { padding-left: 28px; }
+.landing-panel-heading .aid-sub { margin-top: 4px; }
+.landing-panel-back { position: absolute; left: -8px; top: -8px; width: 32px; height: 36px; font: 22px/1 var(--sans); color: var(--ink-dim); }
+.landing-panel-back:hover { color: var(--ink); }
+.landing-panel-back:focus-visible { outline: 2px solid var(--ink-dim); outline-offset: 2px; border-radius: 4px; }
+
+/* Isolate the frozen landing list layout from the newer country list rules. */
+.geo-landing .aid-domain-list { display: flex; flex-direction: column; gap: 2px; transition: none; }
+.geo-landing .aid-domain-row { position: relative; height: auto; transition: none; animation: none; }
+.landing-country-link { padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.landing-country-link:hover { color: var(--thinker); }
+.landing-country-link:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }

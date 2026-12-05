@@ -2,9 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Quantum @ Nordics</title>
+    <title>Shared journey · OpenAlice lab</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,7 +15,12 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/light/style.css" />
   </head>
   <body>
+    <nav class="study-switch" aria-label="Design comparison">
+      <button type="button" data-view="current" aria-pressed="true">Current</button>
+      <button type="button" data-view="sketch" aria-pressed="false">Sketch</button>
+    </nav>
     <div id="root"></div>
+    <script type="module" src="/src/lab.ts"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
