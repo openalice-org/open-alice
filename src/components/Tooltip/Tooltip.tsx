@@ -1,3 +1,5 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { useStudyView } from "../../useStudyView";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
@@ -57,6 +59,7 @@ export default function Tooltip({
   rightBoundary,
   placement, onMeasure, maxHeight, researchProfile,
 }: TooltipProps) {
+  const sketch = useStudyView();
   const cardRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!onMeasure || !cardRef.current) return;
@@ -96,11 +99,11 @@ export default function Tooltip({
         <div>
           <h3>{person.name}</h3>
           <div className="inst">
-            {person.institution} · {person.country}
+            {sketch ? studyInstitutionName(person.institution) : person.institution} · {person.country}
           </div>
           {person.current_institution && person.current_institution.name !== person.institution && (
             <div className="inst">
-              Now at {person.current_institution.name}
+              Now at {sketch ? studyInstitutionName(person.current_institution.name) : person.current_institution.name}
               {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
             </div>
           )}

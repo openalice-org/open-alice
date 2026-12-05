@@ -8,7 +8,7 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`. Open the printed loca
 
 ## What is connected
 
-- New Nordics: eight neutral country markers, finite arrival sequence, domain and People/Papers rankings, and time-window transitions.
+- New Nordics: eight neutral country markers, finite arrival sequence, domain and People/Papers rankings, and time-window transitions. Each full country silhouette also opens the country. Hover and keyboard focus subtly highlight its outline; the marker remains the single keyboard stop for that country.
 - Sweden, Finland and Norway: one shared interaction with country-specific geometry and institution identities. Select a university on the map or in a ranking to enter Disciplines.
 - University and researcher: quieter metadata, roster sorting/search, staged person focus with a raised white block and nearby profile card. Close restores the overview; parent navigation returns to the country's map, then New Nordics.
 
@@ -30,6 +30,8 @@ In **Sketch**, clicking an institution's logo or its country-ranking row selects
 
 These navigation changes are part of the proposed product behaviour and must be reviewed with the composed maps. They are not an assumed prerequisite hidden outside the PR. Before merge, agree the production entry mode and remove or deliberately retain the comparison harness. Further countries can be added as separate commits in this draft; this does not make every country a prerequisite for accepting the first two.
 
+Institution labels omit trailing parenthesized abbreviations throughout Sketch country rankings, university headings, navigation and researcher profiles. Canonical data/navigation keys remain unchanged; UiT retains its full name.
+
 ## Verification
 
 The integrated source passes TypeScript and production build. Lint exits successfully with existing application/study React hook, ref and effect warnings; the build retains the large-chunk warning.
@@ -42,6 +44,8 @@ Safari desktop checks completed:
 - Norway direct entry and New Nordics → Norway: all nine dataset institutions appear, with 833 people and 9,405 papers in the settled country panel/footer. No data or campus coordinates changed.
 - Norway map → NTNU → A. Phongsatha → Norway with the profile still open; the profile and raised face clear on return. Norway Communication ranking → University of Oslo → Norway → New Nordics → Norway also checked.
 - No selected person card survives the return to geography. The final landing panel and footer agree at 81,867 papers.
+
+Additional browser checks: Sweden silhouette click, northern Norway click far from its marker, country hover/focus highlight, and University of Oslo heading/navigation/profile labels without the parenthesized abbreviation.
 
 The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
 

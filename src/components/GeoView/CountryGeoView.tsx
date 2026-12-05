@@ -21,7 +21,7 @@ import CountryLogoMap from "./CountryLogoMap";
 import { compositionSE } from "./countryCompositionSE";
 import { compositionFI } from "./countryCompositionFI";
 import { compositionNO } from "./countryCompositionNO";
-import { studyInstitutionName } from "./studyInstitutionName";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { StudyHoverCard } from "./StudyHoverCard";
 import { StudyYear } from "./StudyYear";
 import { StudyLeaderboard } from "./StudyLeaderboard";

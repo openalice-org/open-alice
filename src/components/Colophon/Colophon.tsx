@@ -1,3 +1,5 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { useStudyView } from "../../useStudyView";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
@@ -22,6 +24,7 @@ interface ColophonProps {
 
 export default function Colophon({ people, paperCounts }: ColophonProps) {
   const { state, dispatch } = useAppState();
+  const sketch = useStudyView();
   const [open, setOpen] = useState(false);
   // Which level of the picker is showing: null = the Nordics-wide root
   // (All Nordics + one row per country); a country code = that country's
@@ -120,7 +123,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
               else openMenu();
             }}
           >
-            <span>{labelForScope(state.scope)}</span>
+            <span>{sketch ? studyInstitutionName(labelForScope(state.scope)) : labelForScope(state.scope)}</span>
           </span>
           {open && (
             <div className="inst-menu glass-panel" role="listbox" onClick={(e) => e.stopPropagation()}>
@@ -175,7 +178,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                       onClick={() => pick(uni)}
                     >
                       <i className={"ph-light inst-check " + (state.scope === uni ? "ph-check-square" : "ph-square")} />
-                      {uni}
+                      {sketch ? studyInstitutionName(uni) : uni}
                     </div>
                   ))}
                 </>

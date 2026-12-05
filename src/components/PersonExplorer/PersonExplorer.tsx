@@ -1,3 +1,5 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { useStudyView } from "../../useStudyView";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Person } from "../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
@@ -30,6 +32,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function PersonExplorer({ person, detail, onClose, embedded = false }: PersonExplorerProps) {
+  const sketch = useStudyView();
   const [papers, setPapers] = useState<PersonPaper[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<CubeMode>("papers");
@@ -157,7 +160,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
         <div className="pe-left">
           <div className="pe-head">
             <div className="pe-name">{person.name}</div>
-            <div className="pe-inst">{person.institution}</div>
+            <div className="pe-inst">{sketch ? studyInstitutionName(person.institution) : person.institution}</div>
           </div>
           <PaperFocusContext.Provider value={paperFocus}>
             <YearWindowContext.Provider value={yearWindow}>{detail}</YearWindowContext.Provider>

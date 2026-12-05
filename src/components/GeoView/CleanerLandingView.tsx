@@ -864,7 +864,21 @@ export default function CleanerLandingView({ people, paperCounts, playArrival }:
         <g className="geo-land">
           {!countryScope
             ? COUNTRY_ORDER.map((cc) => (
-                <path key={cc} className="geo-outline" data-cc={cc} d={path(NORDICS_GEO[cc] as never) ?? undefined} />
+                <path key={cc}
+                  className={"geo-outline landing-country-outline" + (activeCountry === cc ? " is-active" : "")}
+                  data-cc={cc} d={path(NORDICS_GEO[cc] as never) ?? undefined}
+                  aria-hidden="true"
+                  onPointerEnter={(e) => { if (e.pointerType === "mouse") { setArrival(false); setPointerCountry(cc); } }}
+                  onPointerLeave={() => setPointerCountry(null)}
+                  onPointerDown={(e) => {
+                    pointerType.current = e.pointerType;
+                    setArrival(false);
+                    if (e.pointerType !== "mouse") setTouchCountry(cc);
+                  }}
+                  onClick={(e) => {
+                    if (pointerType.current !== "mouse" && e.detail !== 0) setTouchCountry(cc);
+                    else enterCountry(cc);
+                  }} />
               ))
             : <path className="geo-outline" data-cc={countryScope} d={path(NORDICS_GEO[countryScope] as never) ?? undefined} />}
         </g>

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { AnimatedNumber } from "../AnimatedNumber";
-import { studyInstitutionName } from "./studyInstitutionName";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 
 type Row = { name: string; value: number };
 

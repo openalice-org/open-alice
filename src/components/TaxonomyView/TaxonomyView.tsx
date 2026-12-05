@@ -1,3 +1,4 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
@@ -609,7 +610,7 @@ export default function TaxonomyView({
     if (isCountryWheel) {
       return [...uniTotals.keys()].map((uni) => ({
         id: uni,
-        label: uni,
+        label: isSketch ? studyInstitutionName(uni) : uni,
         sub: fmtInt(uniTotals.get(uni)?.papers ?? 0),
         papers: uniTotals.get(uni)?.papers ?? 0,
         isUniversity: true,
@@ -852,7 +853,7 @@ export default function TaxonomyView({
             <div className="tax-roster-parent"><button type="button" onClick={() => returnToGeography(parentScope)}>
               ← {labelForScope(parentScope)}
             </button></div>
-            <h2>{labelForScope(state.scope)}</h2>
+            <h2>{studyInstitutionName(labelForScope(state.scope))}</h2>
             <p>Quantum papers · {paperPeriodLabel}</p>
           </div>}
           {isSketch && isCountryWheel && <div className="tax-roster-context">
@@ -860,7 +861,7 @@ export default function TaxonomyView({
               onClick={() => returnToGeography(NORDICS_SCOPE)}>
               ← {labelForScope(NORDICS_SCOPE)}
             </button>}</div>
-            <h2>{labelForScope(state.scope)}</h2>
+            <h2>{studyInstitutionName(labelForScope(state.scope))}</h2>
             <p>Quantum papers · {paperPeriodLabel}</p>
           </div>}
           {!isSketch && <div className="tax-roster-head">

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { geoMercator, geoPath } from "d3-geo";
 import { UNI_GEO } from "../../lib/uniGeo";
 import { fmtInt } from "../../lib/format";
-import { studyInstitutionName } from "./studyInstitutionName";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import type { GeoAggregate } from "../../lib/geoAggregate";
 import type { DomainShares, GeoSizeMetric } from "../../types";
 

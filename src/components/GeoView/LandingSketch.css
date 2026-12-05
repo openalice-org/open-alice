@@ -46,6 +46,17 @@
 .landing-dismiss { padding: 8px 14px; min-height: 44px; font-size: 20px; }
 .landing-touch-choice button:focus-visible { outline: 2px solid var(--ink); border-radius: 22px; }
 .landing-country { outline: none; }
+/* The silhouette shares the marker's action and focus state. Keep one
+   keyboard stop per country, on its existing labelled marker button. */
+.geo-landing .landing-country-outline {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  transition: fill 180ms ease-out, stroke 180ms ease-out;
+}
+.geo-landing .landing-country-outline.is-active {
+  fill: #ddddd4;
+  stroke: #73736b;
+}
 .landing-emphasis {
   transform: scale(1);
   transition: transform 220ms ease-out;
