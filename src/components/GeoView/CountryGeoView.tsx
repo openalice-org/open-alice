@@ -1013,6 +1013,7 @@ export default function CountryGeoView({ people, paperCounts }: GeoViewProps) {
                   onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedStudyDomain("all"); } }}>
                   <circle className="study-pie-all-hit" r={panelR + 9} />
                   <circle className="study-pie-all-line" r={panelR + 7} />
+                  <circle className="study-pie-all-sweep" r={panelR + 7} pathLength={100} aria-hidden="true" />
                 </g>}
               </g>
             </svg>

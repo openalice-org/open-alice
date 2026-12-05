@@ -77,6 +77,8 @@ Additional browser checks: Sweden silhouette click, northern Norway click far fr
 
 The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
 
+Country pie refinement: period changes now use the shared 1.2-second smoothstep interpolation of normalized sector proportions, replacing the abrupt 750ms ease-out. Latvia was checked with Computing selected in both period directions; sampled SVG paths show intermediate sector angles and the original full-period geometry is restored. The All domains ring has a one-second, single-turn accent on hover and keyboard focus; its hit area and selection behaviour are unchanged. Motion preferences suppress the sweep and sector interpolation. Hover/focus, ending at rest, and a clean fresh Iceland load were checked in the in-app browser.
+
 ## Remaining review
 
 - Keyboard/touch equivalence, narrow viewports and reduced motion across the combined journey.

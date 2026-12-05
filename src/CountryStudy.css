@@ -188,7 +188,29 @@ html[data-study-view="sketch"] .logo-country-sketch .country-heading-study {
 .study-pie-all[data-active="true"] .study-pie-all-line { opacity: 1; stroke-width: 2; }
 .study-pie-all:focus-visible { outline: none; }
 .study-pie-all:focus-visible .study-pie-all-line { stroke: var(--thinker); stroke-width: 2.5; opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .study-pie-all-line { transition: none; } }
+.study-pie-all-sweep {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
+  animation: study-ring-turn 1000ms cubic-bezier(.333333,0,.666667,1) 1;
+}
+@keyframes study-ring-turn {
+  0% { stroke-dashoffset: 0; opacity: 0; }
+  15% { opacity: .8; }
+  75% { opacity: .8; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-pie-all-line { transition: none; }
+  .study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep { animation: none; }
+}
 .logo-country-sketch .aid-domain-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
