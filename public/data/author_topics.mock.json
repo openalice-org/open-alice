@@ -1,0 +1,18 @@
+{
+  "_meta": {
+    "status": "mock",
+    "source": "Transcribed from the supplied OpenAlex author-page screenshot",
+    "captured_on": "2026-11-29"
+  },
+  "authors": {
+    "https://openalex.org/A5035932611": {
+      "topics": [
+        { "display_name": "Advanced Chemical Physics Studies", "count": 67 },
+        { "display_name": "Catalytic Processes in Materials Science", "count": 64 },
+        { "display_name": "Spectroscopy and Quantum Chemical Studies", "count": 59 },
+        { "display_name": "Machine Learning in Materials Science", "count": 13 },
+        { "display_name": "Crystallography and molecular interactions", "count": 12 }
+      ]
+    }
+  }
+}

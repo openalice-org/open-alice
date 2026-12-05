@@ -14,7 +14,7 @@ This Vite/React application is deployed automatically to a private Amazon S3 buc
 
 ## Shared journey draft
 
-See [the integrated design study](docs/shared-journey.md) for the Current/Sketch comparison, all eight Nordic–Baltic country routes, verification and remaining review.
+See [the integrated design study](docs/shared-journey.md) for the Current/Sketch comparison, all eight Nordic–Baltic country routes, the researcher modal/list studies, verification and remaining review.
 
 ## Run locally
 

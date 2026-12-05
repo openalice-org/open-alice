@@ -10,18 +10,26 @@ import GeoView from "./components/GeoView/GeoView";
 import TaxonomyView from "./components/TaxonomyView/TaxonomyView";
 import TableView, { PersonDetail } from "./components/TableView/TableView";
 import { DetailContext } from "./components/TableView/DetailContext";
+import StudyTableView, { PersonDetail as StudyPersonDetail } from "./components/ResearcherStudy/TableView/TableView";
+import { BeforeAliceNavigation } from "./components/ResearcherStudy/TableView/BeforeAliceNavigation";
+import { AlicePeopleContext } from "./components/ResearcherStudy/PersonExplorer/AlicePeopleContext";
+import { saveListHistory } from "./lib/researcherStudy/listHistory";
+import { useStudyView } from "./useStudyView";
+import "./components/ResearcherStudy/ResearcherStudy.css";
 import "./App.css";
 import { useWindowedShares } from "./hooks/useWindowedShares";
 import type { Person } from "./types";
 
 // three.js is heavy; only fetch it when someone opens a person's details.
 const PersonExplorer = lazy(() => import("./components/PersonExplorer/PersonExplorer"));
+const StudyPersonExplorer = lazy(() => import("./components/ResearcherStudy/PersonExplorer/PersonExplorer"));
 
 const NO_PEOPLE: Person[] = [];
 
 function AppInner() {
   const { dataset, paperCounts, patentLinks, collaborations, loading, error } = useDataset();
   const { state, dispatch } = useAppState();
+  const sketch = useStudyView();
 
   const universityCountries = useMemo(() => (dataset ? universityCountryMap(dataset.people) : new Map<string, string>()), [dataset]);
 
@@ -75,6 +83,8 @@ function AppInner() {
 
   return (
     <DetailContext.Provider value={detailData}>
+    <AlicePeopleContext.Provider value={knownPersonIds}>
+    <BeforeAliceNavigation.Provider value={() => saveListHistory({ app: state })}>
     <div className="app-root">
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
@@ -87,7 +97,11 @@ function AppInner() {
       ) : state.mapMode === "geo" ? (
         <GeoView people={timeFilteredPeople} paperCounts={windowedPaperCounts} />
       ) : state.mapMode === "list" ? (
-        <TableView people={visiblePeople} />
+        sketch ? <div className="researcher-study">
+          <StudyTableView people={visiblePeople} collaborations={collaborations}
+            navigation={<Rail people={dataset.people} />}
+            footer={<Colophon people={dataset.people} paperCounts={paperCounts} />} />
+        </div> : <TableView people={visiblePeople} />
       ) : (
         <ScatterView
           dataset={dataset}
@@ -98,24 +112,32 @@ function AppInner() {
         />
       )}
 
-      <Rail people={dataset.people} />
-      <Colophon people={dataset.people} paperCounts={paperCounts} />
+      {!(sketch && state.mapMode === "list") && <>
+        <Rail people={dataset.people} />
+        <Colophon people={dataset.people} paperCounts={paperCounts} />
+      </>}
 
       {state.explorerPersonId &&
         (() => {
           const person = dataset.people.find((p) => p.id === state.explorerPersonId);
           return person ? (
             <Suspense fallback={null}>
-              <PersonExplorer
+              {sketch ? <div className="researcher-study">
+                <StudyPersonExplorer key={person.id} person={person}
+                  detail={<StudyPersonDetail person={person} collaboration={collaborations ? collaborations[person.id] ?? null : undefined} />}
+                  onClose={() => dispatch({ type: "OPEN_EXPLORER", id: null })} />
+              </div> : <PersonExplorer
                 key={person.id}
                 person={person}
                 detail={<PersonDetail person={person} />}
                 onClose={() => dispatch({ type: "OPEN_EXPLORER", id: null })}
-              />
+              />}
             </Suspense>
           ) : null;
         })()}
     </div>
+    </BeforeAliceNavigation.Provider>
+    </AlicePeopleContext.Provider>
     </DetailContext.Provider>
   );
 }

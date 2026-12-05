@@ -1,6 +1,6 @@
 # Shared research journey — draft design integration
 
-The landing, country and discipline studies can now be reviewed as one runnable journey. Sweden, Finland, Norway, Denmark, Iceland, Estonia, Latvia and Lithuania all have composed institution maps. Keep this PR in draft while reviewing the interaction and production integration.
+The landing, country, discipline, researcher-modal and researcher-list studies can now be reviewed as one runnable journey. Chapters 2–6 are integrated; chapter 1 is superseded. Sweden, Finland, Norway, Denmark, Iceland, Estonia, Latvia and Lithuania all have composed institution maps. Keep this PR in draft while reviewing the interaction and production integration.
 
 ## Run and compare
 
@@ -16,7 +16,7 @@ Country-specific layout belongs in `src/components/GeoView/countryCompositionSE.
 
 ## Integration boundary and navigation contract
 
-This is one self-contained integration against main, not a country-only change that assumes Calmer death star has already landed. The draft includes the landing, country and discipline implementation together. No unmerged feature branch is a code prerequisite. The open issues remain review and acceptance boundaries; having prototype code here does not complete their acceptance criteria.
+This is one self-contained integration against main, not a country-only change that assumes Calmer death star has already landed. The draft includes chapters 2–6: researcher modal/list, landing, country and discipline implementations together. No unmerged feature branch is a code prerequisite. The open issues remain review and acceptance boundaries; having prototype code here does not complete their acceptance criteria.
 
 | Part | Code in this draft | Acceptance still tracked by |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ This is one self-contained integration against main, not a country-only change t
 | Country compositions | Sweden, Finland, Norway, Denmark, Iceland, Estonia, Latvia and Lithuania included | This integration draft |
 | University entry and return | Included, contract below | This integration draft and #22 |
 | Discipline roster/navigation, labels and focus | Calmer study implementation included | #22, #23, #24 |
+| Researcher modal and inline list | Chapters 2–3 included; [parity and data boundaries](researcher-studies.md) | This integration draft; Topics fixture needs production data |
 | Area and colour meaning | Existing calculation retained | #21, requires product decision |
 
 In **Sketch**, clicking an institution's logo or its country-ranking row selects that institution and opens **Disciplines**, instead of the inherited **Axes** destination, where taxonomy coverage is available. The existing destination remains the fallback when the dataset has no taxonomy coverage. The university's parent button opens its own country's **geographic map**. The country's New Nordics button opens the **landing map**. Leaving a person selection for geography clears the selected person. Current retains the inherited comparison behaviour.
@@ -31,6 +32,10 @@ In **Sketch**, clicking an institution's logo or its country-ranking row selects
 These navigation changes are part of the proposed product behaviour and must be reviewed with the composed maps. They are not an assumed prerequisite hidden outside the PR. Before merge, agree the production entry mode and remove or deliberately retain the comparison harness. Further countries can be added as separate commits in this draft; this does not make every country a prerequisite for accepting the first two.
 
 Institution labels omit trailing parenthesized abbreviations throughout Sketch country rankings, university headings, navigation and researcher profiles. Canonical data/navigation keys remain unchanged; UiT retains its full name.
+
+## Researcher modal and list
+
+Chapters 2 and 3 are now connected through See details and the List view. Their complete interaction, source adaptations, data caveats and browser checks are documented in [Researcher studies](researcher-studies.md). Current keeps the inherited versions. The Topics example remains explicitly marked mock and needs verified source data before production acceptance.
 
 ## Verification
 
@@ -75,7 +80,7 @@ All seven Baltic institutions retain their source coordinates and canonical data
 
 Additional browser checks: Sweden silhouette click, northern Norway click far from its marker, country hover/focus highlight, and University of Oslo heading/navigation/profile labels without the parenthesized abbreviation.
 
-The underlying data files are unchanged. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
+The underlying corpus data files are unchanged; the researcher studies add their explicitly labelled author-topics fixture. Helper checks cover period-specific paper totals and missing-year fallback. These are navigation and settled-state checks, not precise animation timing measurements.
 
 Country pie refinement: period changes now use the shared 1.2-second smoothstep interpolation of normalized sector proportions, replacing the abrupt 750ms ease-out. Latvia was checked with Computing selected in both period directions; sampled SVG paths show intermediate sector angles and the original full-period geometry is restored. The All domains ring has a one-second, single-turn accent on hover and keyboard focus; its hit area and selection behaviour are unchanged. Motion preferences suppress the sweep and sector interpolation. Hover/focus, ending at rest, and a clean fresh Iceland load were checked in the in-app browser.
 
