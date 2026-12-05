@@ -1,0 +1,33 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "ku.svg": {
+      "url": "https://www.ku.dk/en",
+      "note": "Official English header SVG extracted unchanged."
+    },
+    "sdu.svg": {
+      "url": "https://www.sdu.dk/en",
+      "note": "Official header SVG extracted unchanged."
+    },
+    "aau.svg": {
+      "url": "https://www.en.aau.dk/",
+      "note": "Official horizontal English logo extracted unchanged from the homepage."
+    },
+    "dtu.svg": {
+      "url": "https://www.dtu.dk/english",
+      "note": "Official dtu-logo sprite symbol extracted into standalone SVG; paths unchanged."
+    },
+    "cbs.svg": {
+      "url": "https://www.cbs.dk/themes/custom/campus/assets/svg/svg-sprite.svg?v=14#CBS-logo",
+      "note": "Official CBS-logo symbol extracted into standalone SVG; paths unchanged."
+    },
+    "ruc.svg": {
+      "url": "https://ruc.dk/profiles/ruc_profile/themes/school/assets/images/icons.svg#logo",
+      "note": "Official homepage symbol extracted unchanged. University name is a separate interface caption, matching the homepage arrangement."
+    },
+    "au.svg": {
+      "url": "https://cdn.au.dk/2016/assets/img/logos.svg#au-en",
+      "note": "Official English group extracted; paths and proportions unchanged. White header artwork rendered black for the light study background."
+    }
+  }
+}
