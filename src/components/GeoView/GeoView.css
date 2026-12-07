@@ -292,44 +292,6 @@
 .geo-aid-panel[data-simple] {
   padding-bottom: 12px;
 }
-/* Country view: the same plain look as the Nordics panel, with a large serif name */
-.geo-aid-panel[data-country] {
-  padding-bottom: 12px;
-}
-.aid-country-head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.aid-country-name {
-  font-family: var(--serif);
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.05;
-  color: var(--ink);
-}
-.aid-country-sub {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--ink-faint);
-}
-.geo-aid-panel[data-country] .aid-sub {
-  margin-top: 0;
-}
-.aid-pie-ring {
-  fill: none;
-  stroke: rgba(24, 24, 22, 0.14);
-  stroke-width: 1.5;
-}
-.geo-aid-panel[data-country] .aid-domain {
-  border-top: 0;
-}
-/* name on one line, its counts on the next */
-.geo-aid-panel[data-country] .aid-domain-head {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
 /* what the numbers in the column are counting */
 .aid-unit {
   text-align: right;
@@ -386,6 +348,12 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
+}
+.aid-rank-row .name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .aid-flag {
   flex: none;

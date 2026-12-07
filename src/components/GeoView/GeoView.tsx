@@ -11,7 +11,7 @@ import { COUNTRY_LABELS, COUNTRY_ORDER, NORDICS_SCOPE, labelForScope, university
 import { UNI_GEO } from "../../lib/uniGeo";
 import { CITY_COUNTRY, CITY_FAN, CITY_UNIS } from "../../lib/cityGeo";
 import { DOMAIN_LABELS, DOMAIN_ORDER, DOMAIN_SHADES, aggregateGeo, type GeoAggregate } from "../../lib/geoAggregate";
-import { dominantDomainOf, DOMAIN_COLORS_VIVID } from "../../lib/ternary";
+import { DOMAIN_COLORS_VIVID } from "../../lib/ternary";
 import nordicsGeoRaw from "../../data/nordicsGeo.json";
 import { fmtInt } from "../../lib/format";
 import { AnimatedNumber } from "../AnimatedNumber";
@@ -111,13 +111,9 @@ const COUNTRY_FIT_INSET: Record<string, { left: number; top: number }> = {
 };
 // Zooming between the Nordics and a country: how long the whole choreography takes. It is handed to the
 // stylesheet as --geo-ms, so GeoView.css follows it.
-// height of one ranked row in the aid panel (px); keep in sync with .aid-domain-row
-const AID_ROW_H = 22;
-// the aid panel updates top to bottom: header, then each domain block, then its rows in rank order
+// the aid panel updates top to bottom: header, then each domain row
 const STAGE_BLOCK_MS = 220;
-const STAGE_ROW_MS = 90;
 const blockDelay = (d: number) => 120 + d * STAGE_BLOCK_MS;
-const rowDelay = (d: number, i: number) => blockDelay(d) + 120 + i * STAGE_ROW_MS;
 const GEO_ZOOM_MS = 1200;
 
 /** A Mercator fit as plain numbers: screen = translate + scale * unitProjection(point). */
@@ -467,10 +463,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // mix (map hover stays fully separate, driving only its usual tooltip via
   // `hover` above); this just recolors the pie's slices in place.
   const [pointerPanelDomain, setHoveredPanelDomain] = useState<keyof DomainShares | null>(null);
-  // Nordics overview only: a domain picked by clicking it stays highlighted after the mouse leaves.
+  // A domain picked by clicking it stays highlighted after the mouse leaves.
   const [selectedDomain, setSelectedDomain] = useState<keyof DomainShares | null>(null);
   const countryScope = state.scope.startsWith("country:") ? state.scope.slice(8) : null;
-  const hoveredPanelDomain = countryScope ? pointerPanelDomain : (pointerPanelDomain ?? selectedDomain);
+  const hoveredPanelDomain = pointerPanelDomain ?? selectedDomain;
 
   useEffect(() => {
     setHoveredPanelDomain(null);
@@ -804,32 +800,6 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   const domainsRef = useRef<HTMLDivElement>(null);
   useFlip(domainsRef);
 
-  const panelDomainTop3 = useMemo(() => {
-    const result = {} as Record<keyof DomainShares, { name: string; value: number }[]>;
-    PANEL_DOMAIN_ORDER.forEach((k) => {
-      result[k] = panelRows
-        .map((u) => ({ name: u.name, value: u.agg[panelSlicesKey][k] }))
-        .filter((row) => row.value > 0)
-        .sort((a, b) => b.value - a.value)
-        .slice(0, 3);
-    });
-    return result;
-  }, [panelRows, panelSlicesKey]);
-
-  const panelDomainPeople = useMemo(() => {
-    const counts = { computing: 0, communication: 0, sensing: 0 } as Record<keyof DomainShares, number>;
-    people.forEach((p) => {
-      if (countryScope && uniCountry.get(p.university) !== countryScope) return;
-      const dom = dominantDomainOf(p);
-      if (dom) counts[dom]++;
-    });
-    return counts;
-  }, [people, countryScope, uniCountry]);
-
-  // Overview pie is always fixed-size — it never resizes or swaps to a
-  // single unit's own mix on hover, in the panel or on the map.
-  const panelR = 44;
-
   // ---- cross-zoom between the Nordics and a country --------------------------------------------------
   // The projection is refitted per scope, so the scenes differ only by a scale and a shift. On a scope
   // change the previous scene is kept for a moment: it zooms to where it lands in the new fit while
@@ -1028,8 +998,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
       )}
 
       {panelAgg && (
-        <div className="geo-aid-panel glass-panel" data-simple={!countryScope ? "" : undefined} data-country={countryScope ? "" : undefined}>
-          {!countryScope ? (
+        <div className="geo-aid-panel glass-panel" data-simple="">
             <>
               <div className={"aid-heading" + (selectedDomain ? " has-back" : "")}>
                 {selectedDomain && (
@@ -1042,7 +1011,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                     {selectedDomain ? DOMAIN_LABELS[selectedDomain] : labelForScope(state.scope)} since{" "}
                     {state.timeWindow === "all" ? 1950 : timeWindowCutoff(state.timeWindow)}
                   </div>
-                  <div className="aid-sub">
+                  <div className="aid-sub" title={panelNote}>
                     <AnimatedNumber
                       value={
                         selectedDomain
@@ -1078,7 +1047,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                 <div className="aid-unit">{panelUnit}</div>
                 {selectedDomain
                   ? panelDomainFull[selectedDomain].map((row) => {
-                    const cc = COUNTRY_ORDER.find((c) => (COUNTRY_LABELS[c] ?? c) === row.name);
+                    const cc = countryScope ? undefined : COUNTRY_ORDER.find((c) => (COUNTRY_LABELS[c] ?? c) === row.name);
                     return (
                       <button
                         key={row.name}
@@ -1086,14 +1055,14 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                         type="button"
                         className="aid-rank-row"
                         onClick={() => {
-                          if (!cc) return;
                           setHover(null);
-                          dispatch({ type: "SET_SCOPE", scope: "country:" + cc });
+                          if (countryScope) dispatch({ type: "SET_SCOPE", scope: row.name });
+                          else if (cc) dispatch({ type: "SET_SCOPE", scope: "country:" + cc });
                         }}
                       >
                         <span className="name">
                           {cc && <CountryFlag country={cc} />}
-                          {row.name}
+                          <span className="name-text">{row.name}</span>
                         </span>
                         <span className="value">
                           <AnimatedNumber value={row.value} />
@@ -1126,93 +1095,6 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                       ))}
               </div>
             </>
-          ) : (
-            <>
-          <div className="aid-country-head">
-            <div className="aid-country-name">{labelForScope(state.scope)}</div>
-            <div className="aid-country-sub">
-              Quantum {panelUnit} · Since {state.timeWindow === "all" ? 1950 : timeWindowCutoff(state.timeWindow)}
-            </div>
-          </div>
-          <div className="aid-sub" title={panelNote}>
-            {sizeByPeople ? (
-              <>
-                <AnimatedNumber value={panelAgg.people} /> authors
-              </>
-            ) : (
-              <>
-                <AnimatedNumber value={panelAgg.people} /> people ·{" "}
-                <AnimatedNumber value={sizeByCitations ? panelAgg.citations : panelAgg.papers} />{" "}
-                {sizeByCitations ? "citations" : "papers"}
-              </>
-            )}
-          </div>
-
-          <div className="aid-overview">
-            <svg width={panelR * 2 + 12} height={panelR * 2 + 12} className="aid-pie-svg">
-              <g transform={`translate(${panelR + 6},${panelR + 6})`}>
-                <circle r={panelR + 5} className="aid-pie-ring" />
-                <PieGlyph
-                  r={panelR - 3}
-                  agg={panelAgg}
-                  highlight={hoveredPanelDomain}
-                  colors={DOMAIN_COLORS_VIVID}
-                  slicesKey={panelSlicesKey}
-                  onSliceHover={setHoveredPanelDomain}
-                  onSliceLeave={() => setHoveredPanelDomain(null)}
-                />
-              </g>
-            </svg>
-          </div>
-
-          <div className="aid-domains">
-            {PANEL_DOMAIN_ORDER.map((k, d) => (
-              <div
-                key={k}
-                className="aid-domain"
-                style={hoveredPanelDomain === k ? { backgroundColor: hexToRgba(DOMAIN_COLORS_VIVID[k], 0.1) } : undefined}
-                onMouseEnter={() => setHoveredPanelDomain(k)}
-                onMouseLeave={() => setHoveredPanelDomain(null)}
-              >
-                <div className="aid-domain-head">
-                  <span className="aid-domain-label">
-                    <i className="aid-domain-dot" style={{ background: DOMAIN_COLORS_VIVID[k] }} />
-                    {DOMAIN_LABELS[k]}
-                  </span>
-                  <span className="aid-domain-count">
-                    {sizeByPeople ? (
-                      <AnimatedNumber value={panelAgg.peopleSlices[k]} delay={blockDelay(d)} />
-                    ) : (
-                      <>
-                        <AnimatedNumber value={panelDomainPeople[k]} delay={blockDelay(d)} /> people ·{" "}
-                        <AnimatedNumber value={panelAgg[panelSlicesKey][k]} delay={blockDelay(d)} />
-                      </>
-                    )}{" "}
-                    {sizeByPeople ? "authors" : sizeByCitations ? "citations" : "papers"}
-                  </span>
-                </div>
-                {/* rows are positioned by rank and keyed by name, so a re-rank slides them to their new slot */}
-                <div className="aid-domain-list" style={{ height: panelDomainTop3[k].length * AID_ROW_H }}>
-                  {panelDomainTop3[k].map((row, i) => (
-                    <div className="aid-domain-row" key={row.name} style={{
-                        transform: `translateY(${i * AID_ROW_H}px)`,
-                        transitionDelay: `${rowDelay(d, i)}ms`,
-                        animationDelay: `${rowDelay(d, i)}ms`,
-                      }}
-                    >
-                      <span className="rank">{i + 1}</span>
-                      <span className="name">{row.name}</span>
-                      <span className="value">
-                        <AnimatedNumber value={row.value} delay={rowDelay(d, i)} />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-            </>
-          )}
         </div>
       )}
 
