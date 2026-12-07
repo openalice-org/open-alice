@@ -1028,7 +1028,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
       )}
 
       {panelAgg && (
-        <div className="geo-aid-panel glass-panel" data-simple={!countryScope ? "" : undefined}>
+        <div className="geo-aid-panel glass-panel" data-simple={!countryScope ? "" : undefined} data-country={countryScope ? "" : undefined}>
           {!countryScope ? (
             <>
               <div className={"aid-heading" + (selectedDomain ? " has-back" : "")}>
@@ -1128,7 +1128,12 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
             </>
           ) : (
             <>
-          <div className="aid-head">{labelForScope(state.scope)}</div>
+          <div className="aid-country-head">
+            <div className="aid-country-name">{labelForScope(state.scope)}</div>
+            <div className="aid-country-sub">
+              Quantum {panelUnit} · Since {state.timeWindow === "all" ? 1950 : timeWindowCutoff(state.timeWindow)}
+            </div>
+          </div>
           <div className="aid-sub" title={panelNote}>
             {sizeByPeople ? (
               <>
@@ -1144,23 +1149,20 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
           </div>
 
           <div className="aid-overview">
-            <svg width={panelR * 2 + 4} height={panelR * 2 + 4} className="aid-pie-svg">
-              <g transform={`translate(${panelR + 2},${panelR + 2})`}>
+            <svg width={panelR * 2 + 12} height={panelR * 2 + 12} className="aid-pie-svg">
+              <g transform={`translate(${panelR + 6},${panelR + 6})`}>
+                <circle r={panelR + 5} className="aid-pie-ring" />
                 <PieGlyph
-                  r={panelR}
+                  r={panelR - 3}
                   agg={panelAgg}
                   highlight={hoveredPanelDomain}
-                  colors={DOMAIN_SHADES}
+                  colors={DOMAIN_COLORS_VIVID}
                   slicesKey={panelSlicesKey}
                   onSliceHover={setHoveredPanelDomain}
                   onSliceLeave={() => setHoveredPanelDomain(null)}
                 />
               </g>
             </svg>
-            <div className="aid-caption">
-              <div>Grey wedges show each domain's share of the {panelUnit} here</div>
-              <div>Hover a domain below to pick it out in colour</div>
-            </div>
           </div>
 
           <div className="aid-domains">
