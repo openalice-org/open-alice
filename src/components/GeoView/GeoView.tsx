@@ -445,7 +445,9 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     // (scaleSqrt), just over a bigger spread.
     const r = scaleSqrt().domain([0, maxVal]).range([8, 38]);
     return withAgg.map((c) => {
-      const [x, y] = projection(geoCentroid(NORDICS_GEO[c.cc] as never)) ?? [0, 0];
+      // Norway's bubble sits just north of Oslo, not on the far-north centre of the country.
+      const anchor: [number, number] = c.cc === "NO" ? [10.75, 60.25] : geoCentroid(NORDICS_GEO[c.cc] as never);
+      const [x, y] = projection(anchor) ?? [0, 0];
       return { ...c, r: Math.max(6, r(sizeMetricValue(c.agg, state.geoSizeMetric))), x, y };
     });
   }, [people, paperCounts, uniCountry, projection, state.geoSizeMetric, state.timeWindow]);
