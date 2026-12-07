@@ -712,17 +712,6 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                 </g>
               );
             })}
-            <g className="geo-labels">
-              {countryNodes.map((c) => {
-                const displayR =
-                  hoveredPanelDomain && hoverDomainScale ? hoverDomainScale(c.agg.slices[hoveredPanelDomain]) : c.r;
-                return (
-                  <text key={c.cc} className="country-label" x={c.x} y={c.y + displayR + 18}>
-                    {(COUNTRY_LABELS[c.cc] ?? c.cc).toUpperCase()}
-                  </text>
-                );
-              })}
-            </g>
           </>
         ) : (
           <>

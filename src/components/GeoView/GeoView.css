@@ -59,18 +59,6 @@
   transition: fill 0.3s ease;
 }
 
-.country-label {
-  text-anchor: middle;
-  font-family: var(--serif);
-  font-size: 15px;
-  letter-spacing: 0.06em;
-  fill: var(--ink);
-  /* hard, unblurred paper-coloured shadow offset down-right: keeps the text
-     legible over bubbles, land and borders without a heavy halo. */
-  filter: drop-shadow(1px 1px 0 var(--paper));
-  pointer-events: none;
-}
-
 .inst-label {
   text-anchor: middle;
   font-family: var(--sans);
