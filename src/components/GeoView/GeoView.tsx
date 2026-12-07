@@ -967,7 +967,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
         </div>
       )}
 
-      {hover && (
+      {hover && countryScope && (
         <div className="geo-hover-card glass-panel" style={{ left: hover.x + 18, top: hover.y + 18 }}>
           <div className="title">{hover.title}</div>
           <div className="row">

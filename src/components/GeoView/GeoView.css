@@ -42,6 +42,11 @@
   pointer-events: all;
 }
 
+/* the scene that is zooming away must not react to the mouse any more */
+.geo-scene-out .geo-outline[data-hoverable] {
+  pointer-events: none;
+}
+
 /* ...and the country darkens slightly while it or its bubble is hovered */
 .geo-outline[data-hovered] {
   fill: color-mix(in srgb, var(--paper-deep) 88%, var(--ink));
