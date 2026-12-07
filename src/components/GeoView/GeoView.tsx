@@ -102,6 +102,13 @@ const VIEW_W = 1000;
 const VIEW_H = 700;
 const MARGIN_X = 90;
 const MARGIN_Y = 60;
+// Countries that fill the map right up to its top-left corner would run under the
+// "Back to New Nordics" link: fit them into a box with extra room on the left and top
+// (so they sit a little to the right and zoom in a little less).
+const COUNTRY_FIT_INSET: Record<string, { left: number; top: number }> = {
+  IS: { left: 70, top: 40 },
+  LT: { left: 70, top: 40 },
+};
 // Zooming between the Nordics and a country: how long the whole choreography takes. It is handed to the
 // stylesheet as --geo-ms, so GeoView.css follows it.
 // height of one ranked row in the aid panel (px); keep in sync with .aid-domain-row
@@ -490,9 +497,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     const geom = countryScope
       ? NORDICS_GEO[countryScope]
       : { type: "GeometryCollection", geometries: Object.values(NORDICS_GEO) };
+    const inset = (countryScope && COUNTRY_FIT_INSET[countryScope]) || { left: 0, top: 0 };
     return geoMercator().fitExtent(
       [
-        [MARGIN_X, MARGIN_Y],
+        [MARGIN_X + inset.left, MARGIN_Y + inset.top],
         [VIEW_W - MARGIN_X, VIEW_H - MARGIN_Y],
       ],
       geom as never,
