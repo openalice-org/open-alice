@@ -42,6 +42,56 @@
   pointer-events: all;
 }
 
+/* Hovered bubble: a small grow, with a soft white glow centred behind it. */
+.geo-hover-fx {
+  transform: scale(1);
+  transition: transform 0.25s ease;
+}
+.geo-hover-fx[data-on] {
+  transform: scale(1.07);
+}
+/* First visit only (see INTRO_* in GeoView.tsx): the land fades in, then the dots pop in
+   as a wave from Sweden with a small bounce. */
+.geo-land[data-intro] {
+  animation: geo-intro-fade 750ms ease-out both;
+}
+.geo-hover-fx[data-intro] {
+  animation: geo-intro-in 380ms cubic-bezier(0.22, 0.7, 0.3, 1) var(--arrive, 120ms) backwards;
+}
+@keyframes geo-intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes geo-intro-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.02);
+  }
+  35% {
+    opacity: 1;
+  }
+  68% {
+    transform: scale(1.18);
+  }
+  84% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.geo-hover-halo {
+  fill: #fff;
+  opacity: 0;
+  filter: blur(12px);
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.geo-hover-fx[data-on] .geo-hover-halo {
+  opacity: 0.55;
+}
+
 /* the scene that is zooming away must not react to the mouse any more */
 .geo-scene-out .geo-outline[data-hoverable] {
   pointer-events: none;

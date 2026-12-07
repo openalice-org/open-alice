@@ -125,6 +125,16 @@ interface SceneSnapshot {
 
 const pie = d3Pie<number>().sort(null);
 
+// The Nordics intro plays the first time the view opens and never again in this
+// session: the dots pop in as a wave from Sweden, then every dot shows its hover
+// effect (same wave), and finally all of them let go at the same moment.
+let nordicsIntroPlayed = false;
+const INTRO_ARRIVE_BASE_MS = 120; // first dot (Sweden) starts popping in
+const INTRO_ARRIVE_SPAN_MS = 450; // extra delay for the farthest dot
+const INTRO_ON_BASE_MS = 900; // Sweden's hover effect switches on
+const INTRO_ON_SPAN_MS = 850; // extra delay for the farthest dot
+const INTRO_HOLD_MS = 700; // all effects stay on this long, then release together
+
 interface GeoViewProps {
   people: Person[];
   paperCounts: PaperCounts | null;
@@ -476,6 +486,63 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     });
   }, [people, paperCounts, uniCountry, projection, state.geoSizeMetric, state.timeWindow]);
 
+  // ---- first-visit intro: dots appear in turn, then each shows its hover effect in turn ----------
+  const [intro, setIntro] = useState(() => !nordicsIntroPlayed && !countryScope);
+  const [introOn, setIntroOn] = useState<ReadonlySet<string>>(() => new Set());
+  // Delays radiate outward from Sweden; the far tail (Iceland) is compressed so
+  // it belongs to the same gesture instead of arriving as an afterthought.
+  const introKey = countryNodes.map((c) => `${c.cc}:${Math.round(c.x)}:${Math.round(c.y)}`).join(",");
+  const introDelays = useMemo(() => {
+    const nodes = introKey
+      ? introKey.split(",").map((s) => {
+          const [cc, x, y] = s.split(":");
+          return { cc, x: +x, y: +y };
+        })
+      : [];
+    const centre = nodes.find((n) => n.cc === "SE") ?? nodes[0];
+    if (!centre) return new Map<string, { arrive: number; on: number }>();
+    const dist = nodes.map((n) => ({ cc: n.cc, d: Math.hypot(n.x - centre.x, n.y - centre.y) }));
+    const far = Math.max(1, ...dist.map((n) => n.d));
+    return new Map(
+      dist.map(({ cc, d }) => {
+        const t = d / far;
+        const travel = Math.min(t, 0.45) + Math.max(0, t - 0.45) * 0.2;
+        return [
+          cc,
+          {
+            arrive: Math.round(INTRO_ARRIVE_BASE_MS + INTRO_ARRIVE_SPAN_MS * travel),
+            on: Math.round(INTRO_ON_BASE_MS + INTRO_ON_SPAN_MS * travel),
+          },
+        ] as const;
+      }),
+    );
+  }, [introKey]);
+  useEffect(() => {
+    if (!intro || introDelays.size === 0) return;
+    const timers: number[] = [];
+    let lastOn = 0;
+    introDelays.forEach(({ on }, cc) => {
+      lastOn = Math.max(lastOn, on);
+      timers.push(window.setTimeout(() => setIntroOn((prev) => new Set(prev).add(cc)), on));
+    });
+    timers.push(
+      window.setTimeout(() => {
+        nordicsIntroPlayed = true;
+        setIntroOn(new Set());
+        setIntro(false);
+      }, lastOn + INTRO_HOLD_MS),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [intro, introDelays]);
+  // Any real interaction ends the intro for good.
+  useEffect(() => {
+    if (intro && (hover || countryScope)) {
+      nordicsIntroPlayed = true;
+      setIntroOn(new Set());
+      setIntro(false);
+    }
+  }, [intro, hover, countryScope]);
+
   // Universities present in the drilled-into country, rolled up by city
   // (CITY_UNIS) so a multi-university city can collapse to one node and
   // burst open on hover instead of showing overlapping same-city pies.
@@ -698,7 +765,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // fading out, and the new scene zooms in from where it would have been while fading in.
   const scene = (
     <>
-        <g className="geo-land">
+        <g className="geo-land" data-intro={intro ? "" : undefined}>
           {!countryScope
             ? COUNTRY_ORDER.map((cc) => {
                 const label = COUNTRY_LABELS[cc] ?? cc;
@@ -708,7 +775,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                     key={cc}
                     className="geo-outline"
                     data-cc={cc}
-                    data-hovered={hover?.title === label ? "" : undefined}
+                    data-hovered={hover?.title === label || introOn.has(cc) ? "" : undefined}
                     data-hoverable={node ? "" : undefined}
                     onMouseEnter={node ? (e) => setHover({ x: e.clientX, y: e.clientY, title: label, agg: node.agg }) : undefined}
                     onMouseLeave={node ? () => setHover(null) : undefined}
@@ -723,7 +790,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
           <>
             {countryNodes.map((c) => {
               const label = COUNTRY_LABELS[c.cc] ?? c.cc;
-              const showPie = hover?.title === label;
+              const showPie = hover?.title === label || introOn.has(c.cc);
               const displayR = hoveredPanelDomain && hoverDomainScale ? hoverDomainScale(c.agg.slices[hoveredPanelDomain]) : c.r;
               const circleFill = hoveredPanelDomain
                 ? rankFadeColor(DOMAIN_COLORS_VIVID[hoveredPanelDomain], hoverDomainRank.rankOf.get(c.cc) ?? 0, hoverDomainRank.total)
@@ -746,7 +813,15 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                 >
                   {/* inner wrapper: the zoom transition animates this, not the positioned .geo-node */}
                   <g className="geo-node-body">
-                    <GeoGlyph r={c.r} displayR={displayR} agg={c.agg} showPie={showPie} circleFill={circleFill} colorInside />
+                    <g
+                      className="geo-hover-fx"
+                      data-on={showPie ? "" : undefined}
+                      data-intro={intro ? "" : undefined}
+                      style={{ "--arrive": `${introDelays.get(c.cc)?.arrive ?? 0}ms` } as CSSProperties}
+                    >
+                      <circle className="geo-hover-halo" r={displayR + 8} />
+                      <GeoGlyph r={c.r} displayR={displayR} agg={c.agg} showPie={showPie} circleFill={circleFill} colorInside />
+                    </g>
                   </g>
                 </g>
               );
