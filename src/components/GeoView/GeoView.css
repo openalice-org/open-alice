@@ -279,6 +279,90 @@
   white-space: nowrap;
 }
 
+/* Nordics overview: the plain panel — one centred pie, three one-line domain rows */
+.aid-overview-simple {
+  justify-content: center;
+}
+.geo-aid-panel[data-simple] .aid-domain {
+  padding: 13px 10px;
+  border-top: 0;
+  cursor: pointer;
+}
+/* the rows' hover tint reaches 13px from the side edges, so give it the same 13px at the bottom */
+.geo-aid-panel[data-simple] {
+  padding-bottom: 12px;
+}
+/* what the numbers in the column are counting */
+.aid-unit {
+  text-align: right;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding-bottom: 4px;
+}
+.aid-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.aid-heading .aid-sub {
+  margin-top: 2px;
+}
+.aid-back {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-top: -1px;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.aid-back:hover {
+  color: var(--ink);
+}
+/* one country per line once a domain is picked; click to open it */
+.aid-rank-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.aid-rank-row .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.aid-flag {
+  flex: none;
+  width: 18px;
+  height: 12px;
+}
+.aid-rank-row:hover {
+  background-color: rgba(24, 24, 22, 0.05);
+}
+.aid-rank-row .value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
 .aid-domain-list {
   position: relative;
   margin-top: 6px;
