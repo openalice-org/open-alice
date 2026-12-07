@@ -34,6 +34,17 @@
   vector-effect: non-scaling-stroke; /* keep the coastline weight while a scene zooms */
   stroke-linejoin: round;
   pointer-events: none;
+  transition: fill 0.25s ease;
+}
+
+/* Nordics overview: the land itself reacts to the mouse, like its bubble */
+.geo-outline[data-hoverable] {
+  pointer-events: all;
+}
+
+/* ...and the country darkens slightly while it or its bubble is hovered */
+.geo-outline[data-hovered] {
+  fill: color-mix(in srgb, var(--paper-deep) 88%, var(--ink));
 }
 
 /* Zero-data fallback circle (see PieGlyph) — a plain grey circle never gets

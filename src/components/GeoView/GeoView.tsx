@@ -239,6 +239,25 @@ function PieGlyph({
   );
 }
 
+/** Domain-coloured slices at the same angles as `PieGlyph`, but each slice's
+ * radius is its share relative to the largest one: the biggest domain reaches
+ * `r` (the grey pie's edge) and the others stop proportionally shorter. */
+function RadialColorPie({ r, agg }: { r: number; agg: GeoAggregate }) {
+  const values = DOMAIN_ORDER.map((k) => agg.slices[k]);
+  const max = Math.max(...values);
+  if (max <= 0) return null;
+  const arcs = pie(values);
+  return (
+    <>
+      {arcs.map((a, i) => {
+        const k = DOMAIN_ORDER[i];
+        const arc = d3Arc<{ value: number }>().innerRadius(0).outerRadius(r * (values[i] / max));
+        return <path key={k} d={arc(a) ?? undefined} style={{ fill: DOMAIN_COLORS_VIVID[k] }} />;
+      })}
+    </>
+  );
+}
+
 /** A resting grey circle that crossfades to `PieGlyph`'s domain-mix pie when
  * `showPie` is true — both stay mounted at once (opacity-only crossfade),
  * shared between CityNode's universities and the Nordics-wide country
@@ -249,18 +268,23 @@ function GeoGlyph({
   agg,
   showPie,
   circleFill,
+  colorInside = false,
 }: {
   r: number;
   displayR: number;
   agg: GeoAggregate;
   showPie: boolean;
   circleFill: string;
+  /** On hover keep the outer pie in shades of grey and add the domain mix,
+   * in the real domain colours, as a smaller pie inside it. */
+  colorInside?: boolean;
 }) {
   return (
     <>
       <circle className="geo-domain-circle" r={displayR} style={{ fill: circleFill, opacity: showPie ? 0 : 1 }} />
       <g className="geo-uni-pie-fade" style={{ opacity: showPie ? 1 : 0 }}>
         <PieGlyph r={r} agg={agg} />
+        {colorInside && <RadialColorPie r={r} agg={agg} />}
       </g>
     </>
   );
@@ -676,9 +700,22 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     <>
         <g className="geo-land">
           {!countryScope
-            ? COUNTRY_ORDER.map((cc) => (
-                <path key={cc} className="geo-outline" data-cc={cc} d={path(NORDICS_GEO[cc] as never) ?? undefined} />
-              ))
+            ? COUNTRY_ORDER.map((cc) => {
+                const label = COUNTRY_LABELS[cc] ?? cc;
+                const node = countryNodes.find((c) => c.cc === cc);
+                return (
+                  <path
+                    key={cc}
+                    className="geo-outline"
+                    data-cc={cc}
+                    data-hovered={hover?.title === label ? "" : undefined}
+                    data-hoverable={node ? "" : undefined}
+                    onMouseEnter={node ? (e) => setHover({ x: e.clientX, y: e.clientY, title: label, agg: node.agg }) : undefined}
+                    onMouseLeave={node ? () => setHover(null) : undefined}
+                    d={path(NORDICS_GEO[cc] as never) ?? undefined}
+                  />
+                );
+              })
             : <path className="geo-outline" data-cc={countryScope} d={path((hiGeo?.[countryScope] ?? NORDICS_GEO[countryScope]) as never) ?? undefined} />}
         </g>
 
@@ -709,7 +746,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                 >
                   {/* inner wrapper: the zoom transition animates this, not the positioned .geo-node */}
                   <g className="geo-node-body">
-                    <GeoGlyph r={c.r} displayR={displayR} agg={c.agg} showPie={showPie} circleFill={circleFill} />
+                    <GeoGlyph r={c.r} displayR={displayR} agg={c.agg} showPie={showPie} circleFill={circleFill} colorInside />
                   </g>
                 </g>
               );
