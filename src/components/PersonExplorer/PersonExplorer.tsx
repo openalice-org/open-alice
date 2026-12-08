@@ -210,6 +210,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
             {papers && papers.length > 0 && (
               // stays mounted so it can animate out as well as in; hidden from assistive tech while off
               <div
+                id="pe-domain-legend"
                 className="pe-legend glass-panel"
                 aria-label="Domain colours"
                 aria-hidden={!legendOn}
