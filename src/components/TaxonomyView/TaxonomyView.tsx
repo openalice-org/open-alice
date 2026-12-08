@@ -28,7 +28,9 @@ import {
 import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../../lib/mosaic";
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
+import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import DisciplineCard from "./DisciplineCard";
+import DisciplineCallouts from "./DisciplineCallouts";
 import AnimatedRosterList from "./AnimatedRosterList";
 import { AnimatedNumber } from "../AnimatedNumber";
 import "./TaxonomyView.css";
@@ -51,8 +53,10 @@ interface RosterRow {
 }
 
 const CARD_COLUMN_WIDTH = 256;
-const PANEL_WIDTH = 260;
+const PANEL_WIDTH = 320;
 const PANEL_GAP = 56;
+/** Width of an overview label; the panel keeps one column of them clear. */
+const CALLOUT_WIDTH = 170;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -143,6 +147,11 @@ export default function TaxonomyView({
   const [size, setSize] = useState({ width: 900, height: 700 });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Every field and subfield is named beside the wheel until the user starts
+  // exploring; the panel's overview button brings the names back.
+  const [overview, setOverview] = useState(true);
+  const [overviewRun, setOverviewRun] = useState(0);
+  const hideOverview = () => setOverview(false);
   // The one block under the pointer; the owner's other blocks show as related.
   const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
@@ -157,6 +166,7 @@ export default function TaxonomyView({
   const [readingPath, setReadingPath] = useState<string | null>(null);
   const readingTimer = useRef<number | null>(null);
   function readPath(path: string) {
+    hideOverview();
     if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
     readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
   }
@@ -263,14 +273,14 @@ export default function TaxonomyView({
     const cardColumn = CARD_COLUMN_WIDTH;
     const radius = Math.max(
       110,
-      Math.min((size.width - margin * 2 - cardColumn - PANEL_GAP - PANEL_WIDTH) / 2, size.height / 2 - 110),
+      Math.min((size.width - margin * 2 - cardColumn - PANEL_GAP - CALLOUT_WIDTH - PANEL_WIDTH) / 2, size.height / 2 - 110),
     );
     const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
-    const groupWidth = cardColumn + fitted.taxR * 2 + PANEL_GAP + PANEL_WIDTH;
+    const groupWidth = cardColumn + fitted.taxR * 2 + PANEL_GAP + CALLOUT_WIDTH + PANEL_WIDTH;
     const cx = Math.max(margin, (size.width - groupWidth) / 2) + cardColumn + fitted.taxR;
     return {
       rings: { ...fitted, cx, cy: size.height / 2 },
-      panelLeft: cx + fitted.taxR + PANEL_GAP,
+      panelLeft: cx + fitted.taxR + PANEL_GAP + CALLOUT_WIDTH,
       cardColumnRight: cx - fitted.taxR - 8,
     };
   }, [size.width, size.height]);
@@ -281,6 +291,11 @@ export default function TaxonomyView({
   }, [data, scopedPeople]);
 
   const byPath = useMemo(() => (layout ? buildPathIndex(layout.root) : null), [layout]);
+  // Fields and subfields large enough to be named.
+  const overviewNodes = useMemo(
+    () => layout?.arcs.filter((n) => n.depth <= 2 && curvedLabelGeom(n, rings) != null) ?? [],
+    [layout, rings],
+  );
   const readingNodes = useMemo(() => {
     const node = readingPath ? byPath?.get(readingPath) : null;
     return node ? node.ancestors().reverse().filter((n) => n.depth > 0) : [];
@@ -473,7 +488,12 @@ export default function TaxonomyView({
   }, [rosterRows, query, isCountryWheel, rosterSort]);
 
   return (
-    <div className="tax-view" ref={containerRef}>
+    <div
+      className="tax-view"
+      ref={containerRef}
+      onPointerDownCapture={hideOverview}
+      onWheelCapture={hideOverview}
+    >
       <svg
         ref={svgRef}
         width={size.width}
@@ -503,6 +523,7 @@ export default function TaxonomyView({
                       fill={t.fill}
                       className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "")}
                       onMouseEnter={(e) => {
+                        hideOverview();
                         setHoveredIslandId(t.islandId);
                         setHoveredId(t.ownerId);
                         setHoveredMosaicId(t.ownerId);
@@ -569,6 +590,19 @@ export default function TaxonomyView({
         </g>
       </svg>
 
+      {layout && overviewNodes.length > 0 && (
+        <DisciplineCallouts
+          key={overviewRun}
+          nodes={overviewNodes}
+          rings={rings}
+          transform={transform}
+          width={size.width}
+          height={size.height}
+          labelWidth={CALLOUT_WIDTH}
+          visible={overview}
+        />
+      )}
+
       {readingNodes.length > 0 && (
         <DisciplineCard
           nodes={readingNodes}
@@ -591,7 +625,23 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <div className="tax-roster glass-panel" style={{ left: panelLeft, right: "auto" }}>
+        <div className="tax-roster glass-panel" style={{ left: panelLeft, right: "auto", width: PANEL_WIDTH }}>
+          <button
+            type="button"
+            className="tax-roster-overview"
+            data-active={overview}
+            aria-label="Show the overview"
+            title="Show the overview"
+            onClick={() => {
+              setOverview(true);
+              setOverviewRun((run) => run + 1);
+            }}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.5" />
+              <circle cx="8" cy="8" r="6.5" />
+            </svg>
+          </button>
           <div className="tax-roster-context">
             <div className="tax-roster-heading">
               {parentScope && (
@@ -648,6 +698,7 @@ export default function TaxonomyView({
                   }}
                   className={"tax-roster-row" + (active ? " active" : "")}
                   onMouseEnter={(e) => {
+                    hideOverview();
                     setHoveredId(rowKey);
                     setHoverScreen({ x: e.clientX, y: e.clientY });
                   }}
@@ -661,8 +712,9 @@ export default function TaxonomyView({
                     setLockedRosterId(lockedRosterId === row.id ? null : row.id);
                   }}
                 >
-                  <span className={"label" + (row.isCountry ? " tax-country-name" : "")}>
+                  <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
                     {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
+                    {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
                     {row.label}
                   </span>
                   {rosterSort === "papers" && (

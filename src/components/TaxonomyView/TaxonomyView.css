@@ -360,3 +360,149 @@
 .tax-view .tooltip .tax-card-counts b {
   color: var(--ink);
 }
+
+/* ---- overview: every field and subfield named beside the wheel -------- */
+
+.discipline-callouts {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.discipline-callouts > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.discipline-callouts path {
+  fill: none;
+  stroke: #4e6d80;
+  stroke-width: 0.8;
+  stroke-dasharray: 1;
+  opacity: 0.7;
+  animation: callout-line 900ms cubic-bezier(0.37, 0, 0.63, 1) var(--delay) both;
+}
+
+.discipline-callouts circle {
+  fill: #4e6d80;
+  stroke: var(--paper);
+  stroke-width: 1;
+  opacity: 0.8;
+  animation: callout-fade 900ms ease var(--delay) both;
+}
+
+.discipline-callout {
+  position: absolute;
+  color: var(--ink);
+  animation: callout-in 900ms cubic-bezier(0.37, 0, 0.63, 1) var(--delay) both;
+}
+
+.discipline-callout.left {
+  text-align: right;
+}
+
+.discipline-callout p {
+  margin: 0 0 3px;
+  font: 400 10px/1.4 "Courier New", Courier, monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.discipline-callout h2 {
+  margin: 0;
+  font: 500 15px/1.15 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.discipline-callout[data-depth="2"] h2 {
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+/* Leaving: the same clockwise order as arriving, but quicker. */
+.discipline-callouts[data-visible="false"] path {
+  animation: callout-line-out 500ms ease calc(var(--delay) * 0.5) both;
+}
+
+.discipline-callouts[data-visible="false"] circle {
+  animation: callout-fade-out 500ms ease calc(var(--delay) * 0.5) both;
+}
+
+.discipline-callouts[data-visible="false"] .discipline-callout {
+  animation: callout-out 500ms ease calc(var(--delay) * 0.5) both;
+}
+
+@keyframes callout-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(calc(var(--shift) * -1)); }
+}
+
+@keyframes callout-line-out {
+  from { stroke-dashoffset: 0; opacity: 0.7; }
+  to { stroke-dashoffset: 1; opacity: 0; }
+}
+
+@keyframes callout-fade-out {
+  from { opacity: 0.8; }
+  to { opacity: 0; }
+}
+
+@keyframes callout-in {
+  from { opacity: 0; transform: translateX(var(--shift)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes callout-line {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 0.7; }
+}
+
+@keyframes callout-fade {
+  from { opacity: 0; }
+  to { opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discipline-callouts path,
+  .discipline-callouts circle,
+  .discipline-callout {
+    animation: none;
+  }
+
+  .discipline-callouts[data-visible="false"] {
+    display: none;
+  }
+}
+
+/* Brings the overview labels back. */
+.tax-roster-overview {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.tax-roster-overview:hover,
+.tax-roster-overview[data-active="true"] {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.tax-roster-overview svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
