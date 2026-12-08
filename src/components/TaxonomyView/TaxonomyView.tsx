@@ -29,6 +29,8 @@ import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
 import DisciplineCard from "./DisciplineCard";
+import AnimatedRosterList from "./AnimatedRosterList";
+import { AnimatedNumber } from "../AnimatedNumber";
 import "./TaxonomyView.css";
 
 interface Dot {
@@ -64,6 +66,7 @@ function clamp(v: number, lo: number, hi: number): number {
 function UniversityCard({
   name,
   arcName,
+  arcDepth,
   people,
   totalPeople,
   papers,
@@ -73,6 +76,7 @@ function UniversityCard({
 }: {
   name: string;
   arcName: string;
+  arcDepth: number;
   people: number;
   totalPeople: number;
   papers: number;
@@ -86,23 +90,25 @@ function UniversityCard({
   const width = 340;
   const left = clamp(x + 16, 8, window.innerWidth - width - 8);
   const top = clamp(y + 16, 8, window.innerHeight - 200);
-  const researchers = people === totalPeople ? fmtInt(people) : `${fmtInt(people)} of ${fmtInt(totalPeople)}`;
-  const quantumPapers = papers === totalPapers ? fmtInt(papers) : `${fmtInt(papers)} of ${fmtInt(totalPapers)}`;
   return (
     <div className="tooltip glass-panel" style={{ left, top, width }}>
       <div className="tip-head">
         <div>
           <h3>{name}</h3>
-          <div className="inst">Click to open this university&rsquo;s disciplines</div>
+          <div className="inst">
+            {["", "Field", "Subfield", "Topic"][arcDepth]}: {arcName}
+          </div>
         </div>
       </div>
-      <div className="row">
-        <span>Researchers</span>
-        <b>{researchers}</b>
-      </div>
-      <div className="row">
-        <span>Quantum papers on {arcName}</span>
-        <b>{quantumPapers}</b>
+      <div className="tax-card-counts">
+        <span>
+          <b>{fmtInt(papers)}</b>
+          {papers === totalPapers ? "" : ` of ${fmtInt(totalPapers)}`} papers
+        </span>
+        <span>
+          <b>{fmtInt(people)}</b>
+          {people === totalPeople ? "" : ` of ${fmtInt(totalPeople)}`} researchers
+        </span>
       </div>
     </div>
   );
@@ -137,6 +143,8 @@ export default function TaxonomyView({
   const [size, setSize] = useState({ width: 900, height: 700 });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // The one block under the pointer; the owner's other blocks show as related.
+  const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
   // hover/click should highlight the matching tile (via hoveredId/
   // lockedRosterId, both feed highlightedId below) without ever popping the
@@ -371,10 +379,21 @@ export default function TaxonomyView({
   // Every island belonging to the currently highlighted owner (a person can
   // anchor into up to 3 — one per ring depth — and a university can span
   // many arcs), so its boundary gets a "hot" stroke wherever it appears.
-  const hotIslands = useMemo(() => {
-    if (!highlightedId) return [];
-    return mosaic.islands.filter((isl) => isl.ownerId === highlightedId);
-  }, [highlightedId, mosaic.islands]);
+  // A country row on the Nordics panel highlights every university in that
+  // country; every other highlight is a single owner.
+  const ownerMatches = (ownerId: string): boolean => {
+    if (!highlightedId) return false;
+    if (ownerId === highlightedId) return true;
+    return highlightedId.startsWith("country:") && ownerId.startsWith("uni::") &&
+      `country:${TAX_UNI_COUNTRY.get(ownerId.slice(5))}` === highlightedId;
+  };
+  const hotIslands = useMemo(
+    () => mosaic.islands.filter((isl) => ownerMatches(isl.ownerId)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [highlightedId, mosaic.islands],
+  );
+  // The pointer leaves a row without an event when the list changes under it.
+  useEffect(() => setHoveredId(null), [state.scope]);
 
   // Hovering a person's mosaic tile scrolls their roster entry into view —
   // hoveredMosaicId only fires from mosaic hover (never roster hover/lock,
@@ -475,14 +494,16 @@ export default function TaxonomyView({
 
               <g className="tax-tiles">
                 {mosaic.tiles.map((t) => {
-                  const dim = highlightedId != null && highlightedId !== t.ownerId;
+                  const dim = highlightedId != null && !ownerMatches(t.ownerId);
+                  const related = !dim && highlightedId != null && hoveredIslandId != null && t.islandId !== hoveredIslandId;
                   return (
                     <path
                       key={t.id}
                       d={t.d}
                       fill={t.fill}
-                      className={"tax-mosaic-tile" + (dim ? " dim" : "")}
+                      className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "")}
                       onMouseEnter={(e) => {
+                        setHoveredIslandId(t.islandId);
                         setHoveredId(t.ownerId);
                         setHoveredMosaicId(t.ownerId);
                         setHoveredOwner(t.owner);
@@ -490,6 +511,7 @@ export default function TaxonomyView({
                       }}
                       onMouseMove={(e) => setHoverScreen({ x: e.clientX, y: e.clientY })}
                       onMouseLeave={() => {
+                        setHoveredIslandId(null);
                         setHoveredId(null);
                         setHoveredMosaicId(null);
                         setHoveredOwner(null);
@@ -509,8 +531,16 @@ export default function TaxonomyView({
               </g>
 
               <g className="tax-islands">
-                {hotIslands.map((isl) => (
-                  <path key={isl.id} d={isl.d} className="tax-island-outline hot" />
+                {/* the hovered block is drawn last so its outline sits on top */}
+                {[...hotIslands].sort((x, y) => Number(x.id === hoveredIslandId) - Number(y.id === hoveredIslandId)).map((isl) => (
+                  <path
+                    key={isl.id}
+                    d={isl.d}
+                    className={
+                      "tax-island-outline hot" +
+                      (hoveredIslandId ? (isl.id === hoveredIslandId ? " primary" : " related") : "")
+                    }
+                  />
                 ))}
               </g>
 
@@ -577,7 +607,6 @@ export default function TaxonomyView({
               )}
               <div>
                 <h2>{labelForScope(state.scope)}</h2>
-                <p>Quantum papers</p>
               </div>
             </div>
           </div>
@@ -601,26 +630,28 @@ export default function TaxonomyView({
               onChange={(e) => setQuery(e.target.value)}
             />
           )}
-          <div className="tax-roster-list">
+          <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
             {filteredRows.map((row) => {
-              const active = row.isUniversity ? highlightedId === "uni::" + row.id : highlightedId === row.id;
+              const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
+              // A country row also lights up while one of its universities is hovered.
+              const active =
+                highlightedId === rowKey ||
+                (!!row.isCountry && !!highlightedId?.startsWith("uni::") &&
+                  `country:${TAX_UNI_COUNTRY.get(highlightedId.slice(5))}` === row.id);
               return (
                 <div
                   key={row.id}
+                  data-roster-id={row.id}
                   ref={(el) => {
                     if (el) rowRefs.current.set(row.id, el);
                     else rowRefs.current.delete(row.id);
                   }}
                   className={"tax-roster-row" + (active ? " active" : "")}
                   onMouseEnter={(e) => {
-                    if (row.isUniversity) return;
-                    setHoveredId(row.id);
+                    setHoveredId(rowKey);
                     setHoverScreen({ x: e.clientX, y: e.clientY });
                   }}
-                  onMouseLeave={() => {
-                    if (row.isUniversity) return;
-                    setHoveredId(null);
-                  }}
+                  onMouseLeave={() => setHoveredId(null)}
                   onClick={(e) => {
                     if (row.isUniversity || row.isCountry) {
                       dispatch({ type: "SET_SCOPE", scope: row.id });
@@ -634,12 +665,14 @@ export default function TaxonomyView({
                     {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
                     {row.label}
                   </span>
-                  {rosterSort === "papers" && <span className="sub">{row.sub}</span>}
+                  {rosterSort === "papers" && (
+                    <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
+                  )}
                 </div>
               );
             })}
             {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
-          </div>
+          </AnimatedRosterList>
         </div>
       )}
 
@@ -673,6 +706,7 @@ export default function TaxonomyView({
         <UniversityCard
           name={displayedUni.name}
           arcName={displayedUni.arcName}
+          arcDepth={displayedUni.arcDepth}
           people={displayedUni.people}
           totalPeople={displayedUni.totalPeople}
           papers={displayedUni.quantum_papers}

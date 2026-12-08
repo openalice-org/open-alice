@@ -20,6 +20,18 @@
   stroke-opacity: 0.55;
 }
 
+.tax-island-outline.hot.primary {
+  stroke-width: 1.8px;
+  stroke-opacity: 0.95;
+}
+
+/* Under a block, the owner's other blocks stay visible but quieter. */
+.tax-island-outline.hot.related {
+  stroke-width: 1px;
+  stroke-opacity: 0.4;
+  stroke-dasharray: 3 2;
+}
+
 .tax-mosaic-tile {
   stroke: rgba(255, 255, 255, 0.5);
   stroke-width: 0.4;
@@ -30,6 +42,10 @@
 
 .tax-mosaic-tile.dim {
   opacity: 0.16;
+}
+
+.tax-mosaic-tile.related {
+  opacity: 0.6;
 }
 
 /* ---- label plate + curved arc labels ------------------------------------ */
@@ -321,4 +337,26 @@
   .discipline-card-level {
     animation: none;
   }
+}
+
+/* While rows glide to new positions they ignore the pointer. */
+.tax-roster-list[data-reordering] .tax-roster-row,
+.tax-roster-exits .tax-roster-row {
+  pointer-events: none;
+}
+
+/* "papers" and "researchers" counts sit together under the card's subtitle. */
+.tax-view .tooltip .tax-card-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.tax-view .tooltip .tax-card-counts b {
+  color: var(--ink);
 }

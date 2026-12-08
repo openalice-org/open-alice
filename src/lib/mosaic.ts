@@ -33,6 +33,8 @@ export interface UniAggregateOwner {
    * card names it directly ("Quantum papers on {arcName}") since a
    * university's papers/people are only ever THIS arc's share. */
   arcName: string;
+  /** Ring depth of that arc: 1 = field, 2 = subfield, 3 = topic. */
+  arcDepth: number;
 }
 
 export type MosaicOwner = TaxPerson | UniAggregateOwner;
@@ -81,6 +83,8 @@ export interface MosaicIsland {
 
 export interface MosaicTile {
   id: string;
+  /** The island (one block of one owner in one arc) this tile belongs to. */
+  islandId: string;
   ownerId: string;
   owner: MosaicOwner;
   fill: string;
@@ -145,6 +149,7 @@ function uniAggregateEntries(
   entries: MosaicEntry[],
   totals: Map<string, { people: number; papers: number }>,
   arcName: string,
+  arcDepth: number,
 ): AggregatedEntry[] {
   interface Group {
     uni: string;
@@ -194,6 +199,7 @@ function uniAggregateEntries(
       totalPeople: tot?.people ?? g.people,
       totalPapers: tot?.papers ?? g.papers,
       arcName,
+      arcDepth,
     };
     out.push({ owner, w: g.w, seed: g.seed });
   });
@@ -374,7 +380,7 @@ export function buildMosaic(
     const pathKey = taxNodePath(nd);
     const entries = assignedEntriesForArc(nd, scopedPeople, anchorOf);
     if (!entries.length) return;
-    const aggregated: AggregatedEntry[] = isCountryWheel ? uniAggregateEntries(entries, uniTotals, nd.data.name) : entries;
+    const aggregated: AggregatedEntry[] = isCountryWheel ? uniAggregateEntries(entries, uniTotals, nd.data.name, nd.depth) : entries;
     if (!aggregated.length) return;
 
     const box: Box = {
@@ -414,6 +420,7 @@ export function buildMosaic(
           if (d) {
             tiles.push({
               id: `${islandId}::domain-${key}`,
+              islandId,
               ownerId: island.ownerId,
               owner: island.owner,
               fill: key === "other" ? grayAtLightness(75) : mixHex(DOMAIN_COLORS[key], "#ffffff", 0.66),
@@ -432,6 +439,7 @@ export function buildMosaic(
         if (!tileD) return;
         tiles.push({
           id: t.id,
+          islandId,
           ownerId: island.ownerId,
           owner: island.owner,
           fill: paperColour(island.owner, i),
