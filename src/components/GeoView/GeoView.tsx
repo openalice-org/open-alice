@@ -1038,14 +1038,13 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
           style={panelHeight !== null ? { height: panelHeight } : undefined}
         >
             <div ref={panelBodyRef} className="aid-panel-body">
-              <div className={"aid-heading" + (selectedDomain || countryScope ? " has-back" : "")}>
+              {/* always present, so the heading keeps its place from one level to the next */}
+              <div className="aid-parent">
                 {(selectedDomain || countryScope) && (
                   // one step back: out of a picked domain / the all-domains view first, then out of a country
                   <button
                     type="button"
                     className="aid-back"
-                    aria-label={selectedDomain ? "Back to all domains" : "Back to New Nordics"}
-                    title={selectedDomain ? "Back to all domains" : "Back to New Nordics"}
                     onClick={() => {
                       if (selectedDomain) {
                         setSelectedDomain(null);
@@ -1055,9 +1054,11 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                       dispatch({ type: "SET_SCOPE", scope: NORDICS_SCOPE });
                     }}
                   >
-                    ←
+                    ← {selectedDomain ? labelForScope(state.scope) : labelForScope(NORDICS_SCOPE)}
                   </button>
                 )}
+              </div>
+              <div className="aid-heading">
                 <div>
                   <div className="aid-head">
                     {selectedDomain === "all" ? "All domains" : selectedDomain ? DOMAIN_LABELS[selectedDomain] : labelForScope(state.scope)} since{" "}
