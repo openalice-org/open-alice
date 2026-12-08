@@ -46,13 +46,13 @@
 .tax-tiles-base {
   opacity: 0.94;
   /* coming back from dimmed: waits for the highlight to fade out first */
-  transition: opacity 0.6s ease 0.3s;
+  transition: opacity 0.4s ease 0.15s;
 }
 
 /* Something is highlighted: the whole set steps back, and the highlight is drawn over it. */
 .tax-tiles-base.dim {
   opacity: 0.16;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.4s ease;
 }
 
 .tax-tiles-highlight {
@@ -61,11 +61,11 @@
 
 /* Staged: the wheel steps back first, then the highlight rises in; leaving, the highlight fades first. */
 .tax-highlight-set {
-  animation: tax-highlight-in 0.7s ease 0.25s both;
+  animation: tax-highlight-in 0.4s ease 0.12s both;
 }
 
 .tax-highlight-set.leaving {
-  animation: tax-highlight-out 0.45s ease both;
+  animation: tax-highlight-out 0.28s ease both;
 }
 
 @keyframes tax-highlight-in {

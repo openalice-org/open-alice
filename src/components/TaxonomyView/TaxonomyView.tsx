@@ -596,9 +596,19 @@ export default function TaxonomyView({
         }
       });
     }
-    return { primary: mergeTiles(primary), related: mergeTiles(related) };
+    // The block outlines belong to the highlight, so they come and go with it (the hovered block's last).
+    const outlines = highlightedId
+      ? [...hotIslands]
+          .sort((x, y) => Number(x.id === hoveredIslandId) - Number(y.id === hoveredIslandId))
+          .map((isl) => ({
+            id: isl.id,
+            d: isl.d,
+            kind: hoveredIslandId ? (isl.id === hoveredIslandId ? " primary" : " related") : "",
+          }))
+      : [];
+    return { primary: mergeTiles(primary), related: mergeTiles(related), outlines };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightedId, tilesByOwner, pinnedIsland, hoveredIslandId]);
+  }, [highlightedId, tilesByOwner, pinnedIsland, hoveredIslandId, hotIslands]);
   const dimmed = highlightedId != null || wheelDesaturated;
 
   // The highlight cross-fades: a new highlight fades in while the previous one fades out, instead of popping.
@@ -609,7 +619,8 @@ export default function TaxonomyView({
     nextId: 1,
   });
   if (highlightFade.src !== highlightLayers) {
-    const empty = highlightLayers.primary.length === 0 && highlightLayers.related.length === 0;
+    const empty =
+      highlightLayers.primary.length === 0 && highlightLayers.related.length === 0 && highlightLayers.outlines.length === 0;
     const sets = highlightFade.sets.map((set) => (set.leaving ? set : { ...set, leaving: true })).slice(-3);
     if (!empty) sets.push({ id: highlightFade.nextId, layers: highlightLayers, leaving: false });
     setHighlightFade({ src: highlightLayers, sets, nextId: highlightFade.nextId + (empty ? 0 : 1) });
@@ -618,7 +629,7 @@ export default function TaxonomyView({
     if (!highlightFade.sets.some((set) => set.leaving)) return;
     const timer = window.setTimeout(() => {
       setHighlightFade((fade) => ({ ...fade, sets: fade.sets.filter((set) => !set.leaving) }));
-    }, 600);
+    }, 400);
     return () => window.clearTimeout(timer);
   }, [highlightFade]);
 
@@ -936,16 +947,12 @@ export default function TaxonomyView({
               <g className="tax-morph-ghosts" ref={ghostsRef} />
 
               <g className="tax-islands">
-                {/* the hovered block is drawn last so its outline sits on top */}
-                {[...hotIslands].sort((x, y) => Number(x.id === hoveredIslandId) - Number(y.id === hoveredIslandId)).map((isl) => (
-                  <path
-                    key={isl.id}
-                    d={isl.d}
-                    className={
-                      "tax-island-outline hot" +
-                      (hoveredIslandId ? (isl.id === hoveredIslandId ? " primary" : " related") : "")
-                    }
-                  />
+                {highlightFade.sets.map((set) => (
+                  <g key={set.id} className={"tax-highlight-set" + (set.leaving ? " leaving" : "")}>
+                    {set.layers.outlines.map((o) => (
+                      <path key={o.id} d={o.d} className={"tax-island-outline hot" + o.kind} />
+                    ))}
+                  </g>
                 ))}
               </g>
 
