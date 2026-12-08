@@ -32,20 +32,29 @@
   stroke-dasharray: 3 2;
 }
 
-.tax-mosaic-tile {
+/* The blocks: one shape per colour. They never take the pointer; the wheel finds the block by position. */
+.tax-tile-layer {
   stroke: rgba(255, 255, 255, 0.5);
   stroke-width: 0.4;
-  cursor: pointer;
+  pointer-events: none;
+}
+
+.tax-tile-layer.related {
+  opacity: 0.6;
+}
+
+.tax-tiles-base {
   opacity: 0.94;
   transition: opacity 0.18s ease;
 }
 
-.tax-mosaic-tile.dim {
+/* Something is highlighted: the whole set steps back, and the highlight is drawn over it. */
+.tax-tiles-base.dim {
   opacity: 0.16;
 }
 
-.tax-mosaic-tile.related {
-  opacity: 0.6;
+.tax-tiles-highlight {
+  opacity: 0.94;
 }
 
 /* ---- label plate + curved arc labels ------------------------------------ */
@@ -269,23 +278,28 @@
   min-width: 0;
 }
 
+.tax-roster-parent {
+  min-height: 20px;
+}
+
 .tax-roster-back {
-  flex: none;
+  display: block;
   border: 0;
   background: none;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 26px;
-  font-size: 20px;
-  line-height: 1;
-  color: var(--ink-dim);
+  padding: 0 0 6px;
+  font: 400 11px/1.4 var(--sans);
+  color: var(--ink-faint);
   cursor: pointer;
 }
 
 .tax-roster-back:hover {
   color: var(--ink);
+  text-decoration: underline;
+}
+
+.tax-roster-back:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 3px;
 }
 
 /* ---- hover card with the full discipline names ---------------------- */
@@ -657,22 +671,22 @@
   transform: translate(var(--profile-x), var(--profile-y)) scale(var(--profile-scale));
 }
 
-.tax-person-selected.tax-surface-raised .tax-mosaic-tile.branch-tile {
+.tax-person-selected.tax-surface-raised .tax-tiles-highlight {
   opacity: 0;
 }
 
-.tax-person-selected .tax-mosaic-tile.dim {
+.tax-person-selected .tax-tiles-base.dim {
   opacity: 0.22;
 }
 
-.tax-person-selected .tax-mosaic-tile {
+.tax-person-selected .tax-tiles-base {
   transition: opacity 700ms cubic-bezier(0.37, 0, 0.63, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tax-profile-surface,
   .tax-profile-raised-face,
-  .tax-person-selected .tax-mosaic-tile {
+  .tax-person-selected .tax-tiles-base {
     transition: none;
   }
 }

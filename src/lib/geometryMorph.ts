@@ -1,4 +1,4 @@
-import { arcPathFor, arcFill, cellPath, sectorBandPath, taxNodePath, type TaxHierarchyNode, type TaxRings } from "./taxonomy";
+import { arcPathFor, arcFill, sectorBandPath, taxNodePath, type TaxHierarchyNode, type TaxRings } from "./taxonomy";
 import type { MosaicResult } from "./mosaic";
 
 /** The geometry of one wheel, reduced to what a change of period must interpolate. */
@@ -32,12 +32,32 @@ export function wheelGeometry(root: TaxHierarchyNode, mosaic: MosaicResult): Whe
 }
 
 const SVG = "http://www.w3.org/2000/svg";
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * An annular sector as a path string, built directly. The morph draws thousands
+ * of these every frame, and this is several times cheaper than a general arc
+ * generator while producing the same shape. Angles run clockwise from the top.
+ */
+function sectorD(a0: number, a1: number, r0: number, r1: number): string {
+  if (a1 - a0 < 1e-7 || r1 - r0 < 1e-6) return "";
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const s0 = Math.sin(a0);
+  const c0 = Math.cos(a0);
+  const s1 = Math.sin(a1);
+  const c1 = Math.cos(a1);
+  return (
+    `M${round(r1 * s0)},${round(-r1 * c0)}A${round(r1)},${round(r1)},0,${large},1,${round(r1 * s1)},${round(-r1 * c1)}` +
+    `L${round(r0 * s1)},${round(-r0 * c1)}A${round(r0)},${round(r0)},0,${large},0,${round(r0 * s0)},${round(-r0 * c0)}Z`
+  );
+}
 /** Smoothstep, as in the lab chapter. */
 const ease = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface MorphOptions {
-  /** The wheel's `<g>`: its tile, arc and band paths carry `data-morph="kind:key"`. */
+  /** The wheel's `<g>`: its arc and band paths carry `data-morph="kind:key"`, and each colour's merged tile shape `data-morph-layer`. */
   root: SVGGElement;
   /** Where the leaving shapes are drawn while they fade out. */
   ghosts: SVGGElement;
@@ -81,23 +101,7 @@ export function morphWheel({ root, ghosts, rings, from, to, duration }: MorphOpt
   for (const el of root.querySelectorAll<SVGPathElement>("[data-morph]")) {
     const [kind, ...rest] = el.dataset.morph!.split(":");
     const key = rest.join(":");
-    if (kind === "tile") {
-      const next = to.tiles.get(key);
-      if (!next) continue;
-      const prev = from.tiles.get(key);
-      const at = (t: number) => {
-        const arc = arcAt(next.arc, t);
-        if (!arc) return { d: null };
-        const u0 = lerp(prev?.u0 ?? next.u0, next.u0, t);
-        const u1 = lerp(prev?.u1 ?? next.u1, next.u1, t);
-        const width = arc.x1 - arc.x0;
-        return {
-          d: cellPath(arc.x0 + u0 * width, arc.x0 + u1 * width, lerp(prev?.r0 ?? next.r0, next.r0, t), lerp(prev?.r1 ?? next.r1, next.r1, t)),
-          opacity: prev ? undefined : t,
-        };
-      };
-      movers.push({ el, at, final: el.getAttribute("d"), fades: !prev });
-    } else if (kind === "arc" || kind === "band") {
+    if (kind === "arc" || kind === "band") {
       const next = to.arcs.get(key);
       if (!next) continue;
       const pathOf = kind === "arc" ? arcPath : bandPath;
@@ -113,11 +117,51 @@ export function morphWheel({ root, ghosts, rings, from, to, duration }: MorphOpt
     }
   }
 
+  // The tiles are drawn as one shape per colour. Tiles that exist in both wheels move inside their colour's
+  // shape; new ones are drawn on a copy that fades in, and removed ones on a copy that fades out.
+  type TileShape = WheelGeometry["tiles"] extends Map<string, infer T> ? T : never;
+  const tilePath = (tile: TileShape, t: number, prev?: TileShape): string | null => {
+    const arc = arcAt(tile.arc, t);
+    if (!arc) return null;
+    const width = arc.x1 - arc.x0;
+    const u0 = lerp(prev?.u0 ?? tile.u0, tile.u0, t);
+    const u1 = lerp(prev?.u1 ?? tile.u1, tile.u1, t);
+    return sectorD(arc.x0 + u0 * width, arc.x0 + u1 * width, lerp(prev?.r0 ?? tile.r0, tile.r0, t), lerp(prev?.r1 ?? tile.r1, tile.r1, t));
+  };
+  const staying = new Map<string, { next: TileShape; prev: TileShape }[]>();
+  const entering = new Map<string, TileShape[]>();
+  to.tiles.forEach((next, key) => {
+    const prev = from.tiles.get(key);
+    const list = prev ? staying : entering;
+    const entry = prev ? { next, prev } : next;
+    const existing = (list as Map<string, unknown[]>).get(next.fill);
+    if (existing) existing.push(entry);
+    else (list as Map<string, unknown[]>).set(next.fill, [entry]);
+  });
+  const leavingTiles = new Map<string, TileShape[]>();
+  from.tiles.forEach((prev, key) => {
+    if (to.tiles.has(key)) return;
+    const list = leavingTiles.get(prev.fill);
+    if (list) list.push(prev);
+    else leavingTiles.set(prev.fill, [prev]);
+  });
+  for (const el of root.querySelectorAll<SVGPathElement>("[data-morph-layer]")) {
+    const fill = el.dataset.morphLayer!;
+    const inside = staying.get(fill) ?? [];
+    movers.push({
+      el,
+      at: (t) => ({ d: inside.map(({ next, prev }) => tilePath(next, t, prev)).filter(Boolean).join(" ") }),
+      final: el.getAttribute("d"),
+      fades: false,
+    });
+  }
+
   // Shapes that no longer exist are drawn on copies and fade or shrink away.
   const leaving: Mover[] = [];
   const ghost = (fill: string, at: Mover["at"]) => {
     const el = document.createElementNS(SVG, "path");
     el.setAttribute("fill", fill);
+    el.setAttribute("class", "tax-tile-layer");
     el.setAttribute("pointer-events", "none");
     ghosts.appendChild(el);
     leaving.push({ el, at, final: null, fades: true });
@@ -129,14 +173,14 @@ export function morphWheel({ root, ghosts, rings, from, to, duration }: MorphOpt
       return { d: arc ? arcPath({ ...arc, depth: prev.depth }) : null };
     });
   });
-  from.tiles.forEach((prev, key) => {
-    if (to.tiles.has(key)) return;
-    ghost(prev.fill, (t) => {
-      const arc = arcAt(prev.arc, t);
-      if (!arc) return { d: null };
-      const width = arc.x1 - arc.x0;
-      return { d: cellPath(arc.x0 + prev.u0 * width, arc.x0 + prev.u1 * width, prev.r0, prev.r1), opacity: 1 - t };
-    });
+  entering.forEach((tiles, fill) => {
+    ghost(fill, (t) => ({ d: tiles.map((tile) => tilePath(tile, t)).filter(Boolean).join(" "), opacity: t }));
+  });
+  leavingTiles.forEach((tiles, fill) => {
+    ghost(fill, (t) => ({
+      d: tiles.map((tile) => tilePath(tile, t)).filter(Boolean).join(" "),
+      opacity: 1 - t,
+    }));
   });
 
   const all = [...movers, ...leaving];
@@ -164,8 +208,16 @@ export function morphWheel({ root, ghosts, rings, from, to, duration }: MorphOpt
 
   const start = performance.now();
   apply(0);
+  // Redrawing thousands of shapes is the cost, so the picture is refreshed about 30 times a second rather
+  // than on every display frame; the motion is slow enough that this reads as smooth.
+  let lastDrawn = start;
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / duration);
+    if (t < 1 && now - lastDrawn < 28) {
+      frame = requestAnimationFrame(step);
+      return;
+    }
+    lastDrawn = now;
     apply(t);
     if (t < 1) frame = requestAnimationFrame(step);
     else finish();

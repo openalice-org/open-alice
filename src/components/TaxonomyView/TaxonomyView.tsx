@@ -26,7 +26,9 @@ import {
   anchorFor,
   taxColour,
 } from "../../lib/taxonomy";
-import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner } from "../../lib/mosaic";
+import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner, type MosaicTile } from "../../lib/mosaic";
+import { mergeTiles } from "../../lib/tileLayers";
+import { buildIslandIndex } from "../../lib/islandHitTest";
 import { resolveProfileIsland, profileSurfaceBounds } from "../../lib/profileIsland";
 import { placePersonCard } from "../../lib/taxonomyFocus";
 import { morphWheel, wheelGeometry, type WheelGeometry } from "../../lib/geometryMorph";
@@ -159,7 +161,18 @@ export default function TaxonomyView({
   // exploring; the panel's overview button brings the names back.
   const [overview, setOverview] = useState(true);
   const [overviewRun, setOverviewRun] = useState(0);
+  // A deliberate action (a click, a drag or the wheel) puts the names away at once.
   const hideOverview = () => setOverview(false);
+  // The pointer simply resting on something, or sliding under a changing layout, does not: for the first
+  // moments after the names appear they always get to arrive, whatever the pointer is over.
+  const COLD_START_MS = 2400;
+  const coldUntil = useRef(0);
+  const hideOverviewOnHover = () => {
+    if (performance.now() < coldUntil.current) return;
+    setOverview(false);
+  };
+  const overviewTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (overviewTimer.current != null) window.clearTimeout(overviewTimer.current); }, []);
   // The side panel's height follows its content smoothly when the content changes.
   const panelBodyRef = useRef<HTMLDivElement>(null);
   const [panelHeight, setPanelHeight] = useState<number | null>(null);
@@ -176,7 +189,7 @@ export default function TaxonomyView({
   const [readingPath, setReadingPath] = useState<string | null>(null);
   const readingTimer = useRef<number | null>(null);
   function readPath(path: string) {
-    hideOverview();
+    hideOverviewOnHover();
     if (pinnedPath || state.pinnedPersonId) return;
     if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
     readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
@@ -440,7 +453,7 @@ export default function TaxonomyView({
     hoveredId?.startsWith("uni::") ? hoveredId.slice(5) : hoveredId?.startsWith("country:") ? hoveredId : state.scope;
   const caption = PROFILE_CAPTIONS[captionKey] ?? PROFILE_CAPTIONS[state.scope] ?? null;
 
-  // When the period changes the sectors and blocks glide to their new sizes.
+  // When the period or the level changes the sectors and blocks glide to their new sizes.
   const wheelRef = useRef<SVGGElement>(null);
   const ghostsRef = useRef<SVGGElement>(null);
   const shownWheel = useRef<{ geometry: WheelGeometry; scope: string; timeWindow: string; rings: typeof rings } | null>(null);
@@ -452,8 +465,10 @@ export default function TaxonomyView({
     shownWheel.current = { geometry, scope: state.scope, timeWindow: state.timeWindow, rings };
     stopMorph.current?.();
     stopMorph.current = null;
-    const periodChanged = previous && previous.scope === state.scope && previous.rings === rings && previous.timeWindow !== state.timeWindow;
-    if (!periodChanged || !wheelRef.current || !ghostsRef.current) return;
+    // A change of period or of level (country, university) glides from the old wheel to the new one.
+    const changed =
+      previous && previous.rings === rings && (previous.scope !== state.scope || previous.timeWindow !== state.timeWindow);
+    if (!changed || !wheelRef.current || !ghostsRef.current) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     stopMorph.current = morphWheel({
       root: wheelRef.current,
@@ -555,6 +570,51 @@ export default function TaxonomyView({
   const [surfaceRaised, setSurfaceRaised] = useState(false);
   const [wheelDesaturated, setWheelDesaturated] = useState(false);
   const monochromeFilterId = `tax-monochrome-${useId().replace(/:/g, "")}`;
+
+  // The blocks are drawn as one shape per colour (see lib/tileLayers). When something is highlighted the
+  // whole set dims, and the highlighted owner's blocks are drawn again over it at full strength.
+  const baseLayers = useMemo(() => mergeTiles(mosaic.tiles), [mosaic]);
+  const tilesByOwner = useMemo(() => {
+    const byOwner = new Map<string, MosaicTile[]>();
+    for (const tile of mosaic.tiles) {
+      const list = byOwner.get(tile.ownerId);
+      if (list) list.push(tile);
+      else byOwner.set(tile.ownerId, [tile]);
+    }
+    return byOwner;
+  }, [mosaic]);
+  const highlightLayers = useMemo(() => {
+    const primary: MosaicTile[] = [];
+    const related: MosaicTile[] = [];
+    if (highlightedId) {
+      tilesByOwner.forEach((tiles, ownerId) => {
+        if (!ownerMatches(ownerId)) return;
+        for (const tile of tiles) {
+          // With a researcher pinned, only the pinned block counts as theirs.
+          if (pinnedIsland && !isUniOwner(tile.owner) && tile.islandId !== pinnedIsland.id) continue;
+          (hoveredIslandId && tile.islandId !== hoveredIslandId ? related : primary).push(tile);
+        }
+      });
+    }
+    return { primary: mergeTiles(primary), related: mergeTiles(related) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightedId, tilesByOwner, pinnedIsland, hoveredIslandId]);
+  const dimmed = highlightedId != null || wheelDesaturated;
+
+  // Which block the pointer is over, found from its position (there is no element per block to ask).
+  const islandIndex = useMemo(
+    () => (layout ? buildIslandIndex(layout.arcs, mosaic.islands, rings) : null),
+    [layout, mosaic, rings],
+  );
+  function islandUnder(pointer: { clientX: number; clientY: number }): MosaicIsland | null {
+    const box = svgRef.current?.getBoundingClientRect();
+    if (!box || !islandIndex) return null;
+    return islandIndex.at(
+      (pointer.clientX - box.left - transform.x) / transform.k - rings.cx,
+      (pointer.clientY - box.top - transform.y) / transform.k - rings.cy,
+    );
+  }
+
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setSurfaceRaised(false);
@@ -599,6 +659,43 @@ export default function TaxonomyView({
   function unpin() {
     dispatch({ type: "SET_PINNED", id: null });
     clearHover();
+  }
+
+  // The cold start runs from the moment the names actually appear on screen.
+  const overviewShowing = overview && overviewNodes.length > 0;
+  useEffect(() => {
+    if (overviewShowing) coldUntil.current = performance.now() + COLD_START_MS;
+  }, [overviewShowing, overviewRun]);
+
+  // Arriving at another level (country, university) plays the names again, once the wheel has mostly settled.
+  const levelSeen = useRef(state.scope);
+  useEffect(() => {
+    if (levelSeen.current === state.scope) return;
+    levelSeen.current = state.scope;
+    setOverview(false);
+    const timer = window.setTimeout(() => {
+      setOverview(true);
+      setOverviewRun((run) => run + 1);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [state.scope]);
+
+  // The overview button brings the field names back. If a researcher is in focus they are closed first, and
+  // the names appear once the camera is back where the labels belong.
+  function showOverview() {
+    if (overviewTimer.current != null) window.clearTimeout(overviewTimer.current);
+    setPinnedPath(null);
+    const reveal = () => {
+      setOverview(true);
+      setOverviewRun((run) => run + 1);
+    };
+    if (!state.pinnedPersonId) {
+      reveal();
+      return;
+    }
+    unpin();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    overviewTimer.current = window.setTimeout(reveal, reduced ? 0 : 700);
   }
 
   const beforePersonSelection = useRef(zoomIdentity);
@@ -742,8 +839,32 @@ export default function TaxonomyView({
         width={size.width}
         height={size.height}
         className="tax-svg"
-        onClick={() => {
-          if (state.pinnedPersonId) unpin();
+        style={{ cursor: hoveredIslandId ? "pointer" : undefined }}
+        onMouseMove={(e) => {
+          const island = (e.target as Element).closest?.(".tax-label-group") ? null : islandUnder(e);
+          if (!island) {
+            if (hoveredIslandId) clearHover();
+            return;
+          }
+          setHoverScreen({ x: e.clientX, y: e.clientY });
+          if (island.id === hoveredIslandId) return;
+          hideOverviewOnHover();
+          setHoveredIslandId(island.id);
+          setHoveredId(island.ownerId);
+          setHoveredMosaicId(island.ownerId);
+          setHoveredOwner(island.owner);
+        }}
+        onMouseLeave={() => {
+          if (hoveredIslandId) clearHover();
+        }}
+        onClick={(e) => {
+          const island = (e.target as Element).closest?.(".tax-label-group") ? null : islandUnder(e);
+          if (!island) {
+            if (state.pinnedPersonId) unpin();
+            return;
+          }
+          if (isUniOwner(island.owner)) dispatch({ type: "SET_SCOPE", scope: island.owner.university });
+          else pinAndZoom(island.owner, { x: e.clientX, y: e.clientY }, island.id);
         }}
       >
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
@@ -771,46 +892,20 @@ export default function TaxonomyView({
                   </filter>
                 </defs>
               )}
-              <g className="tax-tiles" filter={wheelDesaturated ? `url(#${monochromeFilterId})` : undefined}>
-                {mosaic.tiles.map((t) => {
-                  // With a researcher pinned, only the pinned block counts as theirs.
-                  const owned = ownerMatches(t.ownerId) && (!pinnedIsland || isUniOwner(t.owner) || t.islandId === pinnedIsland.id);
-                  const dim = (highlightedId != null || wheelDesaturated) && !owned;
-                  const related = !dim && highlightedId != null && hoveredIslandId != null && t.islandId !== hoveredIslandId;
-                  return (
-                    <path
-                      key={t.id}
-                      data-morph={"tile:" + t.key}
-                      d={t.d}
-                      fill={t.fill}
-                      className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "") + (pinnedIsland && owned ? " branch-tile" : "")}
-                      onMouseEnter={(e) => {
-                        hideOverview();
-                        setHoveredIslandId(t.islandId);
-                        setHoveredId(t.ownerId);
-                        setHoveredMosaicId(t.ownerId);
-                        setHoveredOwner(t.owner);
-                        setHoverScreen({ x: e.clientX, y: e.clientY });
-                      }}
-                      onMouseMove={(e) => setHoverScreen({ x: e.clientX, y: e.clientY })}
-                      onMouseLeave={() => {
-                        setHoveredIslandId(null);
-                        setHoveredId(null);
-                        setHoveredMosaicId(null);
-                        setHoveredOwner(null);
-                        setHoverScreen(null);
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isUniOwner(t.owner)) {
-                          dispatch({ type: "SET_SCOPE", scope: t.owner.university });
-                        } else {
-                          pinAndZoom(t.owner, { x: e.clientX, y: e.clientY }, t.islandId);
-                        }
-                      }}
-                    />
-                  );
-                })}
+              <g filter={wheelDesaturated ? `url(#${monochromeFilterId})` : undefined}>
+                <g className={"tax-tiles-base" + (dimmed ? " dim" : "")}>
+                  {baseLayers.map((layer) => (
+                    <path key={layer.fill} data-morph-layer={layer.fill} className="tax-tile-layer" fill={layer.fill} d={layer.d} />
+                  ))}
+                </g>
+                <g className="tax-tiles-highlight">
+                  {highlightLayers.related.map((layer) => (
+                    <path key={"r" + layer.fill} className="tax-tile-layer related" fill={layer.fill} d={layer.d} />
+                  ))}
+                  {highlightLayers.primary.map((layer) => (
+                    <path key={"p" + layer.fill} className="tax-tile-layer" fill={layer.fill} d={layer.d} />
+                  ))}
+                </g>
               </g>
 
               <g className="tax-morph-ghosts" ref={ghostsRef} />
@@ -949,18 +1044,19 @@ export default function TaxonomyView({
         >
           <div className="tax-roster-body" ref={panelBodyRef}>
             <div className="tax-roster-context">
-              <div className="tax-roster-heading">
+              {/* always present, so the heading keeps its place from level to level */}
+              <div className="tax-roster-parent">
                 {parentScope && (
                   <button
                     type="button"
                     className="tax-roster-back"
-                    aria-label={`Back to ${labelForScope(parentScope)}`}
-                    title={`Back to ${labelForScope(parentScope)}`}
                     onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
                   >
-                    ←
+                    ← {labelForScope(parentScope)}
                   </button>
                 )}
+              </div>
+              <div className="tax-roster-heading">
                 <div className="tax-roster-title">
                   <h2>{labelForScope(state.scope)}</h2>
                 </div>
@@ -970,10 +1066,7 @@ export default function TaxonomyView({
                   data-active={overview}
                   aria-label="Show the overview"
                   title="Show the overview"
-                  onClick={() => {
-                    setOverview(true);
-                    setOverviewRun((run) => run + 1);
-                  }}
+                  onClick={showOverview}
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true">
                     <circle cx="8" cy="8" r="2.5" />
@@ -1028,13 +1121,13 @@ export default function TaxonomyView({
                       }
                     }}
                     onMouseEnter={(e) => {
-                      hideOverview();
+                      hideOverviewOnHover();
                       setHoveredId(rowKey);
                       setHoverScreen({ x: e.clientX, y: e.clientY });
                     }}
                     onMouseLeave={() => setHoveredId(null)}
                     onFocus={() => {
-                      hideOverview();
+                      hideOverviewOnHover();
                       setHoveredId(rowKey);
                     }}
                     onBlur={() => setHoveredId(null)}
