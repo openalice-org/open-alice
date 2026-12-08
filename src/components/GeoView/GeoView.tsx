@@ -444,9 +444,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // `hover` above); this just recolors the pie's slices in place.
   const [pointerPanelDomain, setHoveredPanelDomain] = useState<keyof DomainShares | null>(null);
   // A domain picked by clicking it stays highlighted after the mouse leaves.
-  const [selectedDomain, setSelectedDomain] = useState<keyof DomainShares | null>(null);
+  // ("all" = the ring: compare everything with all domains combined)
+  const [selectedDomain, setSelectedDomain] = useState<keyof DomainShares | "all" | null>(null);
   const countryScope = state.scope.startsWith("country:") ? state.scope.slice(8) : null;
-  const hoveredPanelDomain = pointerPanelDomain ?? selectedDomain;
+  const hoveredPanelDomain = pointerPanelDomain ?? (selectedDomain === "all" ? null : selectedDomain);
   // pointing at the thin ring around the panel pie (the way back to all domains)
   const [ringHover, setRingHover] = useState(false);
 
@@ -463,13 +464,14 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // per level rather than panning/zooming a fixed one).
   const [hiGeo, setHiGeo] = useState<Record<string, GeoGeometry> | null>(hiGeoCache);
   useEffect(() => {
-    if (!countryScope || hiGeo) return;
+    // the detailed maps are used on the Nordics view too, so load them as soon as the view opens
+    if (hiGeo) return;
     let alive = true;
     loadHiGeo().then((g) => alive && setHiGeo(g));
     return () => {
       alive = false;
     };
-  }, [countryScope, hiGeo]);
+  }, [hiGeo]);
 
   const projection = useMemo(() => {
     const geom = countryScope
@@ -498,7 +500,14 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     );
   }, [countryScope]);
 
-  const path = useMemo(() => d3GeoPath(projection), [projection]);
+  // one decimal is plenty at this scale and keeps the detailed outlines light
+  const path = useMemo(() => d3GeoPath(projection).digits(1), [projection]);
+  // Outlines come from the detailed maps once they are in (the coarse ones until then). The path strings
+  // are worked out once per fit, not on every render, since the detailed shapes are large.
+  const outlinePaths = useMemo(() => {
+    const ccs = countryScope ? [countryScope] : COUNTRY_ORDER;
+    return Object.fromEntries(ccs.map((cc) => [cc, path((hiGeo?.[cc] ?? NORDICS_GEO[cc]) as never) ?? undefined])) as Record<string, string | undefined>;
+  }, [path, hiGeo, countryScope]);
   const countryCentre = useMemo(
     () => (countryScope ? projection(geoCentroid(NORDICS_GEO[countryScope] as never)) : null),
     [countryScope, projection],
@@ -781,6 +790,15 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
       ? "Each author is counted once, under their dominant domain, so the domains add up to the total."
       : "Distinct papers where available; otherwise summed per author, so co-authored work can count more than once.";
 
+  const panelAllRanking = useMemo(
+    () =>
+      panelRows
+        .map((u) => ({ name: u.name, value: sizeByPeople ? u.agg.people : sizeByCitations ? u.agg.citations : u.agg.papers }))
+        .filter((row) => row.value > 0)
+        .sort((a, b) => b.value - a.value),
+    [panelRows, sizeByPeople, sizeByCitations],
+  );
+
   const panelDomainFull = useMemo(() => {
     const result = {} as Record<keyof DomainShares, { name: string; value: number }[]>;
     PANEL_DOMAIN_ORDER.forEach((k) => {
@@ -803,6 +821,20 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // the hovered logo's card can cover the side panel; the panel then blurs out of the way
   const studyPanelRef = useRef<HTMLDivElement>(null);
   const [studyPanelObscured, setStudyPanelObscured] = useState(false);
+  // The panel's height follows its content with a transition instead of jumping (rows come and go).
+  const panelBodyRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+  const hasPanel = !!panelAgg;
+  useLayoutEffect(() => {
+    const body = panelBodyRef.current;
+    const panel = studyPanelRef.current;
+    if (!body || !panel) return;
+    const measure = () => setPanelHeight(body.offsetHeight + (panel.offsetHeight - panel.clientHeight));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [hasPanel]);
   const scene = (
     <>
         <g className="geo-land" data-intro={intro ? "" : undefined}>
@@ -819,11 +851,11 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                     data-hoverable={node ? "" : undefined}
                     onMouseEnter={node ? (e) => setHover({ x: e.clientX, y: e.clientY, title: label, agg: node.agg }) : undefined}
                     onMouseLeave={node ? () => setHover(null) : undefined}
-                    d={path(NORDICS_GEO[cc] as never) ?? undefined}
+                    d={outlinePaths[cc]}
                   />
                 );
               })
-            : <path className="geo-outline" data-cc={countryScope} d={path((hiGeo?.[countryScope] ?? NORDICS_GEO[countryScope]) as never) ?? undefined} />}
+            : <path className="geo-outline" data-cc={countryScope} d={outlinePaths[countryScope]} />}
         </g>
 
         {!countryScope ? (
@@ -952,8 +984,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // new map's land until it splits; the other way round, the arriving Nordics scene is on top.
   // The country's own outline is drawn by the zooming scene only: the leaving Nordics scene skips it when
   // drilling in, and the arriving one waits when drilling out.
+  // leaving a country that shows logos (no bubbles to merge): the logos go at once and the zoom starts at once
+  const outOfLogos = transition?.dir === "out" && compositionFor(transition.cc) !== null;
   const leavingLayer = transition && (
-    <g key="leaving" className="geo-scene geo-scene-out" data-skip={transition.dir === "in" ? (transition.cc ?? undefined) : undefined} style={outStyle}>
+    <g key="leaving" className="geo-scene geo-scene-out" data-logos={outOfLogos || undefined} data-skip={transition.dir === "in" ? (transition.cc ?? undefined) : undefined} style={outStyle}>
       {transition.from.scene}
     </g>
   );
@@ -961,6 +995,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
     <g
       key="current"
       className={"geo-scene" + (transition ? " geo-scene-in" : "")}
+      data-logos={outOfLogos || undefined}
       data-skip={transition?.dir === "out" ? (transition.cc ?? undefined) : undefined}
       style={inStyle}
     >
@@ -994,43 +1029,44 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
         )}
       </svg>
 
-      {countryScope && (
-        // in the sea beside the country: a way back to the whole region without the bottom navigation
-        <button
-          type="button"
-          className="geo-back"
-          onClick={() => {
-            setHover(null);
-            dispatch({ type: "SET_SCOPE", scope: NORDICS_SCOPE });
-          }}
-        >
-          <span className="geo-back-arrow" aria-hidden="true">
-            ←
-          </span>{" "}
-          Back to
-          <br />
-          <span className="geo-back-region">New Nordics</span>
-        </button>
-      )}
-
       {panelAgg && (
-        <div ref={studyPanelRef} className="geo-aid-panel glass-panel" data-simple="" data-obscured={studyPanelObscured || undefined}>
-            <>
-              <div className={"aid-heading" + (selectedDomain ? " has-back" : "")}>
-                {selectedDomain && (
-                  <button type="button" className="aid-back" aria-label="Back to all domains" title="Back to all domains" onClick={() => setSelectedDomain(null)}>
+        <div
+          ref={studyPanelRef}
+          className="geo-aid-panel glass-panel"
+          data-simple=""
+          data-obscured={studyPanelObscured || undefined}
+          style={panelHeight !== null ? { height: panelHeight } : undefined}
+        >
+            <div ref={panelBodyRef} className="aid-panel-body">
+              <div className={"aid-heading" + (selectedDomain || countryScope ? " has-back" : "")}>
+                {(selectedDomain || countryScope) && (
+                  // one step back: out of a picked domain / the all-domains view first, then out of a country
+                  <button
+                    type="button"
+                    className="aid-back"
+                    aria-label={selectedDomain ? "Back to all domains" : "Back to New Nordics"}
+                    title={selectedDomain ? "Back to all domains" : "Back to New Nordics"}
+                    onClick={() => {
+                      if (selectedDomain) {
+                        setSelectedDomain(null);
+                        return;
+                      }
+                      setHover(null);
+                      dispatch({ type: "SET_SCOPE", scope: NORDICS_SCOPE });
+                    }}
+                  >
                     ←
                   </button>
                 )}
                 <div>
                   <div className="aid-head">
-                    {selectedDomain ? DOMAIN_LABELS[selectedDomain] : labelForScope(state.scope)} since{" "}
+                    {selectedDomain === "all" ? "All domains" : selectedDomain ? DOMAIN_LABELS[selectedDomain] : labelForScope(state.scope)} since{" "}
                     {state.timeWindow === "all" ? 1950 : timeWindowCutoff(state.timeWindow)}
                   </div>
                   <div className="aid-sub" title={panelNote}>
                     <AnimatedNumber
                       value={
-                        selectedDomain
+                        selectedDomain && selectedDomain !== "all"
                           ? panelAgg[panelSlicesKey][selectedDomain]
                           : sizeByPeople
                             ? panelAgg.people
@@ -1060,9 +1096,9 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                       className="study-pie-all"
                       role="button"
                       tabIndex={0}
-                      aria-label="All domains"
-                      aria-pressed={!selectedDomain}
-                      data-active={ringHover || !selectedDomain ? "true" : undefined}
+                      aria-label={`All domains: compare all ${countryScope ? "institutions" : "countries"}`}
+                      aria-pressed={selectedDomain === "all"}
+                      data-active={ringHover || selectedDomain === "all" ? "true" : undefined}
                       onMouseEnter={() => {
                         setRingHover(true);
                         setHoveredPanelDomain(null);
@@ -1070,11 +1106,11 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                       onMouseLeave={() => setRingHover(false)}
                       onFocus={() => setRingHover(true)}
                       onBlur={() => setRingHover(false)}
-                      onClick={() => setSelectedDomain(null)}
+                      onClick={() => setSelectedDomain("all")}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setSelectedDomain(null);
+                          setSelectedDomain("all");
                         }
                       }}
                     >
@@ -1084,11 +1120,15 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                     </g>
                   </g>
                 </svg>
+                <div className="aid-caption study-pie-help" role="tooltip" data-visible={ringHover || undefined}>
+                  <div>All domains · {panelUnit}</div>
+                  <div>Compare all {countryScope ? "institutions" : "countries"}</div>
+                </div>
               </div>
               <div className="aid-domains" ref={domainsRef}>
                 <div className="aid-unit">{panelUnit}</div>
                 {selectedDomain
-                  ? panelDomainFull[selectedDomain].map((row) => {
+                  ? (selectedDomain === "all" ? panelAllRanking : panelDomainFull[selectedDomain]).map((row) => {
                     const cc = countryScope ? undefined : COUNTRY_ORDER.find((c) => (COUNTRY_LABELS[c] ?? c) === row.name);
                     return (
                       <button
@@ -1137,7 +1177,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                         </div>
                       ))}
               </div>
-            </>
+            </div>
         </div>
       )}
 
