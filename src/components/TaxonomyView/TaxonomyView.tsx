@@ -29,12 +29,14 @@ import {
 import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner } from "../../lib/mosaic";
 import { resolveProfileIsland, profileSurfaceBounds } from "../../lib/profileIsland";
 import { placePersonCard } from "../../lib/taxonomyFocus";
+import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
 import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import DisciplineCard from "./DisciplineCard";
 import DisciplineCallouts from "./DisciplineCallouts";
 import ProfileSurface from "./ProfileSurface";
+import ResearchProfile from "./ResearchProfile";
 import AnimatedRosterList from "./AnimatedRosterList";
 import { AnimatedNumber } from "../AnimatedNumber";
 import "./TaxonomyView.css";
@@ -511,6 +513,20 @@ export default function TaxonomyView({
     return () => window.clearTimeout(timer);
   }, [pinnedIsland]);
 
+  // The pinned researcher's papers, which fill the raised face.
+  const [pinnedPapers, setPinnedPapers] = useState<{ id: string; papers: PersonPaper[] } | null>(null);
+  useEffect(() => {
+    const id = state.pinnedPersonId;
+    if (!id) return;
+    let current = true;
+    fetchPersonPapers(id)
+      .then((papers) => current && setPinnedPapers({ id, papers }))
+      .catch(() => current && setPinnedPapers(null));
+    return () => {
+      current = false;
+    };
+  }, [state.pinnedPersonId]);
+
   function clearHover() {
     setHoveredId(null);
     setHoveredIslandId(null);
@@ -772,6 +788,7 @@ export default function TaxonomyView({
                   island={surfaceIsland}
                   scale={transform.k}
                   raised={surfaceRaised && !!state.pinnedPersonId}
+                  papers={pinnedPapers?.id === surfaceIsland.ownerId ? pinnedPapers.papers : null}
                 />
               )}
             </g>
@@ -926,6 +943,7 @@ export default function TaxonomyView({
           <Tooltip
             key={pinnedPerson.id}
             person={pinnedPerson}
+            researchProfile={<ResearchProfile person={pinnedPerson} />}
             placement={personPlacement}
             onMeasure={measurePersonCard}
             maxHeight={Math.max(120, size.height - 200)}

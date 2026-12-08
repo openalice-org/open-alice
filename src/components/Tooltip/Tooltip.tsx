@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
 import { useAppState } from "../../state/AppState";
@@ -23,6 +23,8 @@ interface TooltipProps {
   /** Reports the card's size so the parent can plan its placement. */
   onMeasure?: (size: { width: number; height: number }) => void;
   maxHeight?: number;
+  /** Extra profile section shown under the name (the researcher focus view). */
+  researchProfile?: ReactNode;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -59,6 +61,7 @@ export default function Tooltip({
   placement,
   onMeasure,
   maxHeight,
+  researchProfile,
 }: TooltipProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -119,6 +122,13 @@ export default function Tooltip({
           </button>
         )}
       </div>
+      {researchProfile}
+      {researchProfile && (
+        <div className="row">
+          <span>Quantum papers</span>
+          <b>{person.quantum_papers}</b>
+        </div>
+      )}
       <div className="row">
         <span>Quantum h-index</span>
         <b>{hIndex}</b>
@@ -130,7 +140,7 @@ export default function Tooltip({
       <div className="row">
         <span>Total papers</span>
         <b>
-          {person.total_papers} / {person.quantum_papers} quantum
+          {researchProfile ? person.total_papers : <>{person.total_papers} / {person.quantum_papers} quantum</>}
         </b>
       </div>
       {person.total_patents > 0 && (
@@ -147,7 +157,7 @@ export default function Tooltip({
           {person.first_year ?? "?"}–{person.last_year ?? "?"}
         </b>
       </div>
-      {person.topic && <div className="pill">{person.topic}</div>}
+      {!researchProfile && person.topic && <div className="pill">{person.topic}</div>}
       {topCoauthors.length > 0 && (
         <div className="collab-section">
           <div className="collab-heading">Top collaborators (quantum)</div>

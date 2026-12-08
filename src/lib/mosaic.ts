@@ -83,6 +83,8 @@ export interface MosaicIsland {
   /** Boundary path — stroked (not filled) as the hover "hot" outline. */
   d: string;
   bounds: Bounds;
+  /** The block's polar extent (angles in radians, radii in wheel units). */
+  cell: { a0: number; a1: number; r0: number; r1: number };
 }
 
 export interface MosaicTile {
@@ -407,6 +409,7 @@ export function buildMosaic(
           owner: island.owner,
           d: islandD,
           bounds: islandBounds(inset.a0, inset.a1, inset.r0, inset.r1),
+          cell: { a0: inset.a0, a1: inset.a1, r0: inset.r0, r1: inset.r1 },
         });
       }
 

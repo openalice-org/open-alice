@@ -646,3 +646,109 @@
     transition: none;
   }
 }
+
+/* ---- researcher profile inside the pinned card ------------------------- */
+
+.tax-person-profile {
+  margin: 14px 0;
+}
+
+.tax-person-profile dl {
+  margin: 0 0 14px;
+}
+
+.tax-person-profile dl > div {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 1px solid #d6dcdf;
+}
+
+.tax-person-profile dl > div:nth-child(2) {
+  margin-left: 10px;
+}
+
+.tax-person-profile dl > div:nth-child(3) {
+  margin-left: 20px;
+  border-color: #537385;
+}
+
+.tax-person-profile dt,
+.tax-profile-caption {
+  font: 9px/1.4 "Courier New", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #777972;
+}
+
+.tax-person-profile dd {
+  margin: 4px 0 0;
+  font: 13px/1.35 var(--sans);
+  color: #252724;
+}
+
+.tax-person-profile dl > div:first-child dd {
+  font-weight: 600;
+}
+
+.tax-profile-caption {
+  margin: 0 0 7px;
+}
+
+.tax-profile-bar {
+  display: flex;
+  height: 5px;
+  gap: 1px;
+  overflow: hidden;
+  opacity: 0.7;
+}
+
+.tax-profile-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #646660;
+}
+
+.tax-profile-scores > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.tax-profile-scores b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tax-profile-note,
+.tax-profile-map-note {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #777972;
+}
+
+.tax-profile-note {
+  margin: 6px 0 0;
+}
+
+.tax-profile-map-note {
+  margin: 10px 0 0;
+}
+
+/* The paper squares fade in once the face has been lifted. */
+.tax-profile-papers {
+  opacity: 0;
+  transition: opacity 500ms ease 250ms;
+}
+
+.tax-profile-surface.is-raised .tax-profile-papers {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tax-profile-papers {
+    transition: none;
+  }
+}

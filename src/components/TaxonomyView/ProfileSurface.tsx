@@ -1,11 +1,16 @@
-import { memo, useId, type CSSProperties } from "react";
+import { memo, useId, useMemo, type CSSProperties } from "react";
 import type { MosaicIsland } from "../../lib/mosaic";
 import { PROFILE_SURFACE_SCALE, profileSurfaceOffset } from "../../lib/profileIsland";
+import { paperSquares } from "../../lib/paperSquares";
+import type { PersonPaper } from "../../lib/personPapers";
 
 /** A larger white face lifted above a desaturated map. */
-export default memo(function ProfileSurface({ island, scale, raised }: {
+export default memo(function ProfileSurface({ island, scale, raised, papers }: {
   island: MosaicIsland; scale: number; raised: boolean;
+  /** The researcher's papers: one square each, sized by citations. Plain white until loaded. */
+  papers: PersonPaper[] | null;
 }) {
+  const squares = useMemo(() => (papers ? paperSquares(papers, island.cell) : []), [papers, island]);
   const cameraScale = Math.max(.01, scale);
   const unit = 1 / (cameraScale * PROFILE_SURFACE_SCALE);
   const shadowId = `profile-shadow-${useId().replace(/:/g, "")}`;
@@ -26,6 +31,11 @@ export default memo(function ProfileSurface({ island, scale, raised }: {
       <g className="tax-profile-raised-face" style={{ "--profile-scale": PROFILE_SURFACE_SCALE, "--profile-x": `${offset.x}px`, "--profile-y": `${offset.y}px` } as CSSProperties}>
         <g transform={`translate(${-cx},${-cy})`}>
           <path d={island.d} fill="#ffffff" filter={`url(#${shadowId})`} />
+          <g className="tax-profile-papers">
+            {squares.map((square) => (
+              <path key={square.id} d={square.d} fill={square.fill} stroke="#ffffff" strokeWidth={unit * 1.2} />
+            ))}
+          </g>
           <path d={island.d} fill="none" stroke="#77817b" strokeOpacity={.7} strokeWidth={unit} />
         </g>
       </g>
