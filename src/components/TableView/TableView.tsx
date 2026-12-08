@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
@@ -7,6 +7,7 @@ import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import MetricHelp from "./MetricHelp";
+import { departWithHistory, registerUiState, takePendingUi } from "../../lib/navHistory";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";
@@ -70,7 +71,8 @@ function CorpusList({ person }: { person: Person }) {
   const { state, dispatch } = useAppState();
   const { collaborations, peopleById } = useContext(DetailContext);
   const focus = useContext(PaperFocusContext);
-  const [tab, setTabState] = useState<CorpusTab>(lastCorpusTab);
+  const [tab, setTabState] = useState<CorpusTab>(() => (takePendingUi("corpusTab") as CorpusTab | undefined) ?? lastCorpusTab);
+  useEffect(() => registerUiState(() => ({ corpusTab: tab })), [tab]);
   const setTab = (t: CorpusTab) => {
     lastCorpusTab = t;
     setTabState(t);
@@ -112,6 +114,7 @@ function CorpusList({ person }: { person: Person }) {
   function goTo(id: string) {
     const target = peopleById.get(id);
     if (!target) return;
+    departWithHistory(state); // Back returns to this researcher, with the list as it is
     lastCorpusTab = "collaborators"; // the next person's panel opens on collaborators
     if (target.university !== state.scope) dispatch({ type: "SET_SCOPE", scope: target.university });
     // FOCUS_PERSON also closes the explorer modal and pins; the scatter map then zooms to the person
@@ -293,16 +296,41 @@ function valueOf(p: Person, key: SortKey): string | number {
 
 export default function TableView({ people }: TableViewProps) {
   const { state, dispatch } = useAppState();
-  const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("quantum_papers");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(0);
+  // Put back by the browser's Back/Forward: start from the list as it was left.
+  const [restored] = useState(() => takePendingUi("list"));
+  const [search, setSearch] = useState(restored?.search ?? "");
+  const [sortKey, setSortKey] = useState<SortKey>((restored?.sortKey as SortKey | undefined) ?? "quantum_papers");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">((restored?.sortDir as "asc" | "desc" | undefined) ?? "desc");
+  const [page, setPage] = useState(restored?.page ?? 0);
+  useEffect(
+    () =>
+      registerUiState(() => ({
+        list: { search, sortKey, sortDir, page, scrollTop: document.querySelector<HTMLElement>(".table-scroll")?.scrollTop ?? 0 },
+      })),
+    [search, sortKey, sortDir, page],
+  );
+  // The exact scroll position comes back too, once the opened row has settled.
+  const keepScroll = useRef(restored != null);
+  useLayoutEffect(() => {
+    if (!restored) return;
+    const apply = () => {
+      const box = document.querySelector<HTMLElement>(".table-scroll");
+      if (box) box.scrollTop = restored.scrollTop;
+    };
+    apply();
+    const timer = window.setTimeout(apply, 320);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
 
   // Bring a freshly opened row to the top of the table, just under the sticky header, so the whole view is on
   // screen. The previously opened row collapses over ~0.28s and shifts everything below it, so the scroll is
   // aligned again once that has finished.
   useEffect(() => {
     if (!state.pinnedPersonId) return;
+    if (keepScroll.current) {
+      keepScroll.current = false; // the page was put back as it was; leave the scroll where it came back to
+      return;
+    }
     const id = state.pinnedPersonId;
     const align = () => {
       const row = document.querySelector<HTMLElement>(`[data-person-row="${CSS.escape(id)}"]`);
