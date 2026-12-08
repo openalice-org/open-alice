@@ -45,16 +45,43 @@
 
 .tax-tiles-base {
   opacity: 0.94;
-  transition: opacity 0.18s ease;
+  /* coming back from dimmed: waits for the highlight to fade out first */
+  transition: opacity 0.4s ease 0.15s;
 }
 
 /* Something is highlighted: the whole set steps back, and the highlight is drawn over it. */
 .tax-tiles-base.dim {
   opacity: 0.16;
+  transition: opacity 0.4s ease;
 }
 
 .tax-tiles-highlight {
   opacity: 0.94;
+}
+
+/* Staged: the wheel steps back first, then the highlight rises in; leaving, the highlight fades first. */
+.tax-highlight-set {
+  animation: tax-highlight-in 0.4s ease 0.12s both;
+}
+
+.tax-highlight-set.leaving {
+  animation: tax-highlight-out 0.28s ease both;
+}
+
+@keyframes tax-highlight-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes tax-highlight-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tax-tiles-base { transition: none; }
+  .tax-highlight-set,
+  .tax-highlight-set.leaving { animation-duration: 0.01ms; }
 }
 
 /* ---- label plate + curved arc labels ------------------------------------ */
@@ -181,6 +208,11 @@
   cursor: pointer;
 }
 
+.tax-roster-row:hover .aid-isotype,
+.tax-roster-row.active .aid-isotype,
+.tax-roster-row:focus-visible .aid-isotype {
+  filter: none;
+}
 .tax-roster-row:hover,
 .tax-roster-row.active {
   background: var(--line-soft);
@@ -255,7 +287,7 @@
   cursor: pointer;
 }
 
-.tax-country-name {
+.tax-roster-row .tax-country-name {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -526,6 +558,7 @@
 /* Brings the overview labels back. */
 .tax-roster-overview {
   flex: none;
+  padding: 0;
   display: grid;
   place-items: center;
   width: 26px;

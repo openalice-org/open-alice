@@ -7,10 +7,14 @@ export default function InstitutionIsotype({ country, name }: { country: string;
   const mark = composition?.marks[name];
   const crop = composition && mark ? ISOTYPE_CROPS[`${composition.assetDirectory}/${mark.file}`] : undefined;
   if (!composition || !mark || !crop) return <span className="aid-isotype" aria-hidden="true" />;
+  // A little air around the symbol so round seals are never clipped at the edge; the SVG centres it.
+  const padX = crop.w * 0.06;
+  const padY = crop.h * 0.06;
+  const viewBox = `${crop.x - padX} ${crop.y - padY} ${crop.w + padX * 2} ${crop.h + padY * 2}`;
   return (
     <svg
       className="aid-isotype"
-      viewBox={`${crop.x} ${crop.y} ${crop.w} ${crop.h}`}
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       focusable="false"
