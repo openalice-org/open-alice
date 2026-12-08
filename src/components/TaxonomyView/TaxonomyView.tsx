@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
 import "d3-transition"; // augments Selection with .transition() used below
@@ -26,12 +26,15 @@ import {
   anchorFor,
   taxColour,
 } from "../../lib/taxonomy";
-import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../../lib/mosaic";
+import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner } from "../../lib/mosaic";
+import { resolveProfileIsland, profileSurfaceBounds } from "../../lib/profileIsland";
+import { placePersonCard } from "../../lib/taxonomyFocus";
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
 import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import DisciplineCard from "./DisciplineCard";
 import DisciplineCallouts from "./DisciplineCallouts";
+import ProfileSurface from "./ProfileSurface";
 import AnimatedRosterList from "./AnimatedRosterList";
 import { AnimatedNumber } from "../AnimatedNumber";
 import "./TaxonomyView.css";
@@ -156,19 +159,18 @@ export default function TaxonomyView({
   // The one block under the pointer; the owner's other blocks show as related.
   const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
-  // hover/click should highlight the matching tile (via hoveredId/
-  // lockedRosterId, both feed highlightedId below) without ever popping the
-  // tooltip; only actually hovering (or pinning) the mosaic itself should.
+  // hover should highlight the matching tile (via hoveredId, which feeds
+  // highlightedId below) without ever popping the tooltip; only actually
+  // hovering (or pinning) the mosaic itself should.
   const [hoveredMosaicId, setHoveredMosaicId] = useState<string | null>(null);
   const [hoverScreen, setHoverScreen] = useState<{ x: number; y: number } | null>(null);
-  const [lockedRosterId, setLockedRosterId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   // The sector label under the cursor; its full names show in a card.
   const [readingPath, setReadingPath] = useState<string | null>(null);
   const readingTimer = useRef<number | null>(null);
   function readPath(path: string) {
     hideOverview();
-    if (pinnedPath) return;
+    if (pinnedPath || state.pinnedPersonId) return;
     if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
     readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
   }
@@ -230,7 +232,6 @@ export default function TaxonomyView({
     if (svgRef.current && zoomRef.current) {
       select(svgRef.current).interrupt().call(zoomRef.current.transform, zoomIdentity);
     }
-    setLockedRosterId(null);
     setHoveredId(null);
     setHoveredMosaicId(null);
     setHoverScreen(null);
@@ -332,7 +333,7 @@ export default function TaxonomyView({
       const nd = anchorNodeFor(p, byPath, layout.root);
       if (!nd) return;
       const { x, y, r, a } = anchorFor(p, nd, rings, sizeScale);
-      list.push({ person: p, entry: { a, ancestorSet: new Set(nd.ancestors()) }, x, y, r });
+      list.push({ person: p, entry: { a, node: nd, ancestorSet: new Set(nd.ancestors()) }, x, y, r });
     });
     return list;
   }, [layout, byPath, scopedPeople, rings, sizeScale]);
@@ -415,7 +416,7 @@ export default function TaxonomyView({
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
 
-  const highlightedId = state.pinnedPersonId ?? lockedRosterId ?? hoveredId;
+  const highlightedId = state.pinnedPersonId ?? hoveredId;
 
   const pinnedPerson = state.pinnedPersonId ? (peopleById.get(state.pinnedPersonId) ?? null) : null;
   // Roster hover/lock deliberately does NOT feed the tooltip (see
@@ -424,7 +425,7 @@ export default function TaxonomyView({
   const displayedPerson = pinnedPerson ?? hoveredPerson ?? null;
 
   // A hovered "uni::"-prefixed tile (country wheel only) never collides with
-  // pinnedPersonId/lockedRosterId, which are always real person ids — so
+  // pinnedPersonId, which is always a real person id — so
   // this is naturally mutually exclusive with displayedPerson above. Reads
   // `hoveredOwner` (captured at the exact hovered tile, see its state doc)
   // rather than looking the id back up in `mosaic.tiles`, since a
@@ -448,9 +449,9 @@ export default function TaxonomyView({
       `country:${TAX_UNI_COUNTRY.get(ownerId.slice(5))}` === highlightedId;
   };
   const hotIslands = useMemo(
-    () => mosaic.islands.filter((isl) => ownerMatches(isl.ownerId)),
+    () => (state.pinnedPersonId ? [] : mosaic.islands.filter((isl) => ownerMatches(isl.ownerId))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [highlightedId, mosaic.islands],
+    [highlightedId, mosaic.islands, state.pinnedPersonId],
   );
   // The pointer leaves a row without an event when the list changes under it.
   useEffect(() => setHoveredId(null), [state.scope]);
@@ -464,26 +465,128 @@ export default function TaxonomyView({
     rowRefs.current.get(hoveredMosaicId)?.scrollIntoView({ block: "nearest" });
   }, [hoveredMosaicId]);
 
-  function unpin() {
-    dispatch({ type: "SET_PINNED", id: null });
-    if (svgRef.current && zoomRef.current) {
-      select(svgRef.current).transition().duration(400).call(zoomRef.current.transform, zoomIdentity);
+  // ---- focusing on one researcher --------------------------------------
+  // Clicking a block pins that person: the wheel greys out, the camera fits the
+  // person's block and a card, and a larger white "face" is lifted over the block.
+  const [pinnedIslandId, setPinnedIslandId] = useState<string | null>(null);
+  // The block a person's own main subject lies in; their other blocks are context.
+  const profileIslandIds = useMemo(
+    () =>
+      new Set(
+        mosaic.islands
+          .filter((island) => {
+            if (isUniOwner(island.owner)) return true;
+            const node = anchorOf.get(island.ownerId)?.node;
+            return node && island.id.split("::")[0] === taxNodePath(node);
+          })
+          .map((island) => island.id),
+      ),
+    [mosaic, anchorOf],
+  );
+  const pinnedIsland = useMemo(
+    () => resolveProfileIsland(mosaic.islands, profileIslandIds, state.pinnedPersonId, pinnedIslandId),
+    [mosaic, profileIslandIds, state.pinnedPersonId, pinnedIslandId],
+  );
+  // The face stays mounted on close so it can settle back during the return zoom.
+  const [surfaceIsland, setSurfaceIsland] = useState<MosaicIsland | null>(null);
+  const [surfaceRaised, setSurfaceRaised] = useState(false);
+  const [wheelDesaturated, setWheelDesaturated] = useState(false);
+  const monochromeFilterId = `tax-monochrome-${useId().replace(/:/g, "")}`;
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setSurfaceRaised(false);
+    if (pinnedIsland) {
+      setSurfaceIsland(pinnedIsland);
+      setWheelDesaturated(true);
+      const timer = window.setTimeout(() => setSurfaceRaised(true), reduced ? 0 : 700);
+      return () => window.clearTimeout(timer);
     }
+    const timer = window.setTimeout(
+      () => {
+        setSurfaceIsland(null);
+        setWheelDesaturated(false);
+      },
+      reduced ? 0 : 650,
+    );
+    return () => window.clearTimeout(timer);
+  }, [pinnedIsland]);
+
+  function clearHover() {
+    setHoveredId(null);
+    setHoveredIslandId(null);
+    setHoveredMosaicId(null);
+    setHoveredOwner(null);
+    setHoverScreen(null);
   }
 
-  function pinAndZoom(p: TaxPerson) {
-    dispatch({ type: "SET_PINNED", id: p.id });
-    const dot = dotById.get(p.id);
-    if (!dot || !svgRef.current || !zoomRef.current) return;
-    const cx = rings.cx + dot.x;
-    const cy = rings.cy + dot.y;
-    const k = 2.4;
-    const tx = size.width / 2 - cx * k;
-    const ty = size.height / 2 - cy * k;
+  function unpin() {
+    dispatch({ type: "SET_PINNED", id: null });
+    clearHover();
+  }
+
+  const beforePersonSelection = useRef(zoomIdentity);
+  const personClick = useRef({ x: 0, y: 0, transform: zoomIdentity });
+  const [personCardSize, setPersonCardSize] = useState<{ width: number; height: number } | null>(null);
+  const [personPlacement, setPersonPlacement] = useState({ x: 0, y: 0, ready: false });
+  const measurePersonCard = useCallback((next: { width: number; height: number }) => {
+    setPersonCardSize((old) => (old?.width === next.width && old?.height === next.height ? old : next));
+  }, []);
+  // The card sits left of the side panel, with a small gap.
+  const personCardRight = panelLeft - 16;
+  const previousPinnedId = useRef<string | null>(null);
+  useEffect(() => {
+    const wasPinned = previousPinnedId.current;
+    previousPinnedId.current = state.pinnedPersonId;
+    if (!svgRef.current || !zoomRef.current) return;
+    if (!state.pinnedPersonId && !wasPinned) return;
+    let target = beforePersonSelection.current;
+    if (state.pinnedPersonId) {
+      // Wait for the face to be lifted and the card to be measured.
+      if (!surfaceRaised || surfaceIsland?.id !== pinnedIsland?.id) return;
+      const bounds = pinnedIsland ? [profileSurfaceBounds(pinnedIsland)] : [];
+      if (!personCardSize) return;
+      const frame = { x0: 16, y0: 100, x1: personCardRight, y1: size.height - 100 };
+      const plan = placePersonCard(
+        bounds, rings.cx, rings.cy, frame, personCardSize.width, personCardSize.height,
+        personClick.current, personClick.current.transform,
+      );
+      if (!plan) return;
+      setPersonPlacement({ x: plan.x, y: plan.y, ready: false });
+      const fitted = plan.fit!;
+      target = zoomIdentity.translate(fitted.x, fitted.y).scale(fitted.k);
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sameView =
+      Math.abs(transform.x - target.x) < 0.01 && Math.abs(transform.y - target.y) < 0.01 && Math.abs(transform.k - target.k) < 0.001;
     select(svgRef.current)
+      .interrupt()
       .transition()
-      .duration(500)
-      .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k));
+      .duration(reduced || sameView ? 0 : 650)
+      .call(zoomRef.current.transform, target)
+      .on("end.personCard", () => setPersonPlacement((old) => ({ ...old, ready: true })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.pinnedPersonId, pinnedIsland, rings, size.width, size.height, personCardSize, personCardRight, surfaceRaised, surfaceIsland]);
+
+  useEffect(() => {
+    if (!state.pinnedPersonId) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dispatch({ type: "SET_PINNED", id: null });
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [state.pinnedPersonId, dispatch]);
+
+  function pinAndZoom(p: TaxPerson, click?: { x: number; y: number }, islandId: string | null = null) {
+    if (state.pinnedPersonId === p.id && pinnedIslandId === islandId) return;
+    if (!state.pinnedPersonId) beforePersonSelection.current = transform;
+    setPinnedIslandId(islandId);
+    personClick.current = { ...(click ?? { x: size.width / 2, y: size.height / 2 }), transform };
+    if (state.pinnedPersonId !== p.id) setPersonCardSize(null);
+    setPersonPlacement((old) => ({ ...old, ready: false }));
+    clearHover();
+    stopReading();
+    setPinnedPath(null);
+    dispatch({ type: "SET_PINNED", id: p.id });
   }
 
   const rosterRows = useMemo<RosterRow[]>(() => {
@@ -534,7 +637,7 @@ export default function TaxonomyView({
 
   return (
     <div
-      className="tax-view"
+      className={"tax-view" + (wheelDesaturated ? " tax-person-selected" : "") + (surfaceRaised ? " tax-surface-raised" : "")}
       ref={containerRef}
       onPointerDownCapture={hideOverview}
       onWheelCapture={hideOverview}
@@ -557,16 +660,29 @@ export default function TaxonomyView({
                 ))}
               </g>
 
-              <g className="tax-tiles">
+              {wheelDesaturated && (
+                <defs>
+                  <filter id={monochromeFilterId} colorInterpolationFilters="sRGB">
+                    <feColorMatrix type="saturate" values="0">
+                      {!window.matchMedia("(prefers-reduced-motion: reduce)").matches && (
+                        <animate attributeName="values" from="1" to="0" dur="0.7s" fill="freeze" />
+                      )}
+                    </feColorMatrix>
+                  </filter>
+                </defs>
+              )}
+              <g className="tax-tiles" filter={wheelDesaturated ? `url(#${monochromeFilterId})` : undefined}>
                 {mosaic.tiles.map((t) => {
-                  const dim = highlightedId != null && !ownerMatches(t.ownerId);
+                  // With a researcher pinned, only the pinned block counts as theirs.
+                  const owned = ownerMatches(t.ownerId) && (!pinnedIsland || isUniOwner(t.owner) || t.islandId === pinnedIsland.id);
+                  const dim = (highlightedId != null || wheelDesaturated) && !owned;
                   const related = !dim && highlightedId != null && hoveredIslandId != null && t.islandId !== hoveredIslandId;
                   return (
                     <path
                       key={t.id}
                       d={t.d}
                       fill={t.fill}
-                      className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "")}
+                      className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "") + (pinnedIsland && owned ? " branch-tile" : "")}
                       onMouseEnter={(e) => {
                         hideOverview();
                         setHoveredIslandId(t.islandId);
@@ -588,7 +704,7 @@ export default function TaxonomyView({
                         if (isUniOwner(t.owner)) {
                           dispatch({ type: "SET_SCOPE", scope: t.owner.university });
                         } else {
-                          pinAndZoom(t.owner);
+                          pinAndZoom(t.owner, { x: e.clientX, y: e.clientY }, t.islandId);
                         }
                       }}
                     />
@@ -649,6 +765,15 @@ export default function TaxonomyView({
               </g>
 
               <circle className="tax-center-hole" r={rings.ringIn[1]} />
+
+              {surfaceIsland && (
+                <ProfileSurface
+                  key={surfaceIsland.id}
+                  island={surfaceIsland}
+                  scale={transform.k}
+                  raised={surfaceRaised && !!state.pinnedPersonId}
+                />
+              )}
             </g>
           )}
         </g>
@@ -776,8 +901,8 @@ export default function TaxonomyView({
                       dispatch({ type: "SET_SCOPE", scope: row.id });
                       return;
                     }
-                    setHoverScreen({ x: e.clientX, y: e.clientY });
-                    setLockedRosterId(lockedRosterId === row.id ? null : row.id);
+                    const person = dotById.get(row.id)?.person;
+                    if (person) pinAndZoom(person, { x: e.clientX, y: e.clientY });
                   }}
                 >
                   <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
@@ -799,7 +924,12 @@ export default function TaxonomyView({
       {displayedPerson &&
         (pinnedPerson ? (
           <Tooltip
+            key={pinnedPerson.id}
             person={pinnedPerson}
+            placement={personPlacement}
+            onMeasure={measurePersonCard}
+            maxHeight={Math.max(120, size.height - 200)}
+            rightBoundary={personCardRight}
             x={size.width / 2}
             y={size.height / 2 - 100}
             pinned

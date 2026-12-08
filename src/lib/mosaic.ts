@@ -8,6 +8,7 @@
 // on top of (contentRingIn, cellPath, hash01, mixHex).
 import { cellPath, contentRingIn, hash01, mixHex, taxNodePath, type TaxHierarchyNode, type TaxRings } from "./taxonomy";
 import { DOMAIN_COLORS, type DomainKey } from "./ternary";
+import { islandBounds, type Bounds } from "./taxonomyFocus";
 import type { DomainProbs, TaxPerson } from "../types";
 
 /** Synthetic per-arc entry the country wheel collapses a university's people
@@ -52,6 +53,8 @@ export function isUniOwner(o: MosaicOwner): o is UniAggregateOwner {
 export interface AnchorEntry {
   a: number;
   ancestorSet: Set<TaxHierarchyNode>;
+  /** Deepest level supported by this person's classification. */
+  node: TaxHierarchyNode;
 }
 
 interface MosaicEntry {
@@ -79,6 +82,7 @@ export interface MosaicIsland {
   owner: MosaicOwner;
   /** Boundary path — stroked (not filled) as the hover "hot" outline. */
   d: string;
+  bounds: Bounds;
 }
 
 export interface MosaicTile {
@@ -396,7 +400,15 @@ export function buildMosaic(
       if (inset.a1 <= inset.a0 || inset.r1 <= inset.r0) return;
       const islandD = cellPath(inset.a0, inset.a1, inset.r0, inset.r1);
       const islandId = `${pathKey}::${islandIdx}::${island.ownerId}`;
-      if (islandD) islands.push({ id: islandId, ownerId: island.ownerId, owner: island.owner, d: islandD });
+      if (islandD) {
+        islands.push({
+          id: islandId,
+          ownerId: island.ownerId,
+          owner: island.owner,
+          d: islandD,
+          bounds: islandBounds(inset.a0, inset.a1, inset.r0, inset.r1),
+        });
+      }
 
       if (continuousDomains) {
         // Angular slices keep the island's full radial extent, so each
