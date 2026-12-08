@@ -30,6 +30,7 @@ import {
 import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../../lib/mosaic";
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
+import DisciplineCard from "./DisciplineCard";
 import "./TaxonomyView.css";
 
 interface Dot {
@@ -142,6 +143,19 @@ export default function TaxonomyView({
   const [hoverScreen, setHoverScreen] = useState<{ x: number; y: number } | null>(null);
   const [lockedRosterId, setLockedRosterId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // The sector label under the cursor; its full names show in a card.
+  const [readingPath, setReadingPath] = useState<string | null>(null);
+  const readingTimer = useRef<number | null>(null);
+  function readPath(path: string) {
+    if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
+    readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
+  }
+  function stopReading() {
+    if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
+    readingTimer.current = null;
+    setReadingPath(null);
+  }
+  useEffect(() => () => { if (readingTimer.current != null) window.clearTimeout(readingTimer.current); }, []);
   // The exact mosaic tile owner under the cursor, captured directly at
   // hover-time — a university can have separate islands (and separate local
   // people/papers counts) in many different arcs, so highlightedId alone
@@ -233,6 +247,10 @@ export default function TaxonomyView({
   }, [data, scopedPeople]);
 
   const byPath = useMemo(() => (layout ? buildPathIndex(layout.root) : null), [layout]);
+  const readingNodes = useMemo(() => {
+    const node = readingPath ? byPath?.get(readingPath) : null;
+    return node ? node.ancestors().reverse().filter((n) => n.depth > 0) : [];
+  }, [readingPath, byPath]);
 
   const sizeScale = useMemo(() => {
     const domainMax = max(scopedPeople, (p) => p.quantum_h_index ?? p.h_index ?? 0) ?? 1;
@@ -486,7 +504,12 @@ export default function TaxonomyView({
                   const band = sectorBandPath(n, rings);
                   const pathId = labelPathId(taxNodePath(n));
                   return (
-                    <g key={taxNodePath(n)}>
+                    <g
+                      key={taxNodePath(n)}
+                      className="tax-label-group"
+                      onMouseEnter={() => readPath(taxNodePath(n))}
+                      onMouseLeave={stopReading}
+                    >
                       {band && <path className="tax-sector-band" d={band} />}
                       <path id={pathId} d={geom.pathD} className="tax-arc-label-path" />
                       <text className={"tax-curved-label depth-" + n.depth} fontSize={fitted.fontSize}>
@@ -504,6 +527,15 @@ export default function TaxonomyView({
           )}
         </g>
       </svg>
+
+      {readingNodes.length > 0 && (
+        <DisciplineCard
+          nodes={readingNodes}
+          rings={rings}
+          transform={transform}
+          frame={{ x0: 16, y0: 96, x1: size.width - 330, y1: size.height - 100 }}
+        />
+      )}
 
       {loading && (
         <div className="tax-status glass-panel">
