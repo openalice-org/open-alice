@@ -226,10 +226,17 @@ export default function TaxonomyView({
   const wheelCountry = countryOfScope(state.scope);
   // On the Nordics wheel the side panel lists countries, not universities.
   const isRegionRoster = state.scope === NORDICS_SCOPE;
-  const [countrySort, setCountrySort] = useState<"name" | "papers">("name");
-  const [universitySort, setUniversitySort] = useState<"name" | "papers">("name");
-  const rosterSort = isRegionRoster ? countrySort : universitySort;
-  const setRosterSort = isRegionRoster ? setCountrySort : setUniversitySort;
+  // Each level of the panel (countries, universities, researchers) keeps its own sort.
+  const rosterLevel = isRegionRoster ? "region" : isCountryWheel ? "country" : "university";
+  const [sorts, setSorts] = useState<Record<string, "name" | "papers">>({});
+  const rosterSort = sorts[rosterLevel] ?? "name";
+  const setRosterSort = (sort: "name" | "papers") => setSorts((prev) => ({ ...prev, [rosterLevel]: sort }));
+  const parentScope = isRegionRoster
+    ? null
+    : isCountryWheel
+      ? NORDICS_SCOPE
+      : `country:${TAX_UNI_COUNTRY.get(state.scope) ?? ""}`;
+  const rosterNoun = isRegionRoster ? "countries" : isCountryWheel ? "universities" : "researchers";
 
   const scopedPeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
@@ -433,20 +440,17 @@ export default function TaxonomyView({
         id: d.person.id,
         label: d.person.name,
         sub: fmtInt(d.person.quantum_papers),
+        papers: d.person.quantum_papers ?? 0,
         isUniversity: false,
       }));
   }, [isRegionRoster, isCountryWheel, uniTotals, paperCounts, dots]);
 
   const filteredRows = useMemo(() => {
-    if (isCountryWheel) {
-      const sorted = [...rosterRows];
-      if (rosterSort === "papers") sorted.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
-      else sorted.sort((a, b) => a.label.localeCompare(b.label));
-      return sorted;
-    }
-    const q = query.trim().toLowerCase();
-    if (!q) return rosterRows;
-    return rosterRows.filter((r) => r.label.toLowerCase().includes(q));
+    const q = isCountryWheel ? "" : query.trim().toLowerCase();
+    const rows = q ? rosterRows.filter((r) => r.label.toLowerCase().includes(q)) : [...rosterRows];
+    if (rosterSort === "papers") rows.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
+    else rows.sort((a, b) => a.label.localeCompare(b.label));
+    return rows;
   }, [rosterRows, query, isCountryWheel, rosterSort]);
 
   return (
@@ -558,47 +562,44 @@ export default function TaxonomyView({
 
       {data && !loading && !error && (
         <div className="tax-roster glass-panel" style={{ left: panelLeft, right: "auto" }}>
-          {isCountryWheel ? (
-            <>
-              <div className="tax-roster-context">
-                {!isRegionRoster && (
-                  <button
-                    type="button"
-                    className="tax-roster-back"
-                    onClick={() => dispatch({ type: "SET_SCOPE", scope: NORDICS_SCOPE })}
-                  >
-                    ← {labelForScope(NORDICS_SCOPE)}
-                  </button>
-                )}
+          <div className="tax-roster-context">
+            <div className="tax-roster-heading">
+              {parentScope && (
+                <button
+                  type="button"
+                  className="tax-roster-back"
+                  aria-label={`Back to ${labelForScope(parentScope)}`}
+                  title={`Back to ${labelForScope(parentScope)}`}
+                  onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
+                >
+                  ←
+                </button>
+              )}
+              <div>
                 <h2>{labelForScope(state.scope)}</h2>
                 <p>Quantum papers</p>
               </div>
-              <div className="tax-roster-sort">
-                <select
-                  aria-label={isRegionRoster ? "Sort countries" : "Sort universities"}
-                  title="Change sorting"
-                  value={rosterSort}
-                  onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
-                >
-                  <option value="name">A–Z</option>
-                  <option value="papers">Papers</option>
-                </select>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="tax-roster-head">
-                <span>{isCountryWheel ? "Universities" : "Researchers"}</span>
-                <span className="tax-roster-head-sub">papers</span>
-              </div>
-              <input
-                type="text"
-                className="tax-roster-search"
-                placeholder="Search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </>
+            </div>
+          </div>
+          <div className="tax-roster-sort">
+            <select
+              aria-label={`Sort ${rosterNoun}`}
+              title="Change sorting"
+              value={rosterSort}
+              onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
+            >
+              <option value="name">A–Z</option>
+              <option value="papers">Papers</option>
+            </select>
+          </div>
+          {!isCountryWheel && (
+            <input
+              type="text"
+              className="tax-roster-search"
+              placeholder="Search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           )}
           <div className="tax-roster-list">
             {filteredRows.map((row) => {
@@ -633,7 +634,7 @@ export default function TaxonomyView({
                     {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
                     {row.label}
                   </span>
-                  {(!isCountryWheel || rosterSort === "papers") && <span className="sub">{row.sub}</span>}
+                  {rosterSort === "papers" && <span className="sub">{row.sub}</span>}
                 </div>
               );
             })}
