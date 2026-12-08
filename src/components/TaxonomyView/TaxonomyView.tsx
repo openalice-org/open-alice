@@ -160,6 +160,9 @@ export default function TaxonomyView({
   const [overview, setOverview] = useState(true);
   const [overviewRun, setOverviewRun] = useState(0);
   const hideOverview = () => setOverview(false);
+  // The side panel's height follows its content smoothly when the content changes.
+  const panelBodyRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
   // The one block under the pointer; the owner's other blocks show as related.
   const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
@@ -463,6 +466,15 @@ export default function TaxonomyView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, mosaic]);
   useEffect(() => () => stopMorph.current?.(), []);
+  useLayoutEffect(() => {
+    const body = panelBodyRef.current;
+    if (!body) return;
+    const measure = () => setPanelHeight(body.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [data, loading, error]);
 
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
@@ -899,106 +911,111 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <div className="tax-roster glass-panel" style={{ left: panelLeft, right: "auto", width: PANEL_WIDTH }}>
-          <button
-            type="button"
-            className="tax-roster-overview"
-            data-active={overview}
-            aria-label="Show the overview"
-            title="Show the overview"
-            onClick={() => {
-              setOverview(true);
-              setOverviewRun((run) => run + 1);
-            }}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.5" />
-              <circle cx="8" cy="8" r="6.5" />
-            </svg>
-          </button>
-          <div className="tax-roster-context">
-            <div className="tax-roster-heading">
-              {parentScope && (
+        <div
+          className="tax-roster glass-panel"
+          style={{ left: panelLeft, right: "auto", width: PANEL_WIDTH, height: panelHeight != null ? panelHeight + 28 : undefined }}
+        >
+          <div className="tax-roster-body" ref={panelBodyRef}>
+            <div className="tax-roster-context">
+              <div className="tax-roster-heading">
+                {parentScope && (
+                  <button
+                    type="button"
+                    className="tax-roster-back"
+                    aria-label={`Back to ${labelForScope(parentScope)}`}
+                    title={`Back to ${labelForScope(parentScope)}`}
+                    onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
+                  >
+                    ←
+                  </button>
+                )}
+                <div className="tax-roster-title">
+                  <h2>{labelForScope(state.scope)}</h2>
+                </div>
                 <button
                   type="button"
-                  className="tax-roster-back"
-                  aria-label={`Back to ${labelForScope(parentScope)}`}
-                  title={`Back to ${labelForScope(parentScope)}`}
-                  onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
+                  className="tax-roster-overview"
+                  data-active={overview}
+                  aria-label="Show the overview"
+                  title="Show the overview"
+                  onClick={() => {
+                    setOverview(true);
+                    setOverviewRun((run) => run + 1);
+                  }}
                 >
-                  ←
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="2.5" />
+                    <circle cx="8" cy="8" r="6.5" />
+                  </svg>
                 </button>
-              )}
-              <div>
-                <h2>{labelForScope(state.scope)}</h2>
               </div>
             </div>
+            <div className="tax-roster-sort">
+              <select
+                aria-label={`Sort ${rosterNoun}`}
+                title="Change sorting"
+                value={rosterSort}
+                onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
+              >
+                <option value="name">A–Z</option>
+                <option value="papers">Papers</option>
+              </select>
+            </div>
+            {!isCountryWheel && (
+              <input
+                type="text"
+                className="tax-roster-search"
+                placeholder="Search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
+              {filteredRows.map((row) => {
+                const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
+                // A country row also lights up while one of its universities is hovered.
+                const active =
+                  highlightedId === rowKey ||
+                  (!!row.isCountry && !!highlightedId?.startsWith("uni::") &&
+                    `country:${TAX_UNI_COUNTRY.get(highlightedId.slice(5))}` === row.id);
+                return (
+                  <div
+                    key={row.id}
+                    data-roster-id={row.id}
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(row.id, el);
+                      else rowRefs.current.delete(row.id);
+                    }}
+                    className={"tax-roster-row" + (active ? " active" : "")}
+                    onMouseEnter={(e) => {
+                      hideOverview();
+                      setHoveredId(rowKey);
+                      setHoverScreen({ x: e.clientX, y: e.clientY });
+                    }}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={(e) => {
+                      if (row.isUniversity || row.isCountry) {
+                        dispatch({ type: "SET_SCOPE", scope: row.id });
+                        return;
+                      }
+                      const person = dotById.get(row.id)?.person;
+                      if (person) pinAndZoom(person, { x: e.clientX, y: e.clientY });
+                    }}
+                  >
+                    <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
+                      {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
+                      {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
+                      {row.label}
+                    </span>
+                    {rosterSort === "papers" && (
+                      <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
+                    )}
+                  </div>
+                );
+              })}
+              {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
+            </AnimatedRosterList>
           </div>
-          <div className="tax-roster-sort">
-            <select
-              aria-label={`Sort ${rosterNoun}`}
-              title="Change sorting"
-              value={rosterSort}
-              onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
-            >
-              <option value="name">A–Z</option>
-              <option value="papers">Papers</option>
-            </select>
-          </div>
-          {!isCountryWheel && (
-            <input
-              type="text"
-              className="tax-roster-search"
-              placeholder="Search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          )}
-          <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
-            {filteredRows.map((row) => {
-              const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
-              // A country row also lights up while one of its universities is hovered.
-              const active =
-                highlightedId === rowKey ||
-                (!!row.isCountry && !!highlightedId?.startsWith("uni::") &&
-                  `country:${TAX_UNI_COUNTRY.get(highlightedId.slice(5))}` === row.id);
-              return (
-                <div
-                  key={row.id}
-                  data-roster-id={row.id}
-                  ref={(el) => {
-                    if (el) rowRefs.current.set(row.id, el);
-                    else rowRefs.current.delete(row.id);
-                  }}
-                  className={"tax-roster-row" + (active ? " active" : "")}
-                  onMouseEnter={(e) => {
-                    hideOverview();
-                    setHoveredId(rowKey);
-                    setHoverScreen({ x: e.clientX, y: e.clientY });
-                  }}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onClick={(e) => {
-                    if (row.isUniversity || row.isCountry) {
-                      dispatch({ type: "SET_SCOPE", scope: row.id });
-                      return;
-                    }
-                    const person = dotById.get(row.id)?.person;
-                    if (person) pinAndZoom(person, { x: e.clientX, y: e.clientY });
-                  }}
-                >
-                  <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
-                    {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
-                    {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
-                    {row.label}
-                  </span>
-                  {rosterSort === "papers" && (
-                    <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
-                  )}
-                </div>
-              );
-            })}
-            {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
-          </AnimatedRosterList>
         </div>
       )}
 
