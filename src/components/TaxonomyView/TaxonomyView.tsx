@@ -20,8 +20,6 @@ import {
   arcFill,
   sectorBandPath,
   curvedLabelGeom,
-  fitLabelText,
-  labelPathId,
   taxNodePath,
   anchorNodeFor,
   anchorFor,
@@ -239,7 +237,18 @@ export default function TaxonomyView({
     return filterByTimeWindow(base, state.timeWindow) as TaxPerson[];
   }, [data, wheelCountry, state.scope, state.timeWindow]);
 
-  const rings = useMemo(() => computeRings(size.width, size.height), [size.width, size.height]);
+  // The wheel sits in the area left of the side panel (260px wide, 64px inset,
+  // plus a gap), with a column on each side kept free for the name cards.
+  const cardColumnWidth = clamp(size.width * 0.14, 130, 190);
+  const wheelAreaWidth = Math.max(580, size.width - 330);
+  const rings = useMemo(() => {
+    const radius = Math.max(
+      110,
+      Math.min((wheelAreaWidth - cardColumnWidth * 2 - 48) / 2, size.height / 2 - 110),
+    );
+    const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
+    return { ...fitted, cx: wheelAreaWidth / 2, cy: size.height / 2 };
+  }, [size.height, wheelAreaWidth, cardColumnWidth]);
 
   const layout = useMemo(() => {
     if (!data) return null;
@@ -495,14 +504,8 @@ export default function TaxonomyView({
                 {layout.arcs.map((n) => {
                   const geom = curvedLabelGeom(n, rings);
                   if (!geom) return null;
-                  // font size + truncation are resolved from the LIVE zoom
-                  // level every render (not memoized with the geometry) —
-                  // as you zoom in past the cap the local size shrinks to
-                  // hold a stable on-screen size, which frees up room to
-                  // un-truncate the name instead of just growing the "…".
-                  const fitted = fitLabelText(geom, transform.k);
+                  // Names are not drawn on the wheel; hovering a band shows them in a card.
                   const band = sectorBandPath(n, rings);
-                  const pathId = labelPathId(taxNodePath(n));
                   return (
                     <g
                       key={taxNodePath(n)}
@@ -511,12 +514,6 @@ export default function TaxonomyView({
                       onMouseLeave={stopReading}
                     >
                       {band && <path className="tax-sector-band" d={band} />}
-                      <path id={pathId} d={geom.pathD} className="tax-arc-label-path" />
-                      <text className={"tax-curved-label depth-" + n.depth} fontSize={fitted.fontSize}>
-                        <textPath href={"#" + pathId} startOffset="50%" textAnchor="middle">
-                          {fitted.text}
-                        </textPath>
-                      </text>
                     </g>
                   );
                 })}
@@ -533,7 +530,7 @@ export default function TaxonomyView({
           nodes={readingNodes}
           rings={rings}
           transform={transform}
-          frame={{ x0: 16, y0: 96, x1: size.width - 330, y1: size.height - 100 }}
+          frame={{ x0: 16, y0: 96, x1: wheelAreaWidth - 8, y1: size.height - 100 }}
         />
       )}
 

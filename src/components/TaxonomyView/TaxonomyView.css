@@ -44,29 +44,6 @@
   stroke-width: 0.6;
 }
 
-.tax-arc-label-path {
-  fill: none;
-  opacity: 0;
-}
-
-.tax-curved-label {
-  font-family: var(--serif);
-  fill: var(--ink-dim);
-  letter-spacing: 0.02em;
-}
-
-/* font-size is set inline per-render from the live zoom level (see
-   TaxonomyView.tsx's fitLabelText) — these classes only carry the
-   non-zoom-dependent styling. */
-.tax-curved-label.depth-1 {
-  font-weight: 600;
-  fill: var(--ink);
-}
-
-.tax-curved-label.depth-3 {
-  fill: var(--ink-faint);
-}
-
 /* ---- centre hole ----------------------------------------------------- */
 
 .tax-center-hole {

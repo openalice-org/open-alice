@@ -319,44 +319,6 @@ export function curvedLabelGeom(n: TaxHierarchyNode, rings: TaxRings): CurvedLab
   return { pathD, avail, depth: n.depth, name: n.data.name };
 }
 
-/** Base (un-zoomed) font size per ring depth, in the wheel's LOCAL SVG
- * units — matches the depths' relative weight (macro biggest, micro
- * smallest) before any zoom-driven capping kicks in. */
-const LABEL_BASE_FS: Record<number, number> = { 1: 12, 2: 10, 3: 8.5 };
-/** Once BASE_FS * zoomK would render past this many on-screen px, the
- * LOCAL font size shrinks to hold the on-screen size here instead — so
- * labels read at a comfortable, ~constant size regardless of zoom level
- * rather than growing arbitrarily large as you zoom in. Ported from
- * SPRINT 13's TAX_LABEL_CAP_PX/updateTaxLabelFit. */
-const LABEL_CAP_PX = 34;
-
-export interface FittedLabel {
-  fontSize: number;
-  text: string;
-}
-
-/** Resolves a label's on-screen-stable font size and re-truncates its name
- * to fit the freed-up room — call this fresh every render with the live
- * zoom transform's `k`, NOT inside the memoized layout: as you zoom in
- * past the cap, the LOCAL font size shrinks (holding the on-screen size
- * roughly constant), which also shrinks the local character width, so more
- * of a previously-truncated name becomes visible instead of the same "…"
- * just rendering bigger. */
-export function fitLabelText(geom: CurvedLabelGeom, zoomK: number): FittedLabel {
-  const base = LABEL_BASE_FS[geom.depth] ?? LABEL_BASE_FS[3];
-  const fontSize = Math.min(base, LABEL_CAP_PX / Math.max(zoomK, 1e-6));
-  const approxCharWidthPx = fontSize * 0.56;
-  const maxCh = Math.max(1, Math.floor(geom.avail / approxCharWidthPx));
-  const text = geom.name.length > maxCh ? geom.name.slice(0, Math.max(1, maxCh - 1)).trimEnd() + "…" : geom.name;
-  return { fontSize, text };
-}
-
-/** Stable, DOM-id-safe slug for one node's path key, used to bind a curved
- * label's <textPath> to its invisible arc <path> via #id. */
-export function labelPathId(nodePathKey: string): string {
-  return "label-path-" + nodePathKey.replace(/[^a-zA-Z0-9_-]+/g, "-");
-}
-
 // ---- deterministic per-person jitter -------------------------------------
 
 /** Deterministic pseudo-random hash in [0,1) for (id, salt) — same jitter
