@@ -1,3 +1,4 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Person } from "../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
@@ -35,7 +36,18 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
   const [mode, setMode] = useState<CubeMode>("papers");
   const space: CubeSpace = "umap"; // papers are placed by topic similarity (the Domains triangle space is retired)
   const sizeBy: PaperSizeMetric = "citations"; // paper icons are sized by citations
-  const [domainColour, setDomainColour] = useState(true); // Topics space: tint papers by domain, or plain grey
+  // Papers open in quiet grey; the domain colours (and their legend) are opt-in.
+  const [domainColour, setDomainColour] = useState(false);
+  // The legend follows the colours by a beat, once they have settled.
+  const [legendOn, setLegendOn] = useState(false);
+  useEffect(() => {
+    if (!domainColour) {
+      setLegendOn(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLegendOn(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [domainColour]);
   const ghost = true; // in the trajectory, the other papers stay visible as faint context
   const [range, setRange] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -157,7 +169,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
         <div className="pe-left">
           <div className="pe-head">
             <div className="pe-name">{person.name}</div>
-            <div className="pe-inst">{person.institution}</div>
+            <div className="pe-inst">{studyInstitutionName(person.institution)}</div>
           </div>
           <PaperFocusContext.Provider value={paperFocus}>
             <YearWindowContext.Provider value={yearWindow}>{detail}</YearWindowContext.Provider>
@@ -194,6 +206,32 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
             {papers && papers.length === 0 && <div className="pe-msg">No papers in the corpus for this person.</div>}
             {papers && papers.length > 0 && !umapAvailable && (
               <div className="pe-msg">No topic positions for this person in this data build.</div>
+            )}
+            {papers && papers.length > 0 && (
+              // stays mounted so it can animate out as well as in; hidden from assistive tech while off
+              <div
+                id="pe-domain-legend"
+                className="pe-legend glass-panel"
+                aria-label="Domain colours"
+                aria-hidden={!legendOn}
+                data-on={legendOn || undefined}
+              >
+                <div className="pe-legend-keys">
+                  {(
+                    [
+                      ["sensing", "Sensing"],
+                      ["communication", "Communication"],
+                      ["computing", "Computing"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <span key={k} className="pe-legend-key">
+                      <i style={{ background: DOMAIN_COLORS_VIVID[k] }} />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <div className="pe-legend-note">Alice&rsquo;s interpretation · blended colours show domain shares</div>
+              </div>
             )}
             <div className="pe-count">
               <div>Each leaf is a paper. Height shows year;</div>

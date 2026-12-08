@@ -1,0 +1,13 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "tartu.svg": {
+      "url": "https://ut.ee/themes/utheme/assets/img/UT_website_logo_blue_eng.svg",
+      "note": "Official English website logo, unchanged geometry, proportions and source colours."
+    },
+    "taltech.svg": {
+      "url": "https://taltech.ee/static/footer-logo-small-colored.svg",
+      "note": "Official coloured footer logo, unchanged geometry and brand gradient. Full university name appears as a separate interface caption."
+    }
+  }
+}

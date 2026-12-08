@@ -1,0 +1,13 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "lu.svg": {
+      "url": "https://www.lu.lv/fileadmin/user_upload/LU.LV/www.lu.lv/Logo/Logo_jaunie/LU_logotips_ENG.svg",
+      "note": "Official source artwork; geometry, proportions and colours unchanged."
+    },
+    "rtu.svg": {
+      "url": "https://zimols.rtu.lv/wp-content/uploads/2026/05/RTU-logotips-1.zip",
+      "note": "Official source artwork; geometry, proportions and colours unchanged. RGB SVG from official 2026 logo package. English university name is a separate interface caption."
+    }
+  }
+}

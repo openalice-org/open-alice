@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
 import { useAppState } from "../../state/AppState";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import openAlexLogo from "../../assets/openalex-logo.png";
 import epoLogo from "../../assets/epo-logo.png";
 import "./Tooltip.css";
@@ -16,6 +17,15 @@ interface TooltipProps {
   collaborations?: Collaborations | null;
   knownPersonIds?: Set<string>;
   onPinPerson?: (id: string) => void;
+  /** Right edge the card must stay left of (a neighbouring panel). */
+  rightBoundary?: number;
+  /** Fixed position chosen by the parent; the card stays hidden until `ready`. */
+  placement?: { x: number; y: number; ready: boolean };
+  /** Reports the card's size so the parent can plan its placement. */
+  onMeasure?: (size: { width: number; height: number }) => void;
+  maxHeight?: number;
+  /** Extra profile section shown under the name (the researcher focus view). */
+  researchProfile?: ReactNode;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -48,11 +58,27 @@ export default function Tooltip({
   collaborations,
   knownPersonIds,
   onPinPerson,
+  rightBoundary,
+  placement,
+  onMeasure,
+  maxHeight,
+  researchProfile,
 }: TooltipProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!onMeasure || !cardRef.current) return;
+    const card = cardRef.current;
+    const measure = () => onMeasure({ width: card.offsetWidth, height: card.offsetHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [onMeasure]);
   const { dispatch } = useAppState();
   const [patentsOpen, setPatentsOpen] = useState(false);
-  const width = 280;
-  const left = clamp(x + 16, 8, window.innerWidth - width - 8);
+  const right = Math.min(window.innerWidth - 8, rightBoundary ?? window.innerWidth - 8);
+  const width = rightBoundary == null ? 280 : Math.min(280, Math.max(1, right - 8));
+  const left = clamp(x + 16, 8, right - width);
   const top = clamp(y + 16, 8, window.innerHeight - 260);
 
   const hIndex = person.quantum_h_index ?? person.h_index ?? "?";
@@ -65,19 +91,28 @@ export default function Tooltip({
 
   return (
     <div
+      ref={cardRef}
       className={"tooltip glass-panel" + (pinned ? " pinned" : "")}
-      style={{ left, top, width }}
+      style={{
+        left: placement?.x ?? left,
+        top: placement?.y ?? top,
+        width,
+        maxHeight,
+        overflowY: maxHeight ? "auto" : undefined,
+        visibility: placement && !placement.ready ? "hidden" : undefined,
+        animation: placement && !placement.ready ? "none" : undefined,
+      }}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="tip-head">
         <div>
           <h3>{person.name}</h3>
           <div className="inst">
-            {person.institution} · {person.country}
+            {studyInstitutionName(person.institution)} · {person.country}
           </div>
           {person.current_institution && person.current_institution.name !== person.institution && (
             <div className="inst">
-              Now at {person.current_institution.name}
+              Now at {studyInstitutionName(person.current_institution.name)}
               {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
             </div>
           )}
@@ -88,6 +123,13 @@ export default function Tooltip({
           </button>
         )}
       </div>
+      {researchProfile}
+      {researchProfile && (
+        <div className="row">
+          <span>Quantum papers</span>
+          <b>{person.quantum_papers}</b>
+        </div>
+      )}
       <div className="row">
         <span>Quantum h-index</span>
         <b>{hIndex}</b>
@@ -99,7 +141,7 @@ export default function Tooltip({
       <div className="row">
         <span>Total papers</span>
         <b>
-          {person.total_papers} / {person.quantum_papers} quantum
+          {researchProfile ? person.total_papers : <>{person.total_papers} / {person.quantum_papers} quantum</>}
         </b>
       </div>
       {person.total_patents > 0 && (
@@ -116,7 +158,7 @@ export default function Tooltip({
           {person.first_year ?? "?"}–{person.last_year ?? "?"}
         </b>
       </div>
-      {person.topic && <div className="pill">{person.topic}</div>}
+      {!researchProfile && person.topic && <div className="pill">{person.topic}</div>}
       {topCoauthors.length > 0 && (
         <div className="collab-section">
           <div className="collab-heading">Top collaborators (quantum)</div>
