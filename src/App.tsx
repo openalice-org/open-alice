@@ -21,7 +21,7 @@ const NO_PEOPLE: Person[] = [];
 
 function AppInner() {
   const { dataset, paperCounts, patentLinks, collaborations, loading, error } = useDataset();
-  const { state, dispatch } = useAppState();
+  const { state, dispatch, restoreSeq } = useAppState();
 
   const universityCountries = useMemo(() => (dataset ? universityCountryMap(dataset.people) : new Map<string, string>()), [dataset]);
 
@@ -86,7 +86,7 @@ function AppInner() {
       ) : state.mapMode === "geo" ? (
         <GeoView people={timeFilteredPeople} paperCounts={windowedPaperCounts} />
       ) : state.mapMode === "list" ? (
-        <TableView people={visiblePeople} />
+        <TableView key={restoreSeq} people={visiblePeople} />
       ) : (
         <ScatterView
           dataset={dataset}

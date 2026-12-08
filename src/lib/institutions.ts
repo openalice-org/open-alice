@@ -1,6 +1,7 @@
 // Derives the institution picker's option list (grouped by country, with
 // "ALL OF <country>" and "ALL NORDICS" sentinel rows) from the loaded people,
 // mirroring SPRINT 13's getUniversityOptions().
+import { studyInstitutionName } from "./studyInstitutionName";
 import type { Person } from "../types";
 
 export const COUNTRY_ORDER = ["SE", "NO", "DK", "IS", "FI", "EE", "LV", "LT"];
@@ -117,5 +118,6 @@ export function labelForScope(scope: string): string {
     const cc = scope.slice("country:".length);
     return COUNTRY_LABELS[cc] ?? cc;
   }
-  return scope;
+  // A university: shown without a trailing abbreviation, e.g. "University of Oslo".
+  return studyInstitutionName(scope);
 }

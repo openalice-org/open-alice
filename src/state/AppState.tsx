@@ -1,8 +1,9 @@
-import { createContext, useContext, useReducer, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { AggMode, BoxOrient, GeoSizeMetric, GlassesMode, MapMode, TimeWindow } from "../types";
 import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
 import { aggModeAllowed } from "../lib/aggMode";
+import { enterHistoryEntry } from "../lib/navHistory";
 
 export interface AppState {
   scope: string; // institution name | "country:XX" | "Nordics"
@@ -119,6 +120,17 @@ function baseInitialState(): AppState {
 
 function createInitialState(): AppState {
   const state = baseInitialState();
+  // A link to a researcher: ?researcher=A5035932611 opens them in the list, and
+  // adding &researcherView=popup opens their details window instead.
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    const researcher = params.get("researcher");
+    if (researcher && /^A\d+$/.test(researcher)) {
+      const id = `https://openalex.org/${researcher}`;
+      const popup = params.get("researcherView") === "popup";
+      return { ...state, mapMode: "list", pinnedPersonId: popup ? null : id, explorerPersonId: popup ? id : null };
+    }
+  }
   const saved = loadConfigByMode()[state.mapMode];
   return saved ? { ...state, ...saved } : state;
 }
@@ -135,7 +147,8 @@ type Action =
   | { type: "SET_SEARCH_OPEN"; open: boolean }
   | { type: "SET_PINNED"; id: string | null }
   | { type: "OPEN_EXPLORER"; id: string | null }
-  | { type: "FOCUS_PERSON"; id: string | null };
+  | { type: "FOCUS_PERSON"; id: string | null }
+  | { type: "RESTORE"; state: AppState };
 
 // Views are keyed off mapMode alone now (List/Geo/Disciplines/Axes/Domains
 // are all lens options) — so a scope change has to carry mapMode along to
@@ -256,6 +269,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, focusPersonId: action.id, pinnedPersonId: action.id ?? state.pinnedPersonId, explorerPersonId: null };
     case "OPEN_EXPLORER":
       return { ...state, explorerPersonId: action.id };
+    case "RESTORE":
+      return action.state;
     default:
       return state;
   }
@@ -264,13 +279,31 @@ function reducer(state: AppState, action: Action): AppState {
 interface AppContextValue {
   state: AppState;
   dispatch: React.Dispatch<Action>;
+  /** Counts the times a page was put back by Back/Forward, so views holding their own state can start afresh. */
+  restoreSeq: number;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
-  return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
+  const [restoreSeq, setRestoreSeq] = useState(0);
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  // Back and Forward between researcher pages (see lib/navHistory).
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const restored = enterHistoryEntry(event.state, latest.current);
+      if (!restored) return;
+      dispatch({ type: "RESTORE", state: restored });
+      setRestoreSeq((n) => n + 1);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  return <AppContext.Provider value={{ state, dispatch, restoreSeq }}>{children}</AppContext.Provider>;
 }
 
 export function useAppState(): AppContextValue {

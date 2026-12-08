@@ -34,6 +34,72 @@
   vector-effect: non-scaling-stroke; /* keep the coastline weight while a scene zooms */
   stroke-linejoin: round;
   pointer-events: none;
+  transition: fill 0.25s ease;
+}
+
+/* Nordics overview: the land itself reacts to the mouse, like its bubble */
+.geo-outline[data-hoverable] {
+  pointer-events: all;
+}
+
+/* Hovered bubble: a small grow, with a soft white glow centred behind it. */
+.geo-hover-fx {
+  transform: scale(1);
+  transition: transform 0.25s ease;
+}
+.geo-hover-fx[data-on] {
+  transform: scale(1.07);
+}
+/* First visit only (see INTRO_* in GeoView.tsx): the land fades in, then the dots pop in
+   as a wave from Sweden with a small bounce. */
+.geo-land[data-intro] {
+  animation: geo-intro-fade 750ms ease-out both;
+}
+.geo-hover-fx[data-intro] {
+  animation: geo-intro-in 380ms cubic-bezier(0.22, 0.7, 0.3, 1) var(--arrive, 120ms) backwards;
+}
+@keyframes geo-intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes geo-intro-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.02);
+  }
+  35% {
+    opacity: 1;
+  }
+  68% {
+    transform: scale(1.18);
+  }
+  84% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.geo-hover-halo {
+  fill: #fff;
+  opacity: 0;
+  filter: blur(12px);
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.geo-hover-fx[data-on] .geo-hover-halo {
+  opacity: 0.55;
+}
+
+/* the scene that is zooming away must not react to the mouse any more */
+.geo-scene-out .geo-outline[data-hoverable] {
+  pointer-events: none;
+}
+
+/* ...and the country darkens slightly while it or its bubble is hovered */
+.geo-outline[data-hovered] {
+  fill: color-mix(in srgb, var(--paper-deep) 88%, var(--ink));
 }
 
 /* Zero-data fallback circle (see PieGlyph) — a plain grey circle never gets
@@ -57,18 +123,6 @@
    between grey/vivid/faded as the hovered domain section changes. */
 .pie-slice-transition {
   transition: fill 0.3s ease;
-}
-
-.country-label {
-  text-anchor: middle;
-  font-family: var(--serif);
-  font-size: 15px;
-  letter-spacing: 0.06em;
-  fill: var(--ink);
-  /* hard, unblurred paper-coloured shadow offset down-right: keeps the text
-     legible over bubbles, land and borders without a heavy halo. */
-  filter: drop-shadow(1px 1px 0 var(--paper));
-  pointer-events: none;
 }
 
 .inst-label {
@@ -223,6 +277,131 @@
   text-transform: none;
   color: var(--ink-faint);
   white-space: nowrap;
+}
+
+/* Nordics overview: the plain panel — one centred pie, three one-line domain rows */
+.aid-overview-simple {
+  justify-content: center;
+}
+.geo-aid-panel[data-simple] .aid-domain {
+  padding: 13px 10px;
+  border-top: 0;
+  cursor: pointer;
+}
+/* Nordics + country panel: the padding lives on the inner body, so the panel's own height can be
+   animated to match it. The rows' hover tint reaches 13px from the side edges, hence 12px at the bottom. */
+.geo-aid-panel[data-simple] {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  transition: height 450ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.aid-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo-aid-panel[data-simple] {
+    transition: none;
+  }
+}
+/* what the numbers in the column are counting */
+.aid-unit {
+  text-align: right;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding-bottom: 4px;
+}
+.aid-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.aid-heading .aid-sub {
+  margin-top: 2px;
+}
+.aid-back {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-top: -1px;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.aid-back:hover {
+  color: var(--ink);
+}
+/* one country per line once a domain is picked; click to open it */
+.aid-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.aid-rank-row .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+/* a long name takes a second line instead of being cut off */
+.aid-rank-row .name-text {
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+/* the number never wraps: it keeps its width and the name gives way */
+.aid-rank-row .value {
+  flex: none;
+  white-space: nowrap;
+}
+.aid-flag {
+  flex: none;
+  width: 18px;
+  height: 12px;
+}
+/* the institution's symbol, in the slot where a country's flag sits */
+.aid-isotype {
+  flex: none;
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0;
+  filter: grayscale(1);
+  transition: filter 0.15s ease;
+}
+.aid-rank-row:hover .aid-isotype {
+  filter: none;
+}
+.aid-rank-row:hover {
+  background-color: rgba(24, 24, 22, 0.05);
+}
+.aid-rank-row .value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
 }
 
 .aid-domain-list {
@@ -419,6 +598,41 @@
   animation: geo-fade-in calc(var(--geo-ms, 1200ms) * 0.45) ease calc(var(--geo-ms, 1200ms) * 0.5) both;
 }
 
+/* ---- out of a country that shows logos: nothing waits. The logos (and their lines and dots) leave
+   at once and the camera starts zooming out from the first moment. ---- */
+.geo-svg[data-dir="out"] .geo-scene-out[data-logos] {
+  animation-name: geo-zoom-out-now;
+}
+.geo-svg[data-dir="out"] .geo-scene-out[data-logos] .geo-logos {
+  animation: geo-fade-out calc(var(--geo-ms, 1200ms) * 0.2) ease both;
+}
+.geo-svg[data-dir="out"] .geo-scene-in[data-logos] {
+  animation-name: geo-zoom-in-now;
+}
+.geo-svg[data-dir="out"] .geo-scene-in[data-logos] :is(.geo-outline, .geo-node-body, .geo-labels) {
+  animation: geo-fade-in calc(var(--geo-ms, 1200ms) * 0.5) ease calc(var(--geo-ms, 1200ms) * 0.2) both;
+}
+.geo-svg[data-dir="out"] .geo-scene-in[data-logos][data-skip] .geo-node-body {
+  animation: geo-circle-appear calc(var(--geo-ms, 1200ms) * 0.3) ease-out calc(var(--geo-ms, 1200ms) * 0.4) both;
+}
+/* no fade: the zooming country is the only copy of itself until the Nordics map takes over at the end */
+@keyframes geo-zoom-out-now {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(var(--bx), var(--by)) scale(var(--s));
+  }
+}
+@keyframes geo-zoom-in-now {
+  from {
+    transform: translate(var(--bx), var(--by)) scale(var(--s));
+  }
+  to {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
 @keyframes geo-scene-in {
   from {
     transform: translate(var(--bx), var(--by)) scale(var(--s));
@@ -549,56 +763,6 @@
   }
 }
 
-/* "Back to all Nordics": big serif text in the sea beside the country (the left margin) */
-.geo-back {
-  position: absolute;
-  left: clamp(24px, 5vw, 72px);
-  top: clamp(72px, 12vh, 130px);
-  max-width: min(260px, 22vw);
-  padding: 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: clamp(20px, 2.2vw, 30px);
-  line-height: 1.12;
-  text-align: left;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  animation: geo-fade-in 420ms ease calc(var(--geo-ms, 1200ms) * 0.7) both;
-}
-
-.geo-back:hover,
-.geo-back:focus-visible {
-  text-decoration: underline;
-  text-decoration-color: var(--ink-faint);
-  text-underline-offset: 6px;
-  outline: none;
-}
-
-/* second line, indented to sit under the text after the arrow */
-.geo-back-region {
-  /* inline (not inline-block) so the button's underline also runs under this line */
-  display: inline;
-  padding-left: 1.3em;
-}
-
-.geo-back-arrow {
-  display: inline-block;
-  transition: transform 160ms ease;
-}
-
-.geo-back:hover .geo-back-arrow,
-.geo-back:focus-visible .geo-back-arrow {
-  transform: translateX(-5px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .geo-back {
-    animation: none;
-  }
-}
-
 @keyframes aid-row-in {
   from {
     opacity: 0;
@@ -610,5 +774,241 @@
   .aid-domain-list {
     transition: none;
     animation: none;
+  }
+}
+
+/* ---- Country view: institution logos on the map -------------------------------------------------- */
+.logo-map-leaders line {
+  stroke: #b8b8b0;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: logo-leader-draw 480ms cubic-bezier(0.2, 0.7, 0.25, 1) calc(500ms + var(--logo-delay, 0ms)) backwards;
+  transition: stroke 0.15s ease;
+}
+.logo-map-leaders line[data-active="true"] {
+  stroke: var(--ink-dim);
+}
+/* the campus dot: the same amber as in the reference */
+.logo-map-leaders circle {
+  fill: #b56b12;
+  stroke: var(--paper);
+  stroke-width: 1.4;
+  paint-order: stroke fill;
+}
+@keyframes logo-leader-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.institution-logo {
+  cursor: pointer;
+  outline: none;
+}
+.logo-hit-area {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+}
+.institution-logo:focus-visible .logo-hit-area {
+  stroke: var(--ink-dim);
+  stroke-width: 2;
+}
+/* quiet identities: grey until you point at one */
+.institution-logo-art {
+  filter: url(#institution-greyscale);
+}
+.institution-logo:hover .institution-logo-art,
+.institution-logo:focus-visible .institution-logo-art {
+  filter: none;
+}
+.institution-logo[data-active="true"] .institution-logo-art {
+  filter: drop-shadow(0 2px 3px rgba(24, 24, 22, 0.2));
+}
+.institution-logo-arrival {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: institution-arrive 480ms cubic-bezier(0.2, 0.7, 0.25, 1) calc(500ms + var(--logo-delay, 0ms)) both;
+}
+@keyframes institution-arrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.institution-caption {
+  font: 12px var(--sans);
+  fill: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-map-leaders line,
+  .institution-logo-arrival {
+    animation: none;
+  }
+}
+
+/* ---- Anchored card for a hovered institution: it grows out of the edge facing its logo ------------- */
+.study-hover-card {
+  width: min(280px, calc(100vw - 24px));
+  min-width: 0;
+  background: var(--paper);
+}
+.study-hover-card[data-ready="true"] {
+  animation: study-card-arrive 380ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+.study-card-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+.study-hover-card[data-side="right"] .study-card-arrow {
+  left: -6px;
+  top: calc(var(--card-arrow) - 5px);
+  border-left: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="left"] .study-card-arrow {
+  right: -6px;
+  top: calc(var(--card-arrow) - 5px);
+  border-right: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="bottom"] .study-card-arrow {
+  top: -6px;
+  left: calc(var(--card-arrow) - 5px);
+  border-left: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="top"] .study-card-arrow {
+  bottom: -6px;
+  left: calc(var(--card-arrow) - 5px);
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+@keyframes study-card-arrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.12, 0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.025, 1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.geo-aid-panel[data-obscured="true"] {
+  filter: blur(3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-hover-card[data-ready="true"] {
+    animation: none;
+  }
+}
+
+/* ---- The thin ring around the panel pie: back to all domains ------------------------------------- */
+.study-pie-all {
+  cursor: pointer;
+  outline: none; /* the ring itself shows focus (see :focus-visible below) */
+}
+.study-pie-all-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+.study-pie-all-line {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.4;
+  opacity: 0.25;
+  pointer-events: none;
+  transition: opacity 180ms ease, stroke-width 180ms ease;
+}
+.study-pie-all[data-active="true"] .study-pie-all-line {
+  opacity: 1;
+  stroke-width: 2;
+}
+.study-pie-all:focus-visible {
+  outline: none;
+}
+.study-pie-all:focus-visible .study-pie-all-line {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+.study-pie-all-sweep {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
+  animation: study-ring-turn 1000ms cubic-bezier(0.333333, 0, 0.666667, 1) 1;
+}
+@keyframes study-ring-turn {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-pie-all-line {
+    transition: none;
+  }
+  .study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
+    animation: none;
+  }
+}
+
+/* What the ring does, shown to the right of the pie only while the ring itself is pointed at */
+.aid-overview-simple {
+  position: relative;
+}
+.study-pie-help {
+  position: absolute;
+  left: calc(50% + 70px);
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, visibility 180ms;
+}
+.study-pie-help[data-visible] {
+  visibility: visible;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-pie-help {
+    transition: none;
   }
 }

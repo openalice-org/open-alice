@@ -1,10 +1,13 @@
-import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
 import { matchesPersonSearch } from "../../lib/people";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
+import MetricHelp from "./MetricHelp";
+import { departWithHistory, registerUiState, takePendingUi } from "../../lib/navHistory";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";
@@ -50,6 +53,14 @@ const CORPUS_TABS: { key: CorpusTab; label: string }[] = [
   { key: "collaborators", label: "Top collaborators" },
   { key: "topics", label: "Top topics" },
 ];
+/** How each list is ranked, shown when hovering the selector. */
+const CORPUS_TAB_HELP: Record<CorpusTab, string> = {
+  works: "Ranked using OpenAlex records: citation counts, then newer years.",
+  recent: "Ranked using OpenAlex records: publication year, then citation counts.",
+  collaborators:
+    "Researchers in Alice ranked by shared papers in the quantum corpus. This is not the researcher’s complete collaboration network.",
+  topics: "Top topics from the OpenAlex author profile, in the order supplied by the dataset.",
+};
 const LIST_SIZE = 5;
 // Remembered across people: the panel remounts per person, and hopping collaborator to collaborator should keep
 // the Top collaborators tab open.
@@ -60,7 +71,8 @@ function CorpusList({ person }: { person: Person }) {
   const { state, dispatch } = useAppState();
   const { collaborations, peopleById } = useContext(DetailContext);
   const focus = useContext(PaperFocusContext);
-  const [tab, setTabState] = useState<CorpusTab>(lastCorpusTab);
+  const [tab, setTabState] = useState<CorpusTab>(() => (takePendingUi("corpusTab") as CorpusTab | undefined) ?? lastCorpusTab);
+  useEffect(() => registerUiState(() => ({ corpusTab: tab })), [tab]);
   const setTab = (t: CorpusTab) => {
     lastCorpusTab = t;
     setTabState(t);
@@ -102,6 +114,7 @@ function CorpusList({ person }: { person: Person }) {
   function goTo(id: string) {
     const target = peopleById.get(id);
     if (!target) return;
+    departWithHistory(state); // Back returns to this researcher, with the list as it is
     lastCorpusTab = "collaborators"; // the next person's panel opens on collaborators
     if (target.university !== state.scope) dispatch({ type: "SET_SCOPE", scope: target.university });
     // FOCUS_PERSON also closes the explorer modal and pins; the scatter map then zooms to the person
@@ -169,6 +182,7 @@ function CorpusList({ person }: { person: Person }) {
         value={tab}
         onChange={(e) => setTab(e.target.value as CorpusTab)}
         aria-label="What to list for this researcher"
+        title={CORPUS_TAB_HELP[tab]}
       >
         {CORPUS_TABS.map((t) => (
           <option key={t.key} value={t.key}>
@@ -225,18 +239,27 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
           </button>
         )}
 
-        <div className="detail-section-label">Our reading</div>
+        <div className="detail-section-label">Alice’s interpretation</div>
         {person.topic && <div className="detail-topic">{person.topic}</div>}
         <div className="detail-line">
-          <span>Corpus h-index</span>
+          <MetricHelp
+            label="Corpus h-index"
+            explanation="The largest number h for which h of this researcher’s corpus papers have at least h citations each, using OpenAlex citation counts."
+          />
           <b>{person.quantum_h_index ?? person.h_index ?? "?"}</b>
         </div>
         <div className="detail-line">
-          <span>Works in corpus</span>
+          <MetricHelp
+            label="Works in corpus"
+            explanation="The number of this researcher’s works included in Alice’s quantum corpus, based on Alice’s quantum classification."
+          />
           <b>{person.quantum_papers}</b>
         </div>
         <div className="detail-line">
-          <span>Domain profile</span>
+          <MetricHelp
+            label="Domain profile"
+            explanation="The strongest domain in Alice’s modelled profile. We average paper-level domain scores, exclude ‘Other’, and rescale Sensing, Communication and Computing to total 100%."
+          />
           <b>{dom ? `${DOMAIN_LABELS[dom]} ${Math.round(shareOf(person, dom) * 100)}%` : "—"}</b>
         </div>
         {hasYearly && (
@@ -273,16 +296,41 @@ function valueOf(p: Person, key: SortKey): string | number {
 
 export default function TableView({ people }: TableViewProps) {
   const { state, dispatch } = useAppState();
-  const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("quantum_papers");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(0);
+  // Put back by the browser's Back/Forward: start from the list as it was left.
+  const [restored] = useState(() => takePendingUi("list"));
+  const [search, setSearch] = useState(restored?.search ?? "");
+  const [sortKey, setSortKey] = useState<SortKey>((restored?.sortKey as SortKey | undefined) ?? "quantum_papers");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">((restored?.sortDir as "asc" | "desc" | undefined) ?? "desc");
+  const [page, setPage] = useState(restored?.page ?? 0);
+  useEffect(
+    () =>
+      registerUiState(() => ({
+        list: { search, sortKey, sortDir, page, scrollTop: document.querySelector<HTMLElement>(".table-scroll")?.scrollTop ?? 0 },
+      })),
+    [search, sortKey, sortDir, page],
+  );
+  // The exact scroll position comes back too, once the opened row has settled.
+  const keepScroll = useRef(restored != null);
+  useLayoutEffect(() => {
+    if (!restored) return;
+    const apply = () => {
+      const box = document.querySelector<HTMLElement>(".table-scroll");
+      if (box) box.scrollTop = restored.scrollTop;
+    };
+    apply();
+    const timer = window.setTimeout(apply, 320);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
 
   // Bring a freshly opened row to the top of the table, just under the sticky header, so the whole view is on
   // screen. The previously opened row collapses over ~0.28s and shifts everything below it, so the scroll is
   // aligned again once that has finished.
   useEffect(() => {
     if (!state.pinnedPersonId) return;
+    if (keepScroll.current) {
+      keepScroll.current = false; // the page was put back as it was; leave the scroll where it came back to
+      return;
+    }
     const id = state.pinnedPersonId;
     const align = () => {
       const row = document.querySelector<HTMLElement>(`[data-person-row="${CSS.escape(id)}"]`);
@@ -379,7 +427,7 @@ export default function TableView({ people }: TableViewProps) {
                       onClick={() => dispatch({ type: "SET_PINNED", id: expanded ? null : p.id })}
                     >
                       <td>{p.name}</td>
-                      <td>{p.institution}</td>
+                      <td>{studyInstitutionName(p.institution)}</td>
                       <td>{p.quantum_h_index ?? p.h_index ?? "—"}</td>
                       <td>{p.quantum_papers}</td>
                     </tr>

@@ -8,6 +8,7 @@
 // on top of (contentRingIn, cellPath, hash01, mixHex).
 import { cellPath, contentRingIn, hash01, mixHex, taxNodePath, type TaxHierarchyNode, type TaxRings } from "./taxonomy";
 import { DOMAIN_COLORS, type DomainKey } from "./ternary";
+import { islandBounds, type Bounds } from "./taxonomyFocus";
 import type { DomainProbs, TaxPerson } from "../types";
 
 /** Synthetic per-arc entry the country wheel collapses a university's people
@@ -33,6 +34,8 @@ export interface UniAggregateOwner {
    * card names it directly ("Quantum papers on {arcName}") since a
    * university's papers/people are only ever THIS arc's share. */
   arcName: string;
+  /** Ring depth of that arc: 1 = field, 2 = subfield, 3 = topic. */
+  arcDepth: number;
 }
 
 export type MosaicOwner = TaxPerson | UniAggregateOwner;
@@ -50,18 +53,19 @@ export function isUniOwner(o: MosaicOwner): o is UniAggregateOwner {
 export interface AnchorEntry {
   a: number;
   ancestorSet: Set<TaxHierarchyNode>;
+  /** Deepest level supported by this person's classification. */
+  node: TaxHierarchyNode;
 }
 
 interface MosaicEntry {
   owner: TaxPerson;
+  /** Weight in the selected period; zero keeps the block's place but gives it no area. */
   w: number;
-  seed: number;
 }
 
 interface AggregatedEntry {
   owner: MosaicOwner;
   w: number;
-  seed: number;
 }
 
 interface Box {
@@ -77,14 +81,26 @@ export interface MosaicIsland {
   owner: MosaicOwner;
   /** Boundary path — stroked (not filled) as the hover "hot" outline. */
   d: string;
+  bounds: Bounds;
+  /** The block's polar extent (angles in radians, radii in wheel units). */
+  cell: { a0: number; a1: number; r0: number; r1: number };
 }
 
 export interface MosaicTile {
   id: string;
+  /** The island (one block of one owner in one arc) this tile belongs to. */
+  islandId: string;
   ownerId: string;
   owner: MosaicOwner;
   fill: string;
   d: string;
+  /** Stays the same for the same block and colour when the data changes, so a
+   * change of period can match old and new tiles. */
+  key: string;
+  /** Path of the sector the tile sits in. */
+  arc: string;
+  /** The tile's polar extent, when it is a plain annular cell. */
+  cell?: { a0: number; a1: number; r0: number; r1: number };
 }
 
 export interface MosaicResult {
@@ -105,35 +121,27 @@ export function domainProbsOf(owner: MosaicOwner): DomainProbs {
   return owner.domain_top_specter != null ? owner.domain_probs_specter : owner.domain_probs;
 }
 
-function aggWeight(p: TaxPerson): number {
-  return Math.max(0, Math.round(+(p.quantum_papers || 0)));
+function compareById(a: { owner: { id: string } }, b: { owner: { id: string } }): number {
+  return a.owner.id < b.owner.id ? -1 : a.owner.id > b.owner.id ? 1 : 0;
 }
 
-function crystalSeed(p: TaxPerson, nd: TaxHierarchyNode, anchorOf: Map<string, AnchorEntry>): number {
-  const t = anchorOf.get(p.id);
-  const local = t && nd.x1 > nd.x0 ? (t.a - nd.x0) / (nd.x1 - nd.x0) : hash01(p.id, "seed");
-  return Math.max(0, Math.min(1, local * 0.72 + hash01(p.id, taxNodePath(nd)) * 0.28));
-}
-
-function compareByName(a: { owner: { name: string } }, b: { owner: { name: string } }): number {
-  return a.owner.name < b.owner.name ? -1 : a.owner.name > b.owner.name ? 1 : 0;
-}
-
-/** Every scoped person whose anchor ancestor chain includes this arc node,
- * seeded/sorted for stable, spatially-coherent treemap ordering. */
+/** Every person whose anchor ancestor chain includes this arc node, in a fixed
+ * order. People with no weight in the selected period stay in the list: they
+ * keep their place in the layout (with no area), so when the period changes the
+ * blocks resize in place instead of the whole arrangement being reshuffled. */
 function assignedEntriesForArc(
   nd: TaxHierarchyNode,
-  scopedPeople: TaxPerson[],
+  people: TaxPerson[],
   anchorOf: Map<string, AnchorEntry>,
+  weightOf: (p: TaxPerson) => number,
 ): MosaicEntry[] {
   const out: MosaicEntry[] = [];
-  scopedPeople.forEach((p) => {
+  people.forEach((p) => {
     const t = anchorOf.get(p.id);
-    const w = aggWeight(p);
-    if (!t || w <= 0 || !t.ancestorSet.has(nd)) return;
-    out.push({ owner: p, w, seed: crystalSeed(p, nd, anchorOf) });
+    if (!t || !t.ancestorSet.has(nd)) return;
+    out.push({ owner: p, w: Math.max(0, Math.round(weightOf(p))) });
   });
-  out.sort((a, b) => a.seed - b.seed || compareByName(a, b));
+  out.sort(compareById);
   return out;
 }
 
@@ -145,11 +153,11 @@ function uniAggregateEntries(
   entries: MosaicEntry[],
   totals: Map<string, { people: number; papers: number }>,
   arcName: string,
+  arcDepth: number,
 ): AggregatedEntry[] {
   interface Group {
     uni: string;
     w: number;
-    seed: number;
     people: number;
     papers: number;
     probs: Record<ProbKey, number>;
@@ -159,13 +167,12 @@ function uniAggregateEntries(
     const uni = e.owner.university || e.owner.institution || "Unknown";
     let g = byUni.get(uni);
     if (!g) {
-      g = { uni, w: 0, seed: e.seed, people: 0, papers: 0, probs: { computing: 0, communication: 0, sensing: 0, other: 0 } };
+      g = { uni, w: 0, people: 0, papers: 0, probs: { computing: 0, communication: 0, sensing: 0, other: 0 } };
       byUni.set(uni, g);
     }
     g.w += e.w;
-    g.seed = Math.min(g.seed, e.seed);
-    g.people += 1;
-    g.papers += +(e.owner.quantum_papers || 0);
+    if (e.w > 0) g.people += 1;
+    g.papers += e.w;
     const pr = domainProbsOf(e.owner);
     PROB_KEYS.forEach((k) => {
       g.probs[k] += (pr[k] || 0) * e.w;
@@ -194,29 +201,12 @@ function uniAggregateEntries(
       totalPeople: tot?.people ?? g.people,
       totalPapers: tot?.papers ?? g.papers,
       arcName,
+      arcDepth,
     };
-    out.push({ owner, w: g.w, seed: g.seed });
+    out.push({ owner, w: g.w });
   });
-  out.sort((a, b) => a.seed - b.seed || compareByName(a, b));
+  out.sort(compareById);
   return out;
-}
-
-/** Index whose cumulative weight is closest to half the total — the treemap
- * split point. */
-function splitIndex(entries: AggregatedEntry[]): number {
-  const half = (entries.reduce((s, e) => s + e.w, 0) || 1) / 2;
-  let acc = 0;
-  let best = 1;
-  let bestErr = Infinity;
-  for (let i = 0; i < entries.length - 1; i++) {
-    acc += entries[i].w;
-    const err = Math.abs(acc - half);
-    if (err < bestErr) {
-      bestErr = err;
-      best = i + 1;
-    }
-  }
-  return best;
 }
 
 interface RawIsland extends Box {
@@ -224,34 +214,50 @@ interface RawIsland extends Box {
   owner: MosaicOwner;
 }
 
-/** Recursive binary-split treemap: one box per entry, alternating angular
- * (along the arc) vs radial (across ring thickness) split direction based on
- * which keeps the resulting cells closer to square. */
-function layoutAuthorIslands(entries: AggregatedEntry[], box: Box, depth = 0): RawIsland[] {
-  if (!entries.length) return [];
-  if (entries.length === 1) {
-    return [{ ownerId: entries[0].owner.id, owner: entries[0].owner, ...box }];
-  }
-  const total = entries.reduce((s, e) => s + e.w, 0) || 1;
-  const cut = splitIndex(entries);
-  const left = entries.slice(0, cut);
-  const right = entries.slice(cut);
-  const frac = Math.max(0.035, Math.min(0.965, (left.reduce((s, e) => s + e.w, 0) || 0) / total));
-  const midR = (box.r0 + box.r1) / 2;
-  const arcWidth = Math.max(1e-6, (box.a1 - box.a0) * midR);
-  const radialHeight = Math.max(1e-6, box.r1 - box.r0);
-  const almostSquare = Math.abs(arcWidth - radialHeight) / Math.max(arcWidth, radialHeight) < 0.3;
-  const splitAngular = almostSquare ? depth % 2 === 0 : arcWidth >= radialHeight;
-  if (splitAngular) {
-    const am = box.a0 + (box.a1 - box.a0) * frac;
-    return layoutAuthorIslands(left, { ...box, a1: am }, depth + 1).concat(
-      layoutAuthorIslands(right, { ...box, a0: am }, depth + 1),
-    );
-  }
-  const rm = box.r0 + (box.r1 - box.r0) * frac;
-  return layoutAuthorIslands(left, { ...box, r1: rm }, depth + 1).concat(
-    layoutAuthorIslands(right, { ...box, r0: rm }, depth + 1),
-  );
+/**
+ * Binary-split treemap that keeps its shape when the weights change. The list
+ * is cut in half by count, never by weight, and the cuts alternate between
+ * along the arc and across the ring by depth, never by the box's current shape.
+ * Only where each cut falls depends on the weights, so a block moves and grows
+ * smoothly as weights change and never jumps to a different arrangement. The
+ * radial cuts are made in area, so a block's area follows its weight.
+ */
+function layoutAuthorIslands(entries: AggregatedEntry[], box: Box): RawIsland[] {
+  const out: RawIsland[] = [];
+  const rin2 = box.r0 * box.r0;
+  const rout2 = box.r1 * box.r1;
+  const radiusAt = (v: number) => Math.sqrt(rin2 + (rout2 - rin2) * v);
+  const place = (list: AggregatedEntry[], u0: number, u1: number, v0: number, v1: number, depth: number) => {
+    if (!list.length) return;
+    if (list.length === 1) {
+      out.push({
+        ownerId: list[0].owner.id,
+        owner: list[0].owner,
+        a0: box.a0 + (box.a1 - box.a0) * u0,
+        a1: box.a0 + (box.a1 - box.a0) * u1,
+        r0: radiusAt(v0),
+        r1: radiusAt(v1),
+      });
+      return;
+    }
+    const cut = Math.floor(list.length / 2);
+    const left = list.slice(0, cut);
+    const right = list.slice(cut);
+    const leftWeight = left.reduce((s, e) => s + e.w, 0);
+    const rightWeight = right.reduce((s, e) => s + e.w, 0);
+    const frac = leftWeight + rightWeight > 0 ? leftWeight / (leftWeight + rightWeight) : 0.5;
+    if (depth % 2 === 0) {
+      const um = u0 + (u1 - u0) * frac;
+      place(left, u0, um, v0, v1, depth + 1);
+      place(right, um, u1, v0, v1, depth + 1);
+    } else {
+      const vm = v0 + (v1 - v0) * frac;
+      place(left, u0, u1, v0, vm, depth + 1);
+      place(right, u0, u1, vm, v1, depth + 1);
+    }
+  };
+  place(entries, 0, 1, 0, 1, 0);
+  return out;
 }
 
 /** Small gap between neighbouring islands, in local px (radial) / radians
@@ -360,20 +366,24 @@ function paperColour(owner: MosaicOwner, i: number): string {
  */
 export function buildMosaic(
   arcs: TaxHierarchyNode[],
-  scopedPeople: TaxPerson[],
+  /** Everyone who has a place on the wheel in any period (see `weightOf`). */
+  people: TaxPerson[],
   anchorOf: Map<string, AnchorEntry>,
   rings: TaxRings,
   isCountryWheel: boolean,
   uniTotals: Map<string, { people: number; papers: number }>,
+  continuousDomains = false,
+  /** Quantum papers of a person in the selected period; 0 for someone not active in it. */
+  weightOf: (p: TaxPerson) => number = (p) => +(p.quantum_papers || 0),
 ): MosaicResult {
   const islands: MosaicIsland[] = [];
   const tiles: MosaicTile[] = [];
 
   arcs.forEach((nd) => {
     const pathKey = taxNodePath(nd);
-    const entries = assignedEntriesForArc(nd, scopedPeople, anchorOf);
-    if (!entries.length) return;
-    const aggregated: AggregatedEntry[] = isCountryWheel ? uniAggregateEntries(entries, uniTotals, nd.data.name) : entries;
+    const entries = assignedEntriesForArc(nd, people, anchorOf, weightOf);
+    if (!entries.some((e) => e.w > 0)) return;
+    const aggregated: AggregatedEntry[] = isCountryWheel ? uniAggregateEntries(entries, uniTotals, nd.data.name, nd.depth) : entries;
     if (!aggregated.length) return;
 
     const box: Box = {
@@ -389,7 +399,53 @@ export function buildMosaic(
       if (inset.a1 <= inset.a0 || inset.r1 <= inset.r0) return;
       const islandD = cellPath(inset.a0, inset.a1, inset.r0, inset.r1);
       const islandId = `${pathKey}::${islandIdx}::${island.ownerId}`;
-      if (islandD) islands.push({ id: islandId, ownerId: island.ownerId, owner: island.owner, d: islandD });
+      if (islandD) {
+        islands.push({
+          id: islandId,
+          ownerId: island.ownerId,
+          owner: island.owner,
+          d: islandD,
+          bounds: islandBounds(inset.a0, inset.a1, inset.r0, inset.r1),
+          cell: { a0: inset.a0, a1: inset.a1, r0: inset.r0, r1: inset.r1 },
+        });
+      }
+
+      if (continuousDomains) {
+        // Angular slices keep the island's full radial extent, so each
+        // colour's area is proportional to the owner's domain probability.
+        // These are profile shares, not individual publications.
+        const probs = domainProbsOf(island.owner);
+        const weights = PROB_KEYS.map((key) => Math.max(0, probs[key] || 0));
+        if (!weights.some((w) => w > 0)) weights[PROB_KEYS.indexOf("other")] = 1;
+        const total = weights.reduce((sum, w) => sum + w, 0);
+        let cumulative = 0;
+        PROB_KEYS.forEach((key, index) => {
+          const start = cumulative;
+          cumulative += weights[index] / total;
+          if (cumulative <= start) return;
+          const cell = {
+            a0: inset.a0 + (inset.a1 - inset.a0) * start,
+            a1: inset.a0 + (inset.a1 - inset.a0) * cumulative,
+            r0: inset.r0,
+            r1: inset.r1,
+          };
+          const d = cellPath(cell.a0, cell.a1, cell.r0, cell.r1);
+          if (d) {
+            tiles.push({
+              id: `${islandId}::domain-${key}`,
+              islandId,
+              ownerId: island.ownerId,
+              owner: island.owner,
+              fill: key === "other" ? grayAtLightness(75) : mixHex(DOMAIN_COLORS[key], "#ffffff", 0.66),
+              d,
+              key: `${pathKey}::${island.ownerId}::${key}`,
+              arc: pathKey,
+              cell,
+            });
+          }
+        });
+        return;
+      }
 
       const rawTiles = paperTilesForIsland(inset, rings.taxR, islandId);
       rawTiles.forEach((t, i) => {
@@ -399,6 +455,9 @@ export function buildMosaic(
         if (!tileD) return;
         tiles.push({
           id: t.id,
+          islandId,
+          key: t.id,
+          arc: pathKey,
           ownerId: island.ownerId,
           owner: island.owner,
           fill: paperColour(island.owner, i),

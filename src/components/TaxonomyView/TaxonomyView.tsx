@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
 import "d3-transition"; // augments Selection with .transition() used below
@@ -8,8 +8,9 @@ import { useAppState } from "../../state/AppState";
 import { useTaxonomyDataset } from "../../hooks/useTaxonomyDataset";
 import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../types";
 import { fmtInt } from "../../lib/format";
-import { filterByTimeWindow } from "../../lib/people";
-import { countryOfScope, NORDICS_SCOPE } from "../../lib/institutions";
+import { filterByTimeWindow, personPaperCountForWindow } from "../../lib/people";
+import { countryOfScope, labelForScope, NORDICS_SCOPE } from "../../lib/institutions";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import {
   TAX_UNIS,
   TAX_UNI_COUNTRY,
@@ -20,15 +21,26 @@ import {
   arcFill,
   sectorBandPath,
   curvedLabelGeom,
-  fitLabelText,
-  labelPathId,
   taxNodePath,
   anchorNodeFor,
   anchorFor,
   taxColour,
 } from "../../lib/taxonomy";
-import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../../lib/mosaic";
+import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner } from "../../lib/mosaic";
+import { resolveProfileIsland, profileSurfaceBounds } from "../../lib/profileIsland";
+import { placePersonCard } from "../../lib/taxonomyFocus";
+import { morphWheel, wheelGeometry, type WheelGeometry } from "../../lib/geometryMorph";
+import { PROFILE_CAPTIONS } from "../../lib/profileCaptions";
+import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
 import Tooltip from "../Tooltip/Tooltip";
+import CountryFlag from "../GeoView/CountryFlag";
+import InstitutionIsotype from "../GeoView/InstitutionIsotype";
+import DisciplineCard from "./DisciplineCard";
+import DisciplineCallouts from "./DisciplineCallouts";
+import ProfileSurface from "./ProfileSurface";
+import ResearchProfile from "./ResearchProfile";
+import AnimatedRosterList from "./AnimatedRosterList";
+import { AnimatedNumber } from "../AnimatedNumber";
 import "./TaxonomyView.css";
 
 interface Dot {
@@ -44,7 +56,15 @@ interface RosterRow {
   label: string;
   sub: string;
   isUniversity: boolean;
+  papers?: number | null;
+  isCountry?: boolean;
 }
+
+const CARD_COLUMN_WIDTH = 256;
+const PANEL_WIDTH = 320;
+const PANEL_GAP = 56;
+/** Width of an overview label; the panel keeps one column of them clear. */
+const CALLOUT_WIDTH = 170;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -58,6 +78,7 @@ function clamp(v: number, lo: number, hi: number): number {
 function UniversityCard({
   name,
   arcName,
+  arcDepth,
   people,
   totalPeople,
   papers,
@@ -67,6 +88,7 @@ function UniversityCard({
 }: {
   name: string;
   arcName: string;
+  arcDepth: number;
   people: number;
   totalPeople: number;
   papers: number;
@@ -80,23 +102,25 @@ function UniversityCard({
   const width = 340;
   const left = clamp(x + 16, 8, window.innerWidth - width - 8);
   const top = clamp(y + 16, 8, window.innerHeight - 200);
-  const researchers = people === totalPeople ? fmtInt(people) : `${fmtInt(people)} of ${fmtInt(totalPeople)}`;
-  const quantumPapers = papers === totalPapers ? fmtInt(papers) : `${fmtInt(papers)} of ${fmtInt(totalPapers)}`;
   return (
     <div className="tooltip glass-panel" style={{ left, top, width }}>
       <div className="tip-head">
         <div>
           <h3>{name}</h3>
-          <div className="inst">Click to open this university&rsquo;s disciplines</div>
+          <div className="inst">
+            {["", "Field", "Subfield", "Topic"][arcDepth]}: {arcName}
+          </div>
         </div>
       </div>
-      <div className="row">
-        <span>Researchers</span>
-        <b>{researchers}</b>
-      </div>
-      <div className="row">
-        <span>Quantum papers on {arcName}</span>
-        <b>{quantumPapers}</b>
+      <div className="tax-card-counts">
+        <span>
+          <b>{fmtInt(papers)}</b>
+          {papers === totalPapers ? "" : ` of ${fmtInt(totalPapers)}`} papers
+        </span>
+        <span>
+          <b>{fmtInt(people)}</b>
+          {people === totalPeople ? "" : ` of ${fmtInt(totalPeople)}`} researchers
+        </span>
       </div>
     </div>
   );
@@ -131,14 +155,40 @@ export default function TaxonomyView({
   const [size, setSize] = useState({ width: 900, height: 700 });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Every field and subfield is named beside the wheel until the user starts
+  // exploring; the panel's overview button brings the names back.
+  const [overview, setOverview] = useState(true);
+  const [overviewRun, setOverviewRun] = useState(0);
+  const hideOverview = () => setOverview(false);
+  // The side panel's height follows its content smoothly when the content changes.
+  const panelBodyRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+  // The one block under the pointer; the owner's other blocks show as related.
+  const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
-  // hover/click should highlight the matching tile (via hoveredId/
-  // lockedRosterId, both feed highlightedId below) without ever popping the
-  // tooltip; only actually hovering (or pinning) the mosaic itself should.
+  // hover should highlight the matching tile (via hoveredId, which feeds
+  // highlightedId below) without ever popping the tooltip; only actually
+  // hovering (or pinning) the mosaic itself should.
   const [hoveredMosaicId, setHoveredMosaicId] = useState<string | null>(null);
   const [hoverScreen, setHoverScreen] = useState<{ x: number; y: number } | null>(null);
-  const [lockedRosterId, setLockedRosterId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // The sector label under the cursor; its full names show in a card.
+  const [readingPath, setReadingPath] = useState<string | null>(null);
+  const readingTimer = useRef<number | null>(null);
+  function readPath(path: string) {
+    hideOverview();
+    if (pinnedPath || state.pinnedPersonId) return;
+    if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
+    readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
+  }
+  // A clicked label stays pinned, with its leading countries/universities, until released.
+  const [pinnedPath, setPinnedPath] = useState<string | null>(null);
+  function stopReading() {
+    if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
+    readingTimer.current = null;
+    setReadingPath(null);
+  }
+  useEffect(() => () => { if (readingTimer.current != null) window.clearTimeout(readingTimer.current); }, []);
   // The exact mosaic tile owner under the cursor, captured directly at
   // hover-time — a university can have separate islands (and separate local
   // people/papers counts) in many different arcs, so highlightedId alone
@@ -189,7 +239,6 @@ export default function TaxonomyView({
     if (svgRef.current && zoomRef.current) {
       select(svgRef.current).interrupt().call(zoomRef.current.transform, zoomIdentity);
     }
-    setLockedRosterId(null);
     setHoveredId(null);
     setHoveredMosaicId(null);
     setHoverScreen(null);
@@ -205,18 +254,59 @@ export default function TaxonomyView({
   // much bigger diff for no behavior change.
   const isCountryWheel = state.scope.startsWith("country:") || state.scope === NORDICS_SCOPE;
   const wheelCountry = countryOfScope(state.scope);
+  // On the Nordics wheel the side panel lists countries, not universities.
+  const isRegionRoster = state.scope === NORDICS_SCOPE;
+  // Each level of the panel (countries, universities, researchers) keeps its own sort.
+  const rosterLevel = isRegionRoster ? "region" : isCountryWheel ? "country" : "university";
+  const [sorts, setSorts] = useState<Record<string, "name" | "papers">>({});
+  const rosterSort = sorts[rosterLevel] ?? "name";
+  const setRosterSort = (sort: "name" | "papers") => setSorts((prev) => ({ ...prev, [rosterLevel]: sort }));
+  const parentScope = isRegionRoster
+    ? null
+    : isCountryWheel
+      ? NORDICS_SCOPE
+      : `country:${TAX_UNI_COUNTRY.get(state.scope) ?? ""}`;
+  const rosterNoun = isRegionRoster ? "countries" : isCountryWheel ? "universities" : "researchers";
 
-  const scopedPeople = useMemo<TaxPerson[]>(() => {
+  // Everyone in the scope, whatever the period: they all keep a place on the wheel.
+  const basePeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
-    const base = wheelCountry
+    return wheelCountry
       ? data.people.filter((p) => TAX_UNI_COUNTRY.get(p.university) === wheelCountry)
       : state.scope === NORDICS_SCOPE
         ? data.people.filter((p) => TAX_UNIS.has(p.university))
         : data.people.filter((p) => p.university === state.scope);
-    return filterByTimeWindow(base, state.timeWindow) as TaxPerson[];
-  }, [data, wheelCountry, state.scope, state.timeWindow]);
+  }, [data, wheelCountry, state.scope]);
+  // Those active in the selected period.
+  const scopedPeople = useMemo<TaxPerson[]>(
+    () => filterByTimeWindow(basePeople, state.timeWindow) as TaxPerson[],
+    [basePeople, state.timeWindow],
+  );
+  const activeIds = useMemo(() => new Set(scopedPeople.map((p) => p.id)), [scopedPeople]);
+  // A person's block weight: their quantum papers in the period, none when inactive.
+  const weightOf = useMemo(
+    () => (p: TaxPerson) => (activeIds.has(p.id) ? (personPaperCountForWindow(p, state.timeWindow) ?? p.quantum_papers ?? 0) : 0),
+    [activeIds, state.timeWindow],
+  );
 
-  const rings = useMemo(() => computeRings(size.width, size.height), [size.width, size.height]);
+  // Left to right: a column for the name cards, the wheel, a small gap and the
+  // side panel. The whole group is centred, so the panel stays close to the wheel.
+  const { rings, panelLeft, cardColumnRight } = useMemo(() => {
+    const margin = 32;
+    const cardColumn = CARD_COLUMN_WIDTH;
+    const radius = Math.max(
+      110,
+      Math.min((size.width - margin * 2 - cardColumn - PANEL_GAP - CALLOUT_WIDTH - PANEL_WIDTH) / 2, size.height / 2 - 110),
+    );
+    const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
+    const groupWidth = cardColumn + fitted.taxR * 2 + PANEL_GAP + CALLOUT_WIDTH + PANEL_WIDTH;
+    const cx = Math.max(margin, (size.width - groupWidth) / 2) + cardColumn + fitted.taxR;
+    return {
+      rings: { ...fitted, cx, cy: size.height / 2 },
+      panelLeft: cx + fitted.taxR + PANEL_GAP + CALLOUT_WIDTH,
+      cardColumnRight: cx - fitted.taxR - 8,
+    };
+  }, [size.width, size.height]);
 
   const layout = useMemo(() => {
     if (!data) return null;
@@ -224,6 +314,22 @@ export default function TaxonomyView({
   }, [data, scopedPeople]);
 
   const byPath = useMemo(() => (layout ? buildPathIndex(layout.root) : null), [layout]);
+  // Fields and subfields large enough to be named.
+  const overviewNodes = useMemo(
+    () => layout?.arcs.filter((n) => n.depth <= 2 && curvedLabelGeom(n, rings) != null) ?? [],
+    [layout, rings],
+  );
+  const readingNodes = useMemo(() => {
+    const activePath = pinnedPath ?? readingPath;
+    const node = activePath ? byPath?.get(activePath) : null;
+    return node ? node.ancestors().reverse().filter((n) => n.depth > 0) : [];
+  }, [pinnedPath, readingPath, byPath]);
+  // The hovered sector and the sectors above it get a dashed outline.
+  const readingDepths = useMemo(() => {
+    const map = new Map<string, number>();
+    readingNodes.forEach((n) => map.set(taxNodePath(n), n.depth));
+    return map;
+  }, [readingNodes]);
 
   const sizeScale = useMemo(() => {
     const domainMax = max(scopedPeople, (p) => p.quantum_h_index ?? p.h_index ?? 0) ?? 1;
@@ -241,21 +347,58 @@ export default function TaxonomyView({
   const anchors = useMemo(() => {
     const list: { person: TaxPerson; entry: AnchorEntry; x: number; y: number; r: number }[] = [];
     if (!layout || !byPath) return list;
-    scopedPeople.forEach((p) => {
+    basePeople.forEach((p) => {
       const nd = anchorNodeFor(p, byPath, layout.root);
       if (!nd) return;
       const { x, y, r, a } = anchorFor(p, nd, rings, sizeScale);
-      list.push({ person: p, entry: { a, ancestorSet: new Set(nd.ancestors()) }, x, y, r });
+      list.push({ person: p, entry: { a, node: nd, ancestorSet: new Set(nd.ancestors()) }, x, y, r });
     });
     return list;
-  }, [layout, byPath, scopedPeople, rings, sizeScale]);
+  }, [layout, byPath, basePeople, rings, sizeScale]);
 
   const dots = useMemo<Dot[]>(
-    () => anchors.map((e) => ({ person: e.person, x: e.x, y: e.y, r: e.r, color: taxColour(e.person) })),
-    [anchors],
+    () =>
+      anchors
+        .filter((e) => activeIds.has(e.person.id))
+        .map((e) => ({ person: e.person, x: e.x, y: e.y, r: e.r, color: taxColour(e.person) })),
+    [anchors, activeIds],
   );
 
   const anchorOf = useMemo(() => new Map(anchors.map((e) => [e.person.id, e.entry])), [anchors]);
+
+  // Who works in the pinned area: the people whose main subject lies inside it.
+  const pinnedSummary = useMemo(() => {
+    const node = pinnedPath ? byPath?.get(pinnedPath) : null;
+    if (!node) return null;
+    const inArea = scopedPeople.filter((p) => anchorOf.get(p.id)?.ancestorSet.has(node));
+    const leaders = (keyOf: (p: TaxPerson) => string | undefined, labelOf: (key: string) => string) => {
+      const counts = new Map<string, number>();
+      inArea.forEach((p) => {
+        const key = keyOf(p);
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      });
+      const top = Math.max(0, ...counts.values());
+      const names = [...counts].filter(([, n]) => n === top).map(([key]) => labelOf(key)).sort();
+      return { count: top, names };
+    };
+    return {
+      researchers: inArea.length,
+      share: scopedPeople.length ? inArea.length / scopedPeople.length : 0,
+      countries: isRegionRoster
+        ? leaders((p) => TAX_UNI_COUNTRY.get(p.university), (cc) => labelForScope(`country:${cc}`))
+        : null,
+      universities: isCountryWheel ? leaders((p) => p.university, studyInstitutionName) : null,
+    };
+  }, [pinnedPath, byPath, scopedPeople, anchorOf, isRegionRoster, isCountryWheel]);
+
+  // Moving to another country or university releases the pin; so does Escape.
+  useEffect(() => setPinnedPath(null), [state.scope]);
+  useEffect(() => {
+    if (!pinnedPath) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPinnedPath(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pinnedPath]);
 
   // Country wheel only: each university's wheel-wide {people, papers}, over
   // ALL of scopedPeople (not per-arc) — feeds uniAggregateEntries' "here of
@@ -288,13 +431,55 @@ export default function TaxonomyView({
   // just which already-built tiles paint dimmed/highlighted below.
   const mosaic = useMemo(() => {
     if (!layout) return { islands: [], tiles: [] };
-    return buildMosaic(layout.arcs, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals);
-  }, [layout, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals]);
+    return buildMosaic(layout.arcs, basePeople, anchorOf, rings, isCountryWheel, uniTotals, true, weightOf);
+  }, [layout, basePeople, anchorOf, rings, isCountryWheel, uniTotals, weightOf]);
+
+  // A short reading of the place on show, bottom right. It follows a country or
+  // university being hovered, and otherwise the current scope.
+  const captionKey =
+    hoveredId?.startsWith("uni::") ? hoveredId.slice(5) : hoveredId?.startsWith("country:") ? hoveredId : state.scope;
+  const caption = PROFILE_CAPTIONS[captionKey] ?? PROFILE_CAPTIONS[state.scope] ?? null;
+
+  // When the period changes the sectors and blocks glide to their new sizes.
+  const wheelRef = useRef<SVGGElement>(null);
+  const ghostsRef = useRef<SVGGElement>(null);
+  const shownWheel = useRef<{ geometry: WheelGeometry; scope: string; timeWindow: string; rings: typeof rings } | null>(null);
+  const stopMorph = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!layout) return;
+    const geometry = wheelGeometry(layout.root, mosaic);
+    const previous = shownWheel.current;
+    shownWheel.current = { geometry, scope: state.scope, timeWindow: state.timeWindow, rings };
+    stopMorph.current?.();
+    stopMorph.current = null;
+    const periodChanged = previous && previous.scope === state.scope && previous.rings === rings && previous.timeWindow !== state.timeWindow;
+    if (!periodChanged || !wheelRef.current || !ghostsRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    stopMorph.current = morphWheel({
+      root: wheelRef.current,
+      ghosts: ghostsRef.current,
+      rings,
+      from: previous.geometry,
+      to: geometry,
+      duration: 1400,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, mosaic]);
+  useEffect(() => () => stopMorph.current?.(), []);
+  useLayoutEffect(() => {
+    const body = panelBodyRef.current;
+    if (!body) return;
+    const measure = () => setPanelHeight(body.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [data, loading, error]);
 
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
 
-  const highlightedId = state.pinnedPersonId ?? lockedRosterId ?? hoveredId;
+  const highlightedId = state.pinnedPersonId ?? hoveredId;
 
   const pinnedPerson = state.pinnedPersonId ? (peopleById.get(state.pinnedPersonId) ?? null) : null;
   // Roster hover/lock deliberately does NOT feed the tooltip (see
@@ -303,7 +488,7 @@ export default function TaxonomyView({
   const displayedPerson = pinnedPerson ?? hoveredPerson ?? null;
 
   // A hovered "uni::"-prefixed tile (country wheel only) never collides with
-  // pinnedPersonId/lockedRosterId, which are always real person ids — so
+  // pinnedPersonId, which is always a real person id — so
   // this is naturally mutually exclusive with displayedPerson above. Reads
   // `hoveredOwner` (captured at the exact hovered tile, see its state doc)
   // rather than looking the id back up in `mosaic.tiles`, since a
@@ -318,10 +503,21 @@ export default function TaxonomyView({
   // Every island belonging to the currently highlighted owner (a person can
   // anchor into up to 3 — one per ring depth — and a university can span
   // many arcs), so its boundary gets a "hot" stroke wherever it appears.
-  const hotIslands = useMemo(() => {
-    if (!highlightedId) return [];
-    return mosaic.islands.filter((isl) => isl.ownerId === highlightedId);
-  }, [highlightedId, mosaic.islands]);
+  // A country row on the Nordics panel highlights every university in that
+  // country; every other highlight is a single owner.
+  const ownerMatches = (ownerId: string): boolean => {
+    if (!highlightedId) return false;
+    if (ownerId === highlightedId) return true;
+    return highlightedId.startsWith("country:") && ownerId.startsWith("uni::") &&
+      `country:${TAX_UNI_COUNTRY.get(ownerId.slice(5))}` === highlightedId;
+  };
+  const hotIslands = useMemo(
+    () => (state.pinnedPersonId ? [] : mosaic.islands.filter((isl) => ownerMatches(isl.ownerId))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [highlightedId, mosaic.islands, state.pinnedPersonId],
+  );
+  // The pointer leaves a row without an event when the list changes under it.
+  useEffect(() => setHoveredId(null), [state.scope]);
 
   // Hovering a person's mosaic tile scrolls their roster entry into view —
   // hoveredMosaicId only fires from mosaic hover (never roster hover/lock,
@@ -332,34 +528,167 @@ export default function TaxonomyView({
     rowRefs.current.get(hoveredMosaicId)?.scrollIntoView({ block: "nearest" });
   }, [hoveredMosaicId]);
 
-  function unpin() {
-    dispatch({ type: "SET_PINNED", id: null });
-    if (svgRef.current && zoomRef.current) {
-      select(svgRef.current).transition().duration(400).call(zoomRef.current.transform, zoomIdentity);
+  // ---- focusing on one researcher --------------------------------------
+  // Clicking a block pins that person: the wheel greys out, the camera fits the
+  // person's block and a card, and a larger white "face" is lifted over the block.
+  const [pinnedIslandId, setPinnedIslandId] = useState<string | null>(null);
+  // The block a person's own main subject lies in; their other blocks are context.
+  const profileIslandIds = useMemo(
+    () =>
+      new Set(
+        mosaic.islands
+          .filter((island) => {
+            if (isUniOwner(island.owner)) return true;
+            const node = anchorOf.get(island.ownerId)?.node;
+            return node && island.id.split("::")[0] === taxNodePath(node);
+          })
+          .map((island) => island.id),
+      ),
+    [mosaic, anchorOf],
+  );
+  const pinnedIsland = useMemo(
+    () => resolveProfileIsland(mosaic.islands, profileIslandIds, state.pinnedPersonId, pinnedIslandId),
+    [mosaic, profileIslandIds, state.pinnedPersonId, pinnedIslandId],
+  );
+  // The face stays mounted on close so it can settle back during the return zoom.
+  const [surfaceIsland, setSurfaceIsland] = useState<MosaicIsland | null>(null);
+  const [surfaceRaised, setSurfaceRaised] = useState(false);
+  const [wheelDesaturated, setWheelDesaturated] = useState(false);
+  const monochromeFilterId = `tax-monochrome-${useId().replace(/:/g, "")}`;
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setSurfaceRaised(false);
+    if (pinnedIsland) {
+      setSurfaceIsland(pinnedIsland);
+      setWheelDesaturated(true);
+      const timer = window.setTimeout(() => setSurfaceRaised(true), reduced ? 0 : 700);
+      return () => window.clearTimeout(timer);
     }
+    const timer = window.setTimeout(
+      () => {
+        setSurfaceIsland(null);
+        setWheelDesaturated(false);
+      },
+      reduced ? 0 : 650,
+    );
+    return () => window.clearTimeout(timer);
+  }, [pinnedIsland]);
+
+  // The pinned researcher's papers, which fill the raised face.
+  const [pinnedPapers, setPinnedPapers] = useState<{ id: string; papers: PersonPaper[] } | null>(null);
+  useEffect(() => {
+    const id = state.pinnedPersonId;
+    if (!id) return;
+    let current = true;
+    fetchPersonPapers(id)
+      .then((papers) => current && setPinnedPapers({ id, papers }))
+      .catch(() => current && setPinnedPapers(null));
+    return () => {
+      current = false;
+    };
+  }, [state.pinnedPersonId]);
+
+  function clearHover() {
+    setHoveredId(null);
+    setHoveredIslandId(null);
+    setHoveredMosaicId(null);
+    setHoveredOwner(null);
+    setHoverScreen(null);
   }
 
-  function pinAndZoom(p: TaxPerson) {
-    dispatch({ type: "SET_PINNED", id: p.id });
-    const dot = dotById.get(p.id);
-    if (!dot || !svgRef.current || !zoomRef.current) return;
-    const cx = rings.cx + dot.x;
-    const cy = rings.cy + dot.y;
-    const k = 2.4;
-    const tx = size.width / 2 - cx * k;
-    const ty = size.height / 2 - cy * k;
+  function unpin() {
+    dispatch({ type: "SET_PINNED", id: null });
+    clearHover();
+  }
+
+  const beforePersonSelection = useRef(zoomIdentity);
+  const personClick = useRef({ x: 0, y: 0, transform: zoomIdentity });
+  const [personCardSize, setPersonCardSize] = useState<{ width: number; height: number } | null>(null);
+  const [personPlacement, setPersonPlacement] = useState({ x: 0, y: 0, ready: false });
+  const measurePersonCard = useCallback((next: { width: number; height: number }) => {
+    setPersonCardSize((old) => (old?.width === next.width && old?.height === next.height ? old : next));
+  }, []);
+  // The card sits left of the side panel, with a small gap.
+  const personCardRight = panelLeft - 16;
+  const previousPinnedId = useRef<string | null>(null);
+  useEffect(() => {
+    const wasPinned = previousPinnedId.current;
+    previousPinnedId.current = state.pinnedPersonId;
+    if (!svgRef.current || !zoomRef.current) return;
+    if (!state.pinnedPersonId && !wasPinned) return;
+    let target = beforePersonSelection.current;
+    if (state.pinnedPersonId) {
+      // Wait for the face to be lifted and the card to be measured.
+      if (!surfaceRaised || surfaceIsland?.id !== pinnedIsland?.id) return;
+      const bounds = pinnedIsland ? [profileSurfaceBounds(pinnedIsland)] : [];
+      if (!personCardSize) return;
+      const frame = { x0: 16, y0: 100, x1: personCardRight, y1: size.height - 100 };
+      const plan = placePersonCard(
+        bounds, rings.cx, rings.cy, frame, personCardSize.width, personCardSize.height,
+        personClick.current, personClick.current.transform,
+      );
+      if (!plan) return;
+      setPersonPlacement({ x: plan.x, y: plan.y, ready: false });
+      const fitted = plan.fit!;
+      target = zoomIdentity.translate(fitted.x, fitted.y).scale(fitted.k);
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sameView =
+      Math.abs(transform.x - target.x) < 0.01 && Math.abs(transform.y - target.y) < 0.01 && Math.abs(transform.k - target.k) < 0.001;
     select(svgRef.current)
+      .interrupt()
       .transition()
-      .duration(500)
-      .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k));
+      .duration(reduced || sameView ? 0 : 650)
+      .call(zoomRef.current.transform, target)
+      .on("end.personCard", () => setPersonPlacement((old) => ({ ...old, ready: true })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.pinnedPersonId, pinnedIsland, rings, size.width, size.height, personCardSize, personCardRight, surfaceRaised, surfaceIsland]);
+
+  useEffect(() => {
+    if (!state.pinnedPersonId) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dispatch({ type: "SET_PINNED", id: null });
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [state.pinnedPersonId, dispatch]);
+
+  function pinAndZoom(p: TaxPerson, click?: { x: number; y: number }, islandId: string | null = null) {
+    if (state.pinnedPersonId === p.id && pinnedIslandId === islandId) return;
+    if (!state.pinnedPersonId) beforePersonSelection.current = transform;
+    setPinnedIslandId(islandId);
+    personClick.current = { ...(click ?? { x: size.width / 2, y: size.height / 2 }), transform };
+    if (state.pinnedPersonId !== p.id) setPersonCardSize(null);
+    setPersonPlacement((old) => ({ ...old, ready: false }));
+    clearHover();
+    stopReading();
+    setPinnedPath(null);
+    dispatch({ type: "SET_PINNED", id: p.id });
   }
 
   const rosterRows = useMemo<RosterRow[]>(() => {
+    if (isRegionRoster) {
+      const countries = new Set(
+        [...uniTotals.keys()].map((uni) => TAX_UNI_COUNTRY.get(uni)).filter((cc): cc is string => !!cc),
+      );
+      return [...countries].map((cc) => {
+        const papers = paperCounts?.by_country?.[cc] ?? null;
+        return {
+          id: `country:${cc}`,
+          label: labelForScope(`country:${cc}`),
+          sub: papers == null ? "—" : fmtInt(papers),
+          papers,
+          isUniversity: false,
+          isCountry: true,
+        };
+      });
+    }
     if (isCountryWheel) {
       return [...uniTotals.keys()].map((uni) => ({
         id: uni,
-        label: uni,
+        label: studyInstitutionName(uni),
         sub: fmtInt(uniTotals.get(uni)?.papers ?? 0),
+        papers: uniTotals.get(uni)?.papers ?? 0,
         isUniversity: true,
       }));
     }
@@ -370,18 +699,26 @@ export default function TaxonomyView({
         id: d.person.id,
         label: d.person.name,
         sub: fmtInt(d.person.quantum_papers),
+        papers: d.person.quantum_papers ?? 0,
         isUniversity: false,
       }));
-  }, [isCountryWheel, uniTotals, dots]);
+  }, [isRegionRoster, isCountryWheel, uniTotals, paperCounts, dots]);
 
   const filteredRows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return rosterRows;
-    return rosterRows.filter((r) => r.label.toLowerCase().includes(q));
-  }, [rosterRows, query]);
+    const q = isCountryWheel ? "" : query.trim().toLowerCase();
+    const rows = q ? rosterRows.filter((r) => r.label.toLowerCase().includes(q)) : [...rosterRows];
+    if (rosterSort === "papers") rows.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
+    else rows.sort((a, b) => a.label.localeCompare(b.label));
+    return rows;
+  }, [rosterRows, query, isCountryWheel, rosterSort]);
 
   return (
-    <div className="tax-view" ref={containerRef}>
+    <div
+      className={"tax-view" + (wheelDesaturated ? " tax-person-selected" : "") + (surfaceRaised ? " tax-surface-raised" : "")}
+      ref={containerRef}
+      onPointerDownCapture={hideOverview}
+      onWheelCapture={hideOverview}
+    >
       <svg
         ref={svgRef}
         width={size.width}
@@ -393,23 +730,45 @@ export default function TaxonomyView({
       >
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
           {layout && (
-            <g transform={`translate(${rings.cx},${rings.cy})`}>
+            <g transform={`translate(${rings.cx},${rings.cy})`} ref={wheelRef}>
               <g className="tax-arcs">
                 {layout.arcs.map((n) => (
-                  <path key={taxNodePath(n)} d={arcPathFor(n, rings) ?? undefined} fill={arcFill(n)} />
+                  <path
+                    key={taxNodePath(n)}
+                    data-morph={"arc:" + taxNodePath(n)}
+                    d={arcPathFor(n, rings) ?? undefined}
+                    fill={arcFill(n)}
+                  />
                 ))}
               </g>
 
-              <g className="tax-tiles">
+              {wheelDesaturated && (
+                <defs>
+                  <filter id={monochromeFilterId} colorInterpolationFilters="sRGB">
+                    <feColorMatrix type="saturate" values="0">
+                      {!window.matchMedia("(prefers-reduced-motion: reduce)").matches && (
+                        <animate attributeName="values" from="1" to="0" dur="0.7s" fill="freeze" />
+                      )}
+                    </feColorMatrix>
+                  </filter>
+                </defs>
+              )}
+              <g className="tax-tiles" filter={wheelDesaturated ? `url(#${monochromeFilterId})` : undefined}>
                 {mosaic.tiles.map((t) => {
-                  const dim = highlightedId != null && highlightedId !== t.ownerId;
+                  // With a researcher pinned, only the pinned block counts as theirs.
+                  const owned = ownerMatches(t.ownerId) && (!pinnedIsland || isUniOwner(t.owner) || t.islandId === pinnedIsland.id);
+                  const dim = (highlightedId != null || wheelDesaturated) && !owned;
+                  const related = !dim && highlightedId != null && hoveredIslandId != null && t.islandId !== hoveredIslandId;
                   return (
                     <path
                       key={t.id}
+                      data-morph={"tile:" + t.key}
                       d={t.d}
                       fill={t.fill}
-                      className={"tax-mosaic-tile" + (dim ? " dim" : "")}
+                      className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "") + (pinnedIsland && owned ? " branch-tile" : "")}
                       onMouseEnter={(e) => {
+                        hideOverview();
+                        setHoveredIslandId(t.islandId);
                         setHoveredId(t.ownerId);
                         setHoveredMosaicId(t.ownerId);
                         setHoveredOwner(t.owner);
@@ -417,6 +776,7 @@ export default function TaxonomyView({
                       }}
                       onMouseMove={(e) => setHoverScreen({ x: e.clientX, y: e.clientY })}
                       onMouseLeave={() => {
+                        setHoveredIslandId(null);
                         setHoveredId(null);
                         setHoveredMosaicId(null);
                         setHoveredOwner(null);
@@ -427,7 +787,7 @@ export default function TaxonomyView({
                         if (isUniOwner(t.owner)) {
                           dispatch({ type: "SET_SCOPE", scope: t.owner.university });
                         } else {
-                          pinAndZoom(t.owner);
+                          pinAndZoom(t.owner, { x: e.clientX, y: e.clientY }, t.islandId);
                         }
                       }}
                     />
@@ -435,9 +795,19 @@ export default function TaxonomyView({
                 })}
               </g>
 
+              <g className="tax-morph-ghosts" ref={ghostsRef} />
+
               <g className="tax-islands">
-                {hotIslands.map((isl) => (
-                  <path key={isl.id} d={isl.d} className="tax-island-outline hot" />
+                {/* the hovered block is drawn last so its outline sits on top */}
+                {[...hotIslands].sort((x, y) => Number(x.id === hoveredIslandId) - Number(y.id === hoveredIslandId)).map((isl) => (
+                  <path
+                    key={isl.id}
+                    d={isl.d}
+                    className={
+                      "tax-island-outline hot" +
+                      (hoveredIslandId ? (isl.id === hoveredIslandId ? " primary" : " related") : "")
+                    }
+                  />
                 ))}
               </g>
 
@@ -445,33 +815,88 @@ export default function TaxonomyView({
                 {layout.arcs.map((n) => {
                   const geom = curvedLabelGeom(n, rings);
                   if (!geom) return null;
-                  // font size + truncation are resolved from the LIVE zoom
-                  // level every render (not memoized with the geometry) —
-                  // as you zoom in past the cap the local size shrinks to
-                  // hold a stable on-screen size, which frees up room to
-                  // un-truncate the name instead of just growing the "…".
-                  const fitted = fitLabelText(geom, transform.k);
+                  // Names are not drawn on the wheel; hovering a band shows them in a card.
                   const band = sectorBandPath(n, rings);
-                  const pathId = labelPathId(taxNodePath(n));
                   return (
-                    <g key={taxNodePath(n)}>
-                      {band && <path className="tax-sector-band" d={band} />}
-                      <path id={pathId} d={geom.pathD} className="tax-arc-label-path" />
-                      <text className={"tax-curved-label depth-" + n.depth} fontSize={fitted.fontSize}>
-                        <textPath href={"#" + pathId} startOffset="50%" textAnchor="middle">
-                          {fitted.text}
-                        </textPath>
-                      </text>
+                    <g
+                      key={taxNodePath(n)}
+                      className="tax-label-group"
+                      onMouseEnter={() => readPath(taxNodePath(n))}
+                      onMouseLeave={stopReading}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const path = taxNodePath(n);
+                        setPinnedPath((prev) => (prev === path ? null : path));
+                      }}
+                    >
+                      {band && (
+                        <path
+                          data-morph={"band:" + taxNodePath(n)}
+                          className={
+                            "tax-sector-band" +
+                            (readingDepths.has(taxNodePath(n)) ? " branch" : "") +
+                            (taxNodePath(n) === pinnedPath ? " pinned" : "")
+                          }
+                          style={
+                            readingDepths.has(taxNodePath(n))
+                              ? ({ "--depth-delay": `${(n.depth - 1) * 220}ms` } as CSSProperties)
+                              : undefined
+                          }
+                          d={band}
+                        />
+                      )}
                     </g>
                   );
                 })}
               </g>
 
               <circle className="tax-center-hole" r={rings.ringIn[1]} />
+
+              {surfaceIsland && (
+                <ProfileSurface
+                  key={surfaceIsland.id}
+                  island={surfaceIsland}
+                  scale={transform.k}
+                  raised={surfaceRaised && !!state.pinnedPersonId}
+                  papers={pinnedPapers?.id === surfaceIsland.ownerId ? pinnedPapers.papers : null}
+                />
+              )}
             </g>
           )}
         </g>
       </svg>
+
+      {caption && (
+        <p className="tax-caption" data-hidden={!!state.pinnedPersonId} aria-hidden={!!state.pinnedPersonId}>
+          {caption}
+        </p>
+      )}
+
+      {layout && overviewNodes.length > 0 && (
+        <DisciplineCallouts
+          key={overviewRun}
+          nodes={overviewNodes}
+          rings={rings}
+          transform={transform}
+          width={size.width}
+          height={size.height}
+          labelWidth={CALLOUT_WIDTH}
+          visible={overview}
+        />
+      )}
+
+      {readingNodes.length > 0 && (
+        <DisciplineCard
+          nodes={readingNodes}
+          pinned={pinnedPath != null}
+          onUnpin={() => setPinnedPath(null)}
+          summary={pinnedPath ? pinnedSummary : null}
+          scopeLabel={labelForScope(state.scope)}
+          rings={rings}
+          transform={transform}
+          frame={{ x0: 16, y0: 96, x1: cardColumnRight, y1: size.height - 100 }}
+        />
+      )}
 
       {loading && (
         <div className="tax-status glass-panel">
@@ -486,53 +911,110 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <div className="tax-roster glass-panel">
-          <div className="tax-roster-head">
-            <span>{isCountryWheel ? "Universities" : "Researchers"}</span>
-            <span className="tax-roster-head-sub">papers</span>
-          </div>
-          <input
-            type="text"
-            className="tax-roster-search"
-            placeholder="Search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <div className="tax-roster-list">
-            {filteredRows.map((row) => {
-              const active = row.isUniversity ? highlightedId === "uni::" + row.id : highlightedId === row.id;
-              return (
-                <div
-                  key={row.id}
-                  ref={(el) => {
-                    if (el) rowRefs.current.set(row.id, el);
-                    else rowRefs.current.delete(row.id);
-                  }}
-                  className={"tax-roster-row" + (active ? " active" : "")}
-                  onMouseEnter={(e) => {
-                    if (row.isUniversity) return;
-                    setHoveredId(row.id);
-                    setHoverScreen({ x: e.clientX, y: e.clientY });
-                  }}
-                  onMouseLeave={() => {
-                    if (row.isUniversity) return;
-                    setHoveredId(null);
-                  }}
-                  onClick={(e) => {
-                    if (row.isUniversity) {
-                      dispatch({ type: "SET_SCOPE", scope: row.id });
-                      return;
-                    }
-                    setHoverScreen({ x: e.clientX, y: e.clientY });
-                    setLockedRosterId(lockedRosterId === row.id ? null : row.id);
+        <div
+          className="tax-roster glass-panel"
+          style={{ left: panelLeft, right: "auto", width: PANEL_WIDTH, height: panelHeight != null ? panelHeight + 28 : undefined }}
+        >
+          <div className="tax-roster-body" ref={panelBodyRef}>
+            <div className="tax-roster-context">
+              <div className="tax-roster-heading">
+                {parentScope && (
+                  <button
+                    type="button"
+                    className="tax-roster-back"
+                    aria-label={`Back to ${labelForScope(parentScope)}`}
+                    title={`Back to ${labelForScope(parentScope)}`}
+                    onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
+                  >
+                    ←
+                  </button>
+                )}
+                <div className="tax-roster-title">
+                  <h2>{labelForScope(state.scope)}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="tax-roster-overview"
+                  data-active={overview}
+                  aria-label="Show the overview"
+                  title="Show the overview"
+                  onClick={() => {
+                    setOverview(true);
+                    setOverviewRun((run) => run + 1);
                   }}
                 >
-                  <span className="label">{row.label}</span>
-                  <span className="sub">{row.sub}</span>
-                </div>
-              );
-            })}
-            {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="2.5" />
+                    <circle cx="8" cy="8" r="6.5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div className="tax-roster-sort">
+              <select
+                aria-label={`Sort ${rosterNoun}`}
+                title="Change sorting"
+                value={rosterSort}
+                onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
+              >
+                <option value="name">A–Z</option>
+                <option value="papers">Papers</option>
+              </select>
+            </div>
+            {!isCountryWheel && (
+              <input
+                type="text"
+                className="tax-roster-search"
+                placeholder="Search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
+              {filteredRows.map((row) => {
+                const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
+                // A country row also lights up while one of its universities is hovered.
+                const active =
+                  highlightedId === rowKey ||
+                  (!!row.isCountry && !!highlightedId?.startsWith("uni::") &&
+                    `country:${TAX_UNI_COUNTRY.get(highlightedId.slice(5))}` === row.id);
+                return (
+                  <div
+                    key={row.id}
+                    data-roster-id={row.id}
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(row.id, el);
+                      else rowRefs.current.delete(row.id);
+                    }}
+                    className={"tax-roster-row" + (active ? " active" : "")}
+                    onMouseEnter={(e) => {
+                      hideOverview();
+                      setHoveredId(rowKey);
+                      setHoverScreen({ x: e.clientX, y: e.clientY });
+                    }}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={(e) => {
+                      if (row.isUniversity || row.isCountry) {
+                        dispatch({ type: "SET_SCOPE", scope: row.id });
+                        return;
+                      }
+                      const person = dotById.get(row.id)?.person;
+                      if (person) pinAndZoom(person, { x: e.clientX, y: e.clientY });
+                    }}
+                  >
+                    <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
+                      {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
+                      {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
+                      {row.label}
+                    </span>
+                    {rosterSort === "papers" && (
+                      <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
+                    )}
+                  </div>
+                );
+              })}
+              {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
+            </AnimatedRosterList>
           </div>
         </div>
       )}
@@ -540,7 +1022,13 @@ export default function TaxonomyView({
       {displayedPerson &&
         (pinnedPerson ? (
           <Tooltip
+            key={pinnedPerson.id}
             person={pinnedPerson}
+            researchProfile={<ResearchProfile person={pinnedPerson} />}
+            placement={personPlacement}
+            onMeasure={measurePersonCard}
+            maxHeight={Math.max(120, size.height - 200)}
+            rightBoundary={personCardRight}
             x={size.width / 2}
             y={size.height / 2 - 100}
             pinned
@@ -565,8 +1053,9 @@ export default function TaxonomyView({
 
       {!displayedPerson && displayedUni && hoverScreen && (
         <UniversityCard
-          name={displayedUni.name}
+          name={studyInstitutionName(displayedUni.name)}
           arcName={displayedUni.arcName}
+          arcDepth={displayedUni.arcDepth}
           people={displayedUni.people}
           totalPeople={displayedUni.totalPeople}
           papers={displayedUni.quantum_papers}

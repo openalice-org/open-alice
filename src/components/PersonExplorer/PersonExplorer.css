@@ -449,3 +449,79 @@
   margin-top: 0;
   line-height: 1.2;
 }
+
+/* Domain colours: what the colours of the papers mean (shown only while "Domain colour" is on) */
+.pe-legend {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  pointer-events: none;
+  /* it rises in when the colours come on and sinks away when they go off */
+  animation: pe-legend-out 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+.pe-legend[data-on] {
+  animation: pe-legend-in 360ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+@keyframes pe-legend-in {
+  from {
+    opacity: 0;
+    visibility: visible;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}
+@keyframes pe-legend-out {
+  from {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pe-legend,
+  .pe-legend[data-on] {
+    animation: none;
+  }
+  .pe-legend:not([data-on]) {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+.pe-legend-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink);
+}
+.pe-legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pe-legend-key i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+.pe-legend-note {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-dim);
+}

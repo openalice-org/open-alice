@@ -1,0 +1,42 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "ntnu.svg": {
+      "url": "https://www.ntnu.edu/o/ntnu-theme/images/ntnu-logo-web-v1.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "uib.svg": {
+      "url": "https://www.uib.no/themes/custom/uib/public/image/logo-uib-dark-en.svg",
+      "note": "Official site paths unchanged; added viewBox matching the original 310 × 57 viewport for responsive scaling."
+    },
+    "oslomet.svg": {
+      "url": "https://www.oslomet.no/globalassets/logo/logo.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "nmbu.svg": {
+      "url": "https://www.nmbu.no/en",
+      "note": "Header SVG extracted from official homepage; paths and proportions unchanged."
+    },
+    "uis.svg": {
+      "url": "https://www.uis.no/en",
+      "note": "Header SVG extracted from official homepage; paths and proportions unchanged. Added SVG namespace for standalone use."
+    },
+    "usn.svg": {
+      "url": "https://www.usn.no/english/",
+      "note": "Header SVG extracted from official homepage; paths and proportions unchanged."
+    },
+    "uio.svg": {
+      "url": "https://www.uio.no/om/designmanual/profilelementer/logo/formell-logo-engelsk/04_uio_full_logo_eng_pos.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "uia.svg": {
+      "url": "https://www.uia.no/vrtx/dist/resources/x1/images/logo-en.svg",
+      "note": "Official site asset, unchanged."
+    },
+    "uit.svg": {
+      "url": "https://uit.no/ressurs/uit/profil2019/logo/UiT_logo_Engelsk.zip",
+      "archive_path": "UiT logo Engelsk/UiT logo PNG for skjerm Engelsk/UiT_Logo_Eng_2l_Bla_RGB.png",
+      "note": "Official two-line English PNG embedded unchanged in an SVG viewport; artwork is not redrawn."
+    }
+  }
+}

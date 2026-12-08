@@ -372,3 +372,46 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* A measure's name with a dashed underline; its explanation opens beneath it. */
+.detail-metric-help {
+  position: relative;
+}
+
+.detail-metric-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dashed;
+  text-decoration-color: var(--ink-faint);
+  text-underline-offset: 4px;
+  cursor: default;
+}
+
+.detail-metric-label:focus-visible {
+  outline: 1px solid var(--ink-dim);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.detail-metric-tooltip {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  width: 270px;
+  max-width: 70vw;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid #d4d4d0;
+  border-radius: 8px;
+  background: #fafaf8;
+  box-shadow: 0 6px 20px #00000012;
+  font: 400 12px/1.5 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+}
