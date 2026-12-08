@@ -32,10 +32,9 @@ export default function DisciplineCard({ nodes, rings, transform, frame }: Props
     y0: (rings.cy + b.y0) * transform.k + transform.y,
     y1: (rings.cy + b.y1) * transform.k + transform.y,
   };
-  const onLeft = Math.sin((active.x0 + active.x1) / 2) < 0;
   const preferredY = (screen.y0 + screen.y1) / 2 - height / 2;
   const at = placeSubjectCard(screen, frame, CARD_WIDTH, height, {
-    x: onLeft ? frame.x0 : frame.x1 - CARD_WIDTH,
+    x: frame.x1 - CARD_WIDTH,
     y: preferredY,
   });
 

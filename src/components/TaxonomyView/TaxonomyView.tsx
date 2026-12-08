@@ -48,6 +48,10 @@ interface RosterRow {
   isCountry?: boolean;
 }
 
+const CARD_COLUMN_WIDTH = 256;
+const PANEL_WIDTH = 260;
+const PANEL_GAP = 56;
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -237,18 +241,24 @@ export default function TaxonomyView({
     return filterByTimeWindow(base, state.timeWindow) as TaxPerson[];
   }, [data, wheelCountry, state.scope, state.timeWindow]);
 
-  // The wheel sits in the area left of the side panel (260px wide, 64px inset,
-  // plus a gap), with a column on each side kept free for the name cards.
-  const cardColumnWidth = clamp(size.width * 0.14, 130, 190);
-  const wheelAreaWidth = Math.max(580, size.width - 330);
-  const rings = useMemo(() => {
+  // Left to right: a column for the name cards, the wheel, a small gap and the
+  // side panel. The whole group is centred, so the panel stays close to the wheel.
+  const { rings, panelLeft, cardColumnRight } = useMemo(() => {
+    const margin = 32;
+    const cardColumn = CARD_COLUMN_WIDTH;
     const radius = Math.max(
       110,
-      Math.min((wheelAreaWidth - cardColumnWidth * 2 - 48) / 2, size.height / 2 - 110),
+      Math.min((size.width - margin * 2 - cardColumn - PANEL_GAP - PANEL_WIDTH) / 2, size.height / 2 - 110),
     );
     const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
-    return { ...fitted, cx: wheelAreaWidth / 2, cy: size.height / 2 };
-  }, [size.height, wheelAreaWidth, cardColumnWidth]);
+    const groupWidth = cardColumn + fitted.taxR * 2 + PANEL_GAP + PANEL_WIDTH;
+    const cx = Math.max(margin, (size.width - groupWidth) / 2) + cardColumn + fitted.taxR;
+    return {
+      rings: { ...fitted, cx, cy: size.height / 2 },
+      panelLeft: cx + fitted.taxR + PANEL_GAP,
+      cardColumnRight: cx - fitted.taxR - 8,
+    };
+  }, [size.width, size.height]);
 
   const layout = useMemo(() => {
     if (!data) return null;
@@ -530,7 +540,7 @@ export default function TaxonomyView({
           nodes={readingNodes}
           rings={rings}
           transform={transform}
-          frame={{ x0: 16, y0: 96, x1: wheelAreaWidth - 8, y1: size.height - 100 }}
+          frame={{ x0: 16, y0: 96, x1: cardColumnRight, y1: size.height - 100 }}
         />
       )}
 
@@ -547,7 +557,7 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <div className="tax-roster glass-panel">
+        <div className="tax-roster glass-panel" style={{ left: panelLeft, right: "auto" }}>
           {isCountryWheel ? (
             <>
               <div className="tax-roster-context">
