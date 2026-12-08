@@ -506,3 +506,102 @@
   stroke: currentColor;
   stroke-width: 1.2;
 }
+
+/* Hovering a label outlines its sector and the ones above it, outermost last. */
+.tax-sector-band.branch {
+  stroke: #4e6d80;
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+  animation: band-in 400ms ease var(--depth-delay, 0ms) both;
+}
+
+@keyframes band-in {
+  from { stroke-opacity: 0; }
+  to { stroke-opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tax-sector-band.branch {
+    animation: none;
+  }
+}
+
+/* ---- pinned area ------------------------------------------------------ */
+
+.tax-label-group {
+  cursor: pointer;
+}
+
+.tax-sector-band.pinned {
+  stroke: #1f2f3a;
+  stroke-width: 1.6px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.discipline-card.pinned {
+  pointer-events: auto;
+}
+
+.discipline-card-pin {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font: 400 9px/1.4 "Courier New", Courier, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4e6d80;
+}
+
+.discipline-card-pin button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: #4e6d80;
+  cursor: pointer;
+}
+
+.discipline-card-pin button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.discipline-card-summary {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.discipline-card-lead + .discipline-card-lead {
+  margin-top: 12px;
+}
+
+.discipline-card-lead p {
+  margin: 0 0 4px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.discipline-card-lead h3 {
+  margin: 0;
+  font: 500 15px/1.25 var(--serif);
+  color: var(--ink);
+}
+
+.discipline-card-lead span {
+  font: 400 11px/1.5 "Courier New", Courier, monospace;
+  color: var(--ink-faint);
+}
+
+.discipline-card .discipline-card-total {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}

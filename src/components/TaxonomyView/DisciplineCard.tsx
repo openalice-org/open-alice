@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { type TaxHierarchyNode, type TaxRings } from "../../lib/taxonomy";
 import { islandBounds, placeSubjectCard } from "../../lib/taxonomyFocus";
+import { fmtInt } from "../../lib/format";
 
 const LEVEL_NAMES = ["", "Field", "Subfield", "Topic"];
 const CARD_WIDTH = 240;
@@ -12,15 +13,62 @@ interface Props {
   transform: { x: number; y: number; k: number };
   /** Area the card may use, in screen pixels. */
   frame: { x0: number; y0: number; x1: number; y1: number };
+  /** A pinned card stays until released and shows who works in the area. */
+  pinned?: boolean;
+  onUnpin?: () => void;
+  summary?: AreaSummary | null;
+  scopeLabel?: string;
+}
+
+/** Who works in a subject area, within the current scope. */
+export interface AreaSummary {
+  researchers: number;
+  /** Share of the scope's classified researchers, 0-1. */
+  share: number;
+  countries: Leaders | null;
+  universities: Leaders | null;
+}
+
+interface Leaders {
+  count: number;
+  names: string[];
+}
+
+function Leading({ title, leaders }: { title: string; leaders: Leaders }): ReactNode {
+  return (
+    <div className="discipline-card-lead">
+      <p>{title}</p>
+      {leaders.count === 0 ? (
+        <h3>No researchers in this area</h3>
+      ) : (
+        <>
+          <h3>{leaders.names.join(" · ")}</h3>
+          <span>
+            {fmtInt(leaders.count)} researcher{leaders.count === 1 ? "" : "s"}
+            {leaders.names.length > 1 ? " each" : ""}
+          </span>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Full names for the hovered sector, placed beside the wheel and clear of it. */
-export default function DisciplineCard({ nodes, rings, transform, frame }: Props) {
+export default function DisciplineCard({
+  nodes,
+  rings,
+  transform,
+  frame,
+  pinned = false,
+  onUnpin,
+  summary,
+  scopeLabel,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(100);
   useLayoutEffect(() => {
     if (ref.current) setHeight(ref.current.getBoundingClientRect().height);
-  }, [nodes]);
+  });
 
   const active = nodes[nodes.length - 1];
   if (!active) return null;
@@ -41,10 +89,18 @@ export default function DisciplineCard({ nodes, rings, transform, frame }: Props
   return (
     <div
       ref={ref}
-      className="discipline-card"
+      className={"discipline-card" + (pinned ? " pinned" : "")}
       role="tooltip"
       style={{ left: at.x, top: at.y, width: CARD_WIDTH }}
     >
+      {pinned && (
+        <div className="discipline-card-pin">
+          <span>Pinned area</span>
+          <button type="button" onClick={onUnpin}>
+            Unpin ×
+          </button>
+        </div>
+      )}
       {nodes.map((node) => (
         <div
           key={node.depth}
@@ -56,6 +112,16 @@ export default function DisciplineCard({ nodes, rings, transform, frame }: Props
           <h2>{node.data.name}</h2>
         </div>
       ))}
+      {summary && (
+        <div className="discipline-card-summary">
+          {summary.countries && <Leading title="Country with most researchers in this area" leaders={summary.countries} />}
+          {summary.universities && <Leading title="University with most researchers in this area" leaders={summary.universities} />}
+          <p className="discipline-card-total">
+            {fmtInt(summary.researchers)} researcher{summary.researchers === 1 ? "" : "s"} across {scopeLabel} ·{" "}
+            {summary.share > 0 && summary.share < 0.01 ? "<1" : Math.round(summary.share * 100)}% of its profile
+          </p>
+        </div>
+      )}
     </div>
   );
 }

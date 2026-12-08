@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
 import "d3-transition"; // augments Selection with .transition() used below
@@ -10,6 +10,7 @@ import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../
 import { fmtInt } from "../../lib/format";
 import { filterByTimeWindow } from "../../lib/people";
 import { countryOfScope, labelForScope, NORDICS_SCOPE } from "../../lib/institutions";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import {
   TAX_UNIS,
   TAX_UNI_COUNTRY,
@@ -167,9 +168,12 @@ export default function TaxonomyView({
   const readingTimer = useRef<number | null>(null);
   function readPath(path: string) {
     hideOverview();
+    if (pinnedPath) return;
     if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
     readingTimer.current = window.setTimeout(() => setReadingPath(path), 250);
   }
+  // A clicked label stays pinned, with its leading countries/universities, until released.
+  const [pinnedPath, setPinnedPath] = useState<string | null>(null);
   function stopReading() {
     if (readingTimer.current != null) window.clearTimeout(readingTimer.current);
     readingTimer.current = null;
@@ -297,9 +301,16 @@ export default function TaxonomyView({
     [layout, rings],
   );
   const readingNodes = useMemo(() => {
-    const node = readingPath ? byPath?.get(readingPath) : null;
+    const activePath = pinnedPath ?? readingPath;
+    const node = activePath ? byPath?.get(activePath) : null;
     return node ? node.ancestors().reverse().filter((n) => n.depth > 0) : [];
-  }, [readingPath, byPath]);
+  }, [pinnedPath, readingPath, byPath]);
+  // The hovered sector and the sectors above it get a dashed outline.
+  const readingDepths = useMemo(() => {
+    const map = new Map<string, number>();
+    readingNodes.forEach((n) => map.set(taxNodePath(n), n.depth));
+    return map;
+  }, [readingNodes]);
 
   const sizeScale = useMemo(() => {
     const domainMax = max(scopedPeople, (p) => p.quantum_h_index ?? p.h_index ?? 0) ?? 1;
@@ -332,6 +343,40 @@ export default function TaxonomyView({
   );
 
   const anchorOf = useMemo(() => new Map(anchors.map((e) => [e.person.id, e.entry])), [anchors]);
+
+  // Who works in the pinned area: the people whose main subject lies inside it.
+  const pinnedSummary = useMemo(() => {
+    const node = pinnedPath ? byPath?.get(pinnedPath) : null;
+    if (!node) return null;
+    const inArea = scopedPeople.filter((p) => anchorOf.get(p.id)?.ancestorSet.has(node));
+    const leaders = (keyOf: (p: TaxPerson) => string | undefined, labelOf: (key: string) => string) => {
+      const counts = new Map<string, number>();
+      inArea.forEach((p) => {
+        const key = keyOf(p);
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      });
+      const top = Math.max(0, ...counts.values());
+      const names = [...counts].filter(([, n]) => n === top).map(([key]) => labelOf(key)).sort();
+      return { count: top, names };
+    };
+    return {
+      researchers: inArea.length,
+      share: scopedPeople.length ? inArea.length / scopedPeople.length : 0,
+      countries: isRegionRoster
+        ? leaders((p) => TAX_UNI_COUNTRY.get(p.university), (cc) => labelForScope(`country:${cc}`))
+        : null,
+      universities: isCountryWheel ? leaders((p) => p.university, studyInstitutionName) : null,
+    };
+  }, [pinnedPath, byPath, scopedPeople, anchorOf, isRegionRoster, isCountryWheel]);
+
+  // Moving to another country or university releases the pin; so does Escape.
+  useEffect(() => setPinnedPath(null), [state.scope]);
+  useEffect(() => {
+    if (!pinnedPath) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPinnedPath(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pinnedPath]);
 
   // Country wheel only: each university's wheel-wide {people, papers}, over
   // ALL of scopedPeople (not per-arc) — feeds uniAggregateEntries' "here of
@@ -577,8 +622,27 @@ export default function TaxonomyView({
                       className="tax-label-group"
                       onMouseEnter={() => readPath(taxNodePath(n))}
                       onMouseLeave={stopReading}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const path = taxNodePath(n);
+                        setPinnedPath((prev) => (prev === path ? null : path));
+                      }}
                     >
-                      {band && <path className="tax-sector-band" d={band} />}
+                      {band && (
+                        <path
+                          className={
+                            "tax-sector-band" +
+                            (readingDepths.has(taxNodePath(n)) ? " branch" : "") +
+                            (taxNodePath(n) === pinnedPath ? " pinned" : "")
+                          }
+                          style={
+                            readingDepths.has(taxNodePath(n))
+                              ? ({ "--depth-delay": `${(n.depth - 1) * 220}ms` } as CSSProperties)
+                              : undefined
+                          }
+                          d={band}
+                        />
+                      )}
                     </g>
                   );
                 })}
@@ -606,6 +670,10 @@ export default function TaxonomyView({
       {readingNodes.length > 0 && (
         <DisciplineCard
           nodes={readingNodes}
+          pinned={pinnedPath != null}
+          onUnpin={() => setPinnedPath(null)}
+          summary={pinnedPath ? pinnedSummary : null}
+          scopeLabel={labelForScope(state.scope)}
           rings={rings}
           transform={transform}
           frame={{ x0: 16, y0: 96, x1: cardColumnRight, y1: size.height - 100 }}
