@@ -202,3 +202,42 @@
   font-size: 12px;
   color: var(--ink-faint);
 }
+
+/* Nordics panel: title, subtitle and a country list with flags. */
+.tax-roster-context {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tax-roster-context h2 {
+  margin: 0;
+  font: 500 24px/1.1 var(--serif);
+  color: var(--ink);
+}
+
+.tax-roster-context p {
+  margin: 8px 0 0;
+  font: 400 11px/1.5 "Courier New", Courier, monospace;
+  color: var(--ink-faint);
+}
+
+.tax-roster-sort {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tax-roster-sort select {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: 400 11px/1 "Courier New", Courier, monospace;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.tax-country-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}

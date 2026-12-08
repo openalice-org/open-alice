@@ -9,7 +9,7 @@ import { useTaxonomyDataset } from "../../hooks/useTaxonomyDataset";
 import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../types";
 import { fmtInt } from "../../lib/format";
 import { filterByTimeWindow } from "../../lib/people";
-import { countryOfScope, NORDICS_SCOPE } from "../../lib/institutions";
+import { countryOfScope, labelForScope, NORDICS_SCOPE } from "../../lib/institutions";
 import {
   TAX_UNIS,
   TAX_UNI_COUNTRY,
@@ -29,6 +29,7 @@ import {
 } from "../../lib/taxonomy";
 import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicOwner } from "../../lib/mosaic";
 import Tooltip from "../Tooltip/Tooltip";
+import CountryFlag from "../GeoView/CountryFlag";
 import "./TaxonomyView.css";
 
 interface Dot {
@@ -44,6 +45,8 @@ interface RosterRow {
   label: string;
   sub: string;
   isUniversity: boolean;
+  papers?: number | null;
+  isCountry?: boolean;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -205,6 +208,9 @@ export default function TaxonomyView({
   // much bigger diff for no behavior change.
   const isCountryWheel = state.scope.startsWith("country:") || state.scope === NORDICS_SCOPE;
   const wheelCountry = countryOfScope(state.scope);
+  // On the Nordics wheel the side panel lists countries, not universities.
+  const isRegionRoster = state.scope === NORDICS_SCOPE;
+  const [countrySort, setCountrySort] = useState<"name" | "papers">("name");
 
   const scopedPeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
@@ -355,6 +361,22 @@ export default function TaxonomyView({
   }
 
   const rosterRows = useMemo<RosterRow[]>(() => {
+    if (isRegionRoster) {
+      const countries = new Set(
+        [...uniTotals.keys()].map((uni) => TAX_UNI_COUNTRY.get(uni)).filter((cc): cc is string => !!cc),
+      );
+      return [...countries].map((cc) => {
+        const papers = paperCounts?.by_country?.[cc] ?? null;
+        return {
+          id: `country:${cc}`,
+          label: labelForScope(`country:${cc}`),
+          sub: papers == null ? "—" : fmtInt(papers),
+          papers,
+          isUniversity: false,
+          isCountry: true,
+        };
+      });
+    }
     if (isCountryWheel) {
       return [...uniTotals.keys()].map((uni) => ({
         id: uni,
@@ -372,13 +394,19 @@ export default function TaxonomyView({
         sub: fmtInt(d.person.quantum_papers),
         isUniversity: false,
       }));
-  }, [isCountryWheel, uniTotals, dots]);
+  }, [isRegionRoster, isCountryWheel, uniTotals, paperCounts, dots]);
 
   const filteredRows = useMemo(() => {
+    if (isRegionRoster) {
+      const sorted = [...rosterRows];
+      if (countrySort === "papers") sorted.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
+      else sorted.sort((a, b) => a.label.localeCompare(b.label));
+      return sorted;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return rosterRows;
     return rosterRows.filter((r) => r.label.toLowerCase().includes(q));
-  }, [rosterRows, query]);
+  }, [rosterRows, query, isRegionRoster, countrySort]);
 
   return (
     <div className="tax-view" ref={containerRef}>
@@ -487,17 +515,39 @@ export default function TaxonomyView({
 
       {data && !loading && !error && (
         <div className="tax-roster glass-panel">
-          <div className="tax-roster-head">
-            <span>{isCountryWheel ? "Universities" : "Researchers"}</span>
-            <span className="tax-roster-head-sub">papers</span>
-          </div>
-          <input
-            type="text"
-            className="tax-roster-search"
-            placeholder="Search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          {isRegionRoster ? (
+            <>
+              <div className="tax-roster-context">
+                <h2>{labelForScope(state.scope)}</h2>
+                <p>Quantum papers</p>
+              </div>
+              <div className="tax-roster-sort">
+                <select
+                  aria-label="Sort countries"
+                  title="Change sorting"
+                  value={countrySort}
+                  onChange={(e) => setCountrySort(e.target.value === "papers" ? "papers" : "name")}
+                >
+                  <option value="name">A–Z</option>
+                  <option value="papers">Papers</option>
+                </select>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="tax-roster-head">
+                <span>{isCountryWheel ? "Universities" : "Researchers"}</span>
+                <span className="tax-roster-head-sub">papers</span>
+              </div>
+              <input
+                type="text"
+                className="tax-roster-search"
+                placeholder="Search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </>
+          )}
           <div className="tax-roster-list">
             {filteredRows.map((row) => {
               const active = row.isUniversity ? highlightedId === "uni::" + row.id : highlightedId === row.id;
@@ -519,7 +569,7 @@ export default function TaxonomyView({
                     setHoveredId(null);
                   }}
                   onClick={(e) => {
-                    if (row.isUniversity) {
+                    if (row.isUniversity || row.isCountry) {
                       dispatch({ type: "SET_SCOPE", scope: row.id });
                       return;
                     }
@@ -527,8 +577,11 @@ export default function TaxonomyView({
                     setLockedRosterId(lockedRosterId === row.id ? null : row.id);
                   }}
                 >
-                  <span className="label">{row.label}</span>
-                  <span className="sub">{row.sub}</span>
+                  <span className={"label" + (row.isCountry ? " tax-country-name" : "")}>
+                    {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
+                    {row.label}
+                  </span>
+                  {(!isRegionRoster || countrySort === "papers") && <span className="sub">{row.sub}</span>}
                 </div>
               );
             })}
