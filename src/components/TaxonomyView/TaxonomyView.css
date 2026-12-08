@@ -811,3 +811,43 @@
     transition: none;
   }
 }
+
+/* ---- keyboard focus and the "open" arrow on rows ---------------------- */
+
+.tax-roster-row:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: -2px;
+}
+
+.tax-row-enter {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.2;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.tax-roster-row:hover .tax-row-enter,
+.tax-roster-row:focus-visible .tax-row-enter {
+  opacity: 1;
+  transform: none;
+}
+
+.tax-label-group:focus {
+  outline: none;
+}
+
+.tax-label-group:focus-visible .tax-sector-band {
+  stroke: #4e6d80;
+  stroke-width: 1.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tax-row-enter {
+    transition: none;
+  }
+}

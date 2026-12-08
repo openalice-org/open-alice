@@ -524,9 +524,9 @@ export default function TaxonomyView({
   // see its state doc above), so this never fights the user's own scrolling
   // of the roster.
   useEffect(() => {
-    if (!hoveredMosaicId) return;
+    if (!hoveredMosaicId || state.pinnedPersonId) return; // a pinned researcher stays where the roster shows them
     rowRefs.current.get(hoveredMosaicId)?.scrollIntoView({ block: "nearest" });
-  }, [hoveredMosaicId]);
+  }, [hoveredMosaicId, state.pinnedPersonId]);
 
   // ---- focusing on one researcher --------------------------------------
   // Clicking a block pins that person: the wheel greys out, the camera fits the
@@ -712,6 +712,24 @@ export default function TaxonomyView({
     return rows;
   }, [rosterRows, query, isCountryWheel, rosterSort]);
 
+  // Selecting a researcher the roster isn't showing, because the search excludes them, clears the search and
+  // scrolls the roster to them. A search that matches them is kept.
+  const rosterRevealed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = state.pinnedPersonId;
+    if (!id || isCountryWheel) {
+      rosterRevealed.current = null;
+      return;
+    }
+    if (rosterRevealed.current === id) return;
+    if (query.trim() && !filteredRows.some((r) => r.id === id)) {
+      setQuery(""); // runs again once the full roster is back
+      return;
+    }
+    rowRefs.current.get(id)?.scrollIntoView({ block: "nearest" });
+    rosterRevealed.current = id;
+  }, [state.pinnedPersonId, isCountryWheel, query, filteredRows]);
+
   return (
     <div
       className={"tax-view" + (wheelDesaturated ? " tax-person-selected" : "") + (surfaceRaised ? " tax-surface-raised" : "")}
@@ -821,8 +839,22 @@ export default function TaxonomyView({
                     <g
                       key={taxNodePath(n)}
                       className="tax-label-group"
+                      tabIndex={0}
+                      role="group"
+                      aria-label={taxNodePath(n).split("›").join(" / ")}
                       onMouseEnter={() => readPath(taxNodePath(n))}
                       onMouseLeave={stopReading}
+                      onFocus={() => readPath(taxNodePath(n))}
+                      onBlur={stopReading}
+                      onKeyDown={(e) => {
+                        const path = taxNodePath(n);
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setPinnedPath((prev) => (prev === path ? null : path));
+                        } else if (e.key === "Escape") {
+                          stopReading();
+                        }
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         const path = taxNodePath(n);
@@ -987,19 +1019,40 @@ export default function TaxonomyView({
                       else rowRefs.current.delete(row.id);
                     }}
                     className={"tax-roster-row" + (active ? " active" : "")}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.currentTarget.click();
+                      }
+                    }}
                     onMouseEnter={(e) => {
                       hideOverview();
                       setHoveredId(rowKey);
                       setHoverScreen({ x: e.clientX, y: e.clientY });
                     }}
                     onMouseLeave={() => setHoveredId(null)}
+                    onFocus={() => {
+                      hideOverview();
+                      setHoveredId(rowKey);
+                    }}
+                    onBlur={() => setHoveredId(null)}
                     onClick={(e) => {
                       if (row.isUniversity || row.isCountry) {
                         dispatch({ type: "SET_SCOPE", scope: row.id });
                         return;
                       }
                       const person = dotById.get(row.id)?.person;
-                      if (person) pinAndZoom(person, { x: e.clientX, y: e.clientY });
+                      if (!person) return;
+                      // From the keyboard there is no pointer position; use the row itself.
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      pinAndZoom(
+                        person,
+                        e.detail === 0
+                          ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+                          : { x: e.clientX, y: e.clientY },
+                      );
                     }}
                   >
                     <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
@@ -1007,6 +1060,11 @@ export default function TaxonomyView({
                       {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
                       {row.label}
                     </span>
+                    {(row.isCountry || row.isUniversity) && (
+                      <svg className="tax-row-enter" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 8h10M9 4l4 4-4 4" />
+                      </svg>
+                    )}
                     {rosterSort === "papers" && (
                       <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
                     )}
