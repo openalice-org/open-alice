@@ -8,7 +8,7 @@ export const ISOTYPE_CROPS: Record<string, IsotypeCrop> = {
   "logo-study/stockholm-positive": { x: 0, y: 0, w: 48.2, h: 46 },
   "logo-study/karolinska-positive": { x: 0, y: 0, w: 55.3, h: 54 },
   "logo-study/nordita": { x: 1.8, y: 0, w: 40.5, h: 40.5 },
-  "logo-study/chalmers-display": { x: 0, y: 0, w: 14, h: 18.5 },
+  "logo-study/chalmers-display": { x: 0, y: 1.2, w: 13.2, h: 16.6 },
   "logo-study/gothenburg-transparent-study": { x: 32.6, y: 22.5, w: 34.6, h: 34.6 },
   "logo-study/linkoping-black": { x: 0, y: 0, w: 51.2, h: 30.3 },
   "logo-study/lund": { x: 0, y: 1.8, w: 38.4, h: 38.6 },

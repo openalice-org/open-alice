@@ -181,6 +181,11 @@
   cursor: pointer;
 }
 
+.tax-roster-row:hover .aid-isotype,
+.tax-roster-row.active .aid-isotype,
+.tax-roster-row:focus-visible .aid-isotype {
+  filter: none;
+}
 .tax-roster-row:hover,
 .tax-roster-row.active {
   background: var(--line-soft);
@@ -255,7 +260,7 @@
   cursor: pointer;
 }
 
-.tax-country-name {
+.tax-roster-row .tax-country-name {
   display: flex;
   align-items: center;
   gap: 10px;
