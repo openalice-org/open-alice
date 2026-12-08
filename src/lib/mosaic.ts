@@ -365,6 +365,7 @@ export function buildMosaic(
   rings: TaxRings,
   isCountryWheel: boolean,
   uniTotals: Map<string, { people: number; papers: number }>,
+  continuousDomains = false,
 ): MosaicResult {
   const islands: MosaicIsland[] = [];
   const tiles: MosaicTile[] = [];
@@ -390,6 +391,38 @@ export function buildMosaic(
       const islandD = cellPath(inset.a0, inset.a1, inset.r0, inset.r1);
       const islandId = `${pathKey}::${islandIdx}::${island.ownerId}`;
       if (islandD) islands.push({ id: islandId, ownerId: island.ownerId, owner: island.owner, d: islandD });
+
+      if (continuousDomains) {
+        // Angular slices keep the island's full radial extent, so each
+        // colour's area is proportional to the owner's domain probability.
+        // These are profile shares, not individual publications.
+        const probs = domainProbsOf(island.owner);
+        const weights = PROB_KEYS.map((key) => Math.max(0, probs[key] || 0));
+        if (!weights.some((w) => w > 0)) weights[PROB_KEYS.indexOf("other")] = 1;
+        const total = weights.reduce((sum, w) => sum + w, 0);
+        let cumulative = 0;
+        PROB_KEYS.forEach((key, index) => {
+          const start = cumulative;
+          cumulative += weights[index] / total;
+          if (cumulative <= start) return;
+          const d = cellPath(
+            inset.a0 + (inset.a1 - inset.a0) * start,
+            inset.a0 + (inset.a1 - inset.a0) * cumulative,
+            inset.r0,
+            inset.r1,
+          );
+          if (d) {
+            tiles.push({
+              id: `${islandId}::domain-${key}`,
+              ownerId: island.ownerId,
+              owner: island.owner,
+              fill: key === "other" ? grayAtLightness(75) : mixHex(DOMAIN_COLORS[key], "#ffffff", 0.66),
+              d,
+            });
+          }
+        });
+        return;
+      }
 
       const rawTiles = paperTilesForIsland(inset, rings.taxR, islandId);
       rawTiles.forEach((t, i) => {

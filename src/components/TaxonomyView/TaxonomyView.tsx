@@ -334,7 +334,7 @@ export default function TaxonomyView({
   // just which already-built tiles paint dimmed/highlighted below.
   const mosaic = useMemo(() => {
     if (!layout) return { islands: [], tiles: [] };
-    return buildMosaic(layout.arcs, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals);
+    return buildMosaic(layout.arcs, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals, true);
   }, [layout, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals]);
 
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
