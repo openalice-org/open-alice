@@ -211,6 +211,9 @@ export default function TaxonomyView({
   // On the Nordics wheel the side panel lists countries, not universities.
   const isRegionRoster = state.scope === NORDICS_SCOPE;
   const [countrySort, setCountrySort] = useState<"name" | "papers">("name");
+  const [universitySort, setUniversitySort] = useState<"name" | "papers">("name");
+  const rosterSort = isRegionRoster ? countrySort : universitySort;
+  const setRosterSort = isRegionRoster ? setCountrySort : setUniversitySort;
 
   const scopedPeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
@@ -382,6 +385,7 @@ export default function TaxonomyView({
         id: uni,
         label: uni,
         sub: fmtInt(uniTotals.get(uni)?.papers ?? 0),
+        papers: uniTotals.get(uni)?.papers ?? 0,
         isUniversity: true,
       }));
     }
@@ -397,16 +401,16 @@ export default function TaxonomyView({
   }, [isRegionRoster, isCountryWheel, uniTotals, paperCounts, dots]);
 
   const filteredRows = useMemo(() => {
-    if (isRegionRoster) {
+    if (isCountryWheel) {
       const sorted = [...rosterRows];
-      if (countrySort === "papers") sorted.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
+      if (rosterSort === "papers") sorted.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
       else sorted.sort((a, b) => a.label.localeCompare(b.label));
       return sorted;
     }
     const q = query.trim().toLowerCase();
     if (!q) return rosterRows;
     return rosterRows.filter((r) => r.label.toLowerCase().includes(q));
-  }, [rosterRows, query, isRegionRoster, countrySort]);
+  }, [rosterRows, query, isCountryWheel, rosterSort]);
 
   return (
     <div className="tax-view" ref={containerRef}>
@@ -515,18 +519,27 @@ export default function TaxonomyView({
 
       {data && !loading && !error && (
         <div className="tax-roster glass-panel">
-          {isRegionRoster ? (
+          {isCountryWheel ? (
             <>
               <div className="tax-roster-context">
+                {!isRegionRoster && (
+                  <button
+                    type="button"
+                    className="tax-roster-back"
+                    onClick={() => dispatch({ type: "SET_SCOPE", scope: NORDICS_SCOPE })}
+                  >
+                    ← {labelForScope(NORDICS_SCOPE)}
+                  </button>
+                )}
                 <h2>{labelForScope(state.scope)}</h2>
                 <p>Quantum papers</p>
               </div>
               <div className="tax-roster-sort">
                 <select
-                  aria-label="Sort countries"
+                  aria-label={isRegionRoster ? "Sort countries" : "Sort universities"}
                   title="Change sorting"
-                  value={countrySort}
-                  onChange={(e) => setCountrySort(e.target.value === "papers" ? "papers" : "name")}
+                  value={rosterSort}
+                  onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
                 >
                   <option value="name">A–Z</option>
                   <option value="papers">Papers</option>
@@ -581,7 +594,7 @@ export default function TaxonomyView({
                     {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
                     {row.label}
                   </span>
-                  {(!isRegionRoster || countrySort === "papers") && <span className="sub">{row.sub}</span>}
+                  {(!isCountryWheel || rosterSort === "papers") && <span className="sub">{row.sub}</span>}
                 </div>
               );
             })}

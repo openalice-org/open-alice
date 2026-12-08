@@ -241,3 +241,16 @@
   gap: 10px;
   flex: 1;
 }
+
+.tax-roster-back {
+  display: block;
+  padding: 0 0 6px;
+  font: 400 11px/1.4 var(--sans);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.tax-roster-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
