@@ -3,8 +3,10 @@ import { useAppState } from "../../state/AppState";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
 import { matchesPersonSearch } from "../../lib/people";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
+import MetricHelp from "./MetricHelp";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";
@@ -50,6 +52,14 @@ const CORPUS_TABS: { key: CorpusTab; label: string }[] = [
   { key: "collaborators", label: "Top collaborators" },
   { key: "topics", label: "Top topics" },
 ];
+/** How each list is ranked, shown when hovering the selector. */
+const CORPUS_TAB_HELP: Record<CorpusTab, string> = {
+  works: "Ranked using OpenAlex records: citation counts, then newer years.",
+  recent: "Ranked using OpenAlex records: publication year, then citation counts.",
+  collaborators:
+    "Researchers in Alice ranked by shared papers in the quantum corpus. This is not the researcher’s complete collaboration network.",
+  topics: "Top topics from the OpenAlex author profile, in the order supplied by the dataset.",
+};
 const LIST_SIZE = 5;
 // Remembered across people: the panel remounts per person, and hopping collaborator to collaborator should keep
 // the Top collaborators tab open.
@@ -169,6 +179,7 @@ function CorpusList({ person }: { person: Person }) {
         value={tab}
         onChange={(e) => setTab(e.target.value as CorpusTab)}
         aria-label="What to list for this researcher"
+        title={CORPUS_TAB_HELP[tab]}
       >
         {CORPUS_TABS.map((t) => (
           <option key={t.key} value={t.key}>
@@ -225,18 +236,27 @@ export function PersonDetail({ person, onExplore }: { person: Person; onExplore?
           </button>
         )}
 
-        <div className="detail-section-label">Our reading</div>
+        <div className="detail-section-label">Alice’s interpretation</div>
         {person.topic && <div className="detail-topic">{person.topic}</div>}
         <div className="detail-line">
-          <span>Corpus h-index</span>
+          <MetricHelp
+            label="Corpus h-index"
+            explanation="The largest number h for which h of this researcher’s corpus papers have at least h citations each, using OpenAlex citation counts."
+          />
           <b>{person.quantum_h_index ?? person.h_index ?? "?"}</b>
         </div>
         <div className="detail-line">
-          <span>Works in corpus</span>
+          <MetricHelp
+            label="Works in corpus"
+            explanation="The number of this researcher’s works included in Alice’s quantum corpus, based on Alice’s quantum classification."
+          />
           <b>{person.quantum_papers}</b>
         </div>
         <div className="detail-line">
-          <span>Domain profile</span>
+          <MetricHelp
+            label="Domain profile"
+            explanation="The strongest domain in Alice’s modelled profile. We average paper-level domain scores, exclude ‘Other’, and rescale Sensing, Communication and Computing to total 100%."
+          />
           <b>{dom ? `${DOMAIN_LABELS[dom]} ${Math.round(shareOf(person, dom) * 100)}%` : "—"}</b>
         </div>
         {hasYearly && (
@@ -379,7 +399,7 @@ export default function TableView({ people }: TableViewProps) {
                       onClick={() => dispatch({ type: "SET_PINNED", id: expanded ? null : p.id })}
                     >
                       <td>{p.name}</td>
-                      <td>{p.institution}</td>
+                      <td>{studyInstitutionName(p.institution)}</td>
                       <td>{p.quantum_h_index ?? p.h_index ?? "—"}</td>
                       <td>{p.quantum_papers}</td>
                     </tr>

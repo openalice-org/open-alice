@@ -1,3 +1,4 @@
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Person } from "../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../lib/personPapers";
@@ -157,7 +158,7 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
         <div className="pe-left">
           <div className="pe-head">
             <div className="pe-name">{person.name}</div>
-            <div className="pe-inst">{person.institution}</div>
+            <div className="pe-inst">{studyInstitutionName(person.institution)}</div>
           </div>
           <PaperFocusContext.Provider value={paperFocus}>
             <YearWindowContext.Provider value={yearWindow}>{detail}</YearWindowContext.Provider>

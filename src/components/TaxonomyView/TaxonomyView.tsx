@@ -686,7 +686,7 @@ export default function TaxonomyView({
     if (isCountryWheel) {
       return [...uniTotals.keys()].map((uni) => ({
         id: uni,
-        label: uni,
+        label: studyInstitutionName(uni),
         sub: fmtInt(uniTotals.get(uni)?.papers ?? 0),
         papers: uniTotals.get(uni)?.papers ?? 0,
         isUniversity: true,
@@ -1053,7 +1053,7 @@ export default function TaxonomyView({
 
       {!displayedPerson && displayedUni && hoverScreen && (
         <UniversityCard
-          name={displayedUni.name}
+          name={studyInstitutionName(displayedUni.name)}
           arcName={displayedUni.arcName}
           arcDepth={displayedUni.arcDepth}
           people={displayedUni.people}

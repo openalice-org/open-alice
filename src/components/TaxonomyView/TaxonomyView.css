@@ -251,6 +251,11 @@
   align-items: center;
   gap: 10px;
   flex: 1;
+  min-width: 0;
+  /* a long name takes a second line instead of being cut off */
+  white-space: normal;
+  line-height: 1.25;
+  overflow: visible;
 }
 
 .tax-roster-heading {

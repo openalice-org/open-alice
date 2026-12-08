@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
 import { useAppState } from "../../state/AppState";
+import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import openAlexLogo from "../../assets/openalex-logo.png";
 import epoLogo from "../../assets/epo-logo.png";
 import "./Tooltip.css";
@@ -107,11 +108,11 @@ export default function Tooltip({
         <div>
           <h3>{person.name}</h3>
           <div className="inst">
-            {person.institution} · {person.country}
+            {studyInstitutionName(person.institution)} · {person.country}
           </div>
           {person.current_institution && person.current_institution.name !== person.institution && (
             <div className="inst">
-              Now at {person.current_institution.name}
+              Now at {studyInstitutionName(person.current_institution.name)}
               {person.current_institution.country ? ` · ${person.current_institution.country}` : ""}
             </div>
           )}
