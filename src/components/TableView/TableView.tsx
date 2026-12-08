@@ -322,29 +322,6 @@ export default function TableView({ people }: TableViewProps) {
     return () => window.clearTimeout(timer);
   }, [restored]);
 
-  // Bring a freshly opened row to the top of the table, just under the sticky header, so the whole view is on
-  // screen. The previously opened row collapses over ~0.28s and shifts everything below it, so the scroll is
-  // aligned again once that has finished.
-  useEffect(() => {
-    if (!state.pinnedPersonId) return;
-    if (keepScroll.current) {
-      keepScroll.current = false; // the page was put back as it was; leave the scroll where it came back to
-      return;
-    }
-    const id = state.pinnedPersonId;
-    const align = () => {
-      const row = document.querySelector<HTMLElement>(`[data-person-row="${CSS.escape(id)}"]`);
-      const box = row?.closest<HTMLElement>(".table-scroll");
-      if (!row || !box) return;
-      const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head;
-      box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-    };
-    align();
-    const t = window.setTimeout(align, 320);
-    return () => window.clearTimeout(t);
-  }, [state.pinnedPersonId]);
-
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const rows = needle ? people.filter((person) => matchesPersonSearch(person, needle)) : people;
@@ -363,6 +340,55 @@ export default function TableView({ people }: TableViewProps) {
   const pageRows = filtered.slice(clampedPage * PAGE_SIZE, clampedPage * PAGE_SIZE + PAGE_SIZE);
   const rangeStart = filtered.length === 0 ? 0 : clampedPage * PAGE_SIZE + 1;
   const rangeEnd = Math.min(filtered.length, clampedPage * PAGE_SIZE + PAGE_SIZE);
+
+  // Opening someone the list isn't showing, because the search hides them or they are on another page,
+  // reveals them first: a search that excludes them is cleared (one that matches them is kept) and the
+  // list moves to their page.
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = state.pinnedPersonId;
+    if (!id) {
+      revealed.current = null;
+      return;
+    }
+    if (revealed.current === id) return;
+    if (keepScroll.current) {
+      revealed.current = id; // put back by Back/Forward: the list is already as it was
+      return;
+    }
+    const index = filtered.findIndex((p) => p.id === id);
+    if (index === -1) {
+      if (search) setSearch(""); // the search hides them: clear it, and this runs again with the full list
+      else revealed.current = id; // not in this list at all
+      return;
+    }
+    revealed.current = id;
+    setPage(Math.floor(index / PAGE_SIZE));
+  }, [state.pinnedPersonId, filtered, search]);
+
+  // Bring a freshly opened row to the top of the table, just under the sticky header, so the whole view is on
+  // screen. The previously opened row collapses over ~0.28s and shifts everything below it, so the scroll is
+  // aligned again once that has finished. It also runs when the row first appears after being revealed.
+  const pinnedVisible = pageRows.some((p) => p.id === state.pinnedPersonId);
+  useEffect(() => {
+    if (!state.pinnedPersonId || !pinnedVisible) return;
+    if (keepScroll.current) {
+      keepScroll.current = false; // the page was put back as it was; leave the scroll where it came back to
+      return;
+    }
+    const id = state.pinnedPersonId;
+    const align = () => {
+      const row = document.querySelector<HTMLElement>(`[data-person-row="${CSS.escape(id)}"]`);
+      const box = row?.closest<HTMLElement>(".table-scroll");
+      if (!row || !box) return;
+      const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head;
+      box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    };
+    align();
+    const t = window.setTimeout(align, 320);
+    return () => window.clearTimeout(t);
+  }, [state.pinnedPersonId, pinnedVisible]);
 
   function toggleSort(key: SortKey) {
     if (key === sortKey) {
