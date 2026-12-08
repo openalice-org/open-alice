@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Popout } from "../Rail/Rail";
 import type { CubeMode } from "../PaperCube/PaperCube";
 import "./ExplorerControls.css";
 
@@ -11,86 +10,76 @@ interface ExplorerControlsProps {
   onDomainColour: (on: boolean) => void;
 }
 
-const MODES: { key: CubeMode; label: string; icon: string }[] = [
-  { key: "papers", label: "Papers", icon: "ph-dots-nine" },
-  { key: "trajectory", label: "Trajectory", icon: "ph-path" },
-];
-
 /**
- * Keep a popout mounted long enough to play its exit animation. `mounted` gates rendering;
- * `shown` flips the CSS class one beat after mount (so the enter transition has a start
- * state) and back off at the start of the exit. All state changes happen in timers.
+ * The explorer's settings: a round gear button that opens a small panel with two checkboxes, "Colour by
+ * domain" and "Show trajectory". It closes on a click elsewhere, on Escape and on resize.
  */
-function usePresence(open: boolean, exitMs = 200) {
-  const [mounted, setMounted] = useState(false);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const timers: number[] = [];
-    if (open) {
-      timers.push(window.setTimeout(() => setMounted(true), 0));
-      timers.push(window.setTimeout(() => setShown(true), 40));
-    } else {
-      timers.push(window.setTimeout(() => setShown(false), 0));
-      timers.push(window.setTimeout(() => setMounted(false), exitMs));
-    }
-    return () => timers.forEach(window.clearTimeout);
-  }, [open, exitMs]);
-  return { mounted, shown };
-}
+export default function ExplorerControls({ mode, onMode, domainColour, onDomainColour }: ExplorerControlsProps) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
-/**
- * The explorer's own cog, mirroring the app's rail: it opens the view (Papers or Trajectory) and the domain colour. (Popouts are portaled, same as the Rail's.)
- */
-export default function ExplorerControls(props: ExplorerControlsProps) {
-  const { mode, onMode } = props;
-  const [open, setOpen] = useState<"config" | null>(null);
-  const cfgRef = useRef<HTMLDivElement>(null);
-
-  // closed by default; any click elsewhere closes it again
   useEffect(() => {
-    const close = () => setOpen(null);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+    const close = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
   }, []);
 
-  const cfgPresence = usePresence(open === "config");
-
-  const btn = (active: boolean, label: string, onClick: () => void) => (
-    <button key={label} type="button" className={"config-btn" + (active ? " active" : "")} onClick={onClick}>
-      {label}
-    </button>
-  );
+  useEffect(() => {
+    const closeOnResize = () => {
+      if (root.current?.contains(document.activeElement) && document.activeElement !== button.current) {
+        button.current?.focus({ preventScroll: true });
+      }
+      setOpen(false);
+    };
+    window.addEventListener("resize", closeOnResize);
+    return () => window.removeEventListener("resize", closeOnResize);
+  }, []);
 
   return (
-    <>
-      <div className="pe-rail pe-rail-right glass-panel">
-        <div className="rail-row config" title="Config" ref={cfgRef}>
-          {cfgPresence.mounted && (
-            <Popout
-              anchorRef={cfgRef}
-              side="left"
-              align="top"
-              className={"config-buttons pe-pop pe-pop-cfg" + (cfgPresence.shown ? " in" : "")}
-            >
-              <span className="config-label">View</span>
-              {MODES.map((m) => btn(m.key === mode, m.label, () => onMode(m.key)))}
-              <span className="config-sep">|</span>
-              <span className="config-label">Domain colour</span>
-              {btn(props.domainColour, "On", () => props.onDomainColour(true))}
-              {btn(!props.domainColour, "Off", () => props.onDomainColour(false))}
-            </Popout>
-          )}
-          <div
-            className="rail-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen(open === "config" ? null : "config");
-            }}
-          >
-            <i className="ph-light ph-gear" />
-          </div>
-        </div>
+    <div
+      className="pe-settings"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation(); // closes the panel, not the whole explorer
+          setOpen(false);
+          button.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        className="pe-settings-button rail-btn glass-panel"
+        aria-label="View settings"
+        aria-expanded={open}
+        aria-controls="pe-settings-panel"
+        onClick={() => setOpen(!open)}
+      >
+        <i className="ph-light ph-gear" />
+      </button>
+      <div id="pe-settings-panel" className={"pe-settings-panel" + (open ? " is-open" : "")} inert={!open}>
+        <label className="pe-settings-check">
+          <input
+            type="checkbox"
+            aria-describedby={domainColour ? "pe-domain-legend" : undefined}
+            checked={domainColour}
+            onChange={(e) => onDomainColour(e.target.checked)}
+          />
+          Colour by domain
+        </label>
+        <label className="pe-settings-check">
+          <input
+            type="checkbox"
+            checked={mode === "trajectory"}
+            onChange={(e) => onMode(e.target.checked ? "trajectory" : "papers")}
+          />
+          Show trajectory
+        </label>
       </div>
-    </>
+    </div>
   );
 }
