@@ -195,6 +195,31 @@ export default function PersonExplorer({ person, detail, onClose, embedded = fal
             {papers && papers.length > 0 && !umapAvailable && (
               <div className="pe-msg">No topic positions for this person in this data build.</div>
             )}
+            {papers && papers.length > 0 && (
+              // stays mounted so it can animate out as well as in; hidden from assistive tech while off
+              <div
+                className="pe-legend glass-panel"
+                aria-label="Domain colours"
+                aria-hidden={!domainColour}
+                data-on={domainColour || undefined}
+              >
+                <div className="pe-legend-keys">
+                  {(
+                    [
+                      ["sensing", "Sensing"],
+                      ["communication", "Communication"],
+                      ["computing", "Computing"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <span key={k} className="pe-legend-key">
+                      <i style={{ background: DOMAIN_COLORS_VIVID[k] }} />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <div className="pe-legend-note">Alice&rsquo;s interpretation · blended colours show domain shares</div>
+              </div>
+            )}
             <div className="pe-count">
               <div>Each leaf is a paper. Height shows year;</div>
               <div>horizontal proximity suggests topic</div>
