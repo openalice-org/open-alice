@@ -328,7 +328,7 @@
 /* one country per line once a domain is picked; click to open it */
 .aid-rank-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: calc(100% + 20px);
@@ -359,6 +359,19 @@
   flex: none;
   width: 18px;
   height: 12px;
+}
+/* the institution's symbol, in the slot where a country's flag sits */
+.aid-isotype {
+  flex: none;
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0;
+  filter: grayscale(1);
+  transition: filter 0.15s ease;
+}
+.aid-rank-row:hover .aid-isotype {
+  filter: none;
 }
 .aid-rank-row:hover {
   background-color: rgba(24, 24, 22, 0.05);
@@ -753,6 +766,216 @@
   .aid-domain-row,
   .aid-domain-list {
     transition: none;
+    animation: none;
+  }
+}
+
+/* ---- Country view: institution logos on the map -------------------------------------------------- */
+.logo-map-leaders line {
+  stroke: #b8b8b0;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: logo-leader-draw 480ms cubic-bezier(0.2, 0.7, 0.25, 1) calc(500ms + var(--logo-delay, 0ms)) backwards;
+  transition: stroke 0.15s ease;
+}
+.logo-map-leaders line[data-active="true"] {
+  stroke: var(--ink-dim);
+}
+/* the campus dot: the same amber as in the reference */
+.logo-map-leaders circle {
+  fill: #b56b12;
+  stroke: var(--paper);
+  stroke-width: 1.4;
+  paint-order: stroke fill;
+}
+@keyframes logo-leader-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.institution-logo {
+  cursor: pointer;
+  outline: none;
+}
+.logo-hit-area {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+}
+.institution-logo:focus-visible .logo-hit-area {
+  stroke: var(--ink-dim);
+  stroke-width: 2;
+}
+/* quiet identities: grey until you point at one */
+.institution-logo-art {
+  filter: url(#institution-greyscale);
+}
+.institution-logo:hover .institution-logo-art,
+.institution-logo:focus-visible .institution-logo-art {
+  filter: none;
+}
+.institution-logo[data-active="true"] .institution-logo-art {
+  filter: drop-shadow(0 2px 3px rgba(24, 24, 22, 0.2));
+}
+.institution-logo-arrival {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: institution-arrive 480ms cubic-bezier(0.2, 0.7, 0.25, 1) calc(500ms + var(--logo-delay, 0ms)) both;
+}
+@keyframes institution-arrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.institution-caption {
+  font: 12px var(--sans);
+  fill: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-map-leaders line,
+  .institution-logo-arrival {
+    animation: none;
+  }
+}
+
+/* ---- Anchored card for a hovered institution: it grows out of the edge facing its logo ------------- */
+.study-hover-card {
+  width: min(280px, calc(100vw - 24px));
+  min-width: 0;
+  background: var(--paper);
+}
+.study-hover-card[data-ready="true"] {
+  animation: study-card-arrive 380ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+.study-card-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+.study-hover-card[data-side="right"] .study-card-arrow {
+  left: -6px;
+  top: calc(var(--card-arrow) - 5px);
+  border-left: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="left"] .study-card-arrow {
+  right: -6px;
+  top: calc(var(--card-arrow) - 5px);
+  border-right: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="bottom"] .study-card-arrow {
+  top: -6px;
+  left: calc(var(--card-arrow) - 5px);
+  border-left: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.study-hover-card[data-side="top"] .study-card-arrow {
+  bottom: -6px;
+  left: calc(var(--card-arrow) - 5px);
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+@keyframes study-card-arrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.12, 0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.025, 1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.geo-aid-panel[data-obscured="true"] {
+  filter: blur(3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-hover-card[data-ready="true"] {
+    animation: none;
+  }
+}
+
+/* ---- The thin ring around the panel pie: back to all domains ------------------------------------- */
+.study-pie-all {
+  cursor: pointer;
+}
+.study-pie-all-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+.study-pie-all-line {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.4;
+  opacity: 0.25;
+  pointer-events: none;
+  transition: opacity 180ms ease, stroke-width 180ms ease;
+}
+.study-pie-all[data-active="true"] .study-pie-all-line {
+  opacity: 1;
+  stroke-width: 2;
+}
+.study-pie-all:focus-visible {
+  outline: none;
+}
+.study-pie-all:focus-visible .study-pie-all-line {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+.study-pie-all-sweep {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
+  animation: study-ring-turn 1000ms cubic-bezier(0.333333, 0, 0.666667, 1) 1;
+}
+@keyframes study-ring-turn {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-pie-all-line {
+    transition: none;
+  }
+  .study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
     animation: none;
   }
 }

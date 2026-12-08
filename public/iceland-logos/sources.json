@@ -1,0 +1,13 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "hi.svg": {
+      "url": "https://english.hi.is/",
+      "note": "Official English homepage SVG extracted unchanged, including source colours and proportions."
+    },
+    "ru.svg": {
+      "url": "https://www.ru.is/en",
+      "note": "Official English homepage SVG extracted unchanged, including source colours and proportions."
+    }
+  }
+}

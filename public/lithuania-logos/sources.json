@@ -1,0 +1,17 @@
+{
+  "retrieved": "2026-12-05",
+  "assets": {
+    "ktu.svg": {
+      "url": "https://en.ktu.edu/wp-content/uploads/sites/5/2018/05/KTU-logotype_RGB_with-text_BLACK.svg",
+      "note": "Official source artwork; geometry, proportions and colours unchanged. Black is the source logo colour and remains black on hover."
+    },
+    "ftmc.svg": {
+      "url": "https://www.ftmc.lt/images/logo-en.svg",
+      "note": "Official source artwork; geometry, proportions and colours unchanged."
+    },
+    "vu.svg": {
+      "url": "https://www.vu.lt/en/vu-brand-style-guidelines",
+      "note": "Official website emblem extracted unchanged in geometry; inherited fill made explicit as brand-guide burgundy #78003F. English university name is a separate interface caption."
+    }
+  }
+}
