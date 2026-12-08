@@ -752,3 +752,32 @@
     transition: none;
   }
 }
+
+/* ---- a short reading of the place on show, bottom right -------------- */
+
+.tax-caption {
+  position: fixed;
+  right: 48px;
+  bottom: 24px;
+  z-index: 10;
+  width: min(480px, calc(100vw - 96px));
+  min-height: 4.5em;
+  margin: 0;
+  text-align: right;
+  text-wrap: pretty;
+  font: 400 11px/1.5 "Courier New", Courier, monospace;
+  color: var(--ink-faint);
+  pointer-events: none;
+  transition: opacity 220ms;
+}
+
+/* It steps aside while a researcher is in focus. */
+.tax-caption[data-hidden="true"] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tax-caption {
+    transition: none;
+  }
+}

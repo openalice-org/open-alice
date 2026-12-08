@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
 import "d3-transition"; // augments Selection with .transition() used below
@@ -8,7 +8,7 @@ import { useAppState } from "../../state/AppState";
 import { useTaxonomyDataset } from "../../hooks/useTaxonomyDataset";
 import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../types";
 import { fmtInt } from "../../lib/format";
-import { filterByTimeWindow } from "../../lib/people";
+import { filterByTimeWindow, personPaperCountForWindow } from "../../lib/people";
 import { countryOfScope, labelForScope, NORDICS_SCOPE } from "../../lib/institutions";
 import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import {
@@ -29,6 +29,8 @@ import {
 import { buildMosaic, isUniOwner, type AnchorEntry, type MosaicIsland, type MosaicOwner } from "../../lib/mosaic";
 import { resolveProfileIsland, profileSurfaceBounds } from "../../lib/profileIsland";
 import { placePersonCard } from "../../lib/taxonomyFocus";
+import { morphWheel, wheelGeometry, type WheelGeometry } from "../../lib/geometryMorph";
+import { PROFILE_CAPTIONS } from "../../lib/profileCaptions";
 import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
 import Tooltip from "../Tooltip/Tooltip";
 import CountryFlag from "../GeoView/CountryFlag";
@@ -263,15 +265,26 @@ export default function TaxonomyView({
       : `country:${TAX_UNI_COUNTRY.get(state.scope) ?? ""}`;
   const rosterNoun = isRegionRoster ? "countries" : isCountryWheel ? "universities" : "researchers";
 
-  const scopedPeople = useMemo<TaxPerson[]>(() => {
+  // Everyone in the scope, whatever the period: they all keep a place on the wheel.
+  const basePeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
-    const base = wheelCountry
+    return wheelCountry
       ? data.people.filter((p) => TAX_UNI_COUNTRY.get(p.university) === wheelCountry)
       : state.scope === NORDICS_SCOPE
         ? data.people.filter((p) => TAX_UNIS.has(p.university))
         : data.people.filter((p) => p.university === state.scope);
-    return filterByTimeWindow(base, state.timeWindow) as TaxPerson[];
-  }, [data, wheelCountry, state.scope, state.timeWindow]);
+  }, [data, wheelCountry, state.scope]);
+  // Those active in the selected period.
+  const scopedPeople = useMemo<TaxPerson[]>(
+    () => filterByTimeWindow(basePeople, state.timeWindow) as TaxPerson[],
+    [basePeople, state.timeWindow],
+  );
+  const activeIds = useMemo(() => new Set(scopedPeople.map((p) => p.id)), [scopedPeople]);
+  // A person's block weight: their quantum papers in the period, none when inactive.
+  const weightOf = useMemo(
+    () => (p: TaxPerson) => (activeIds.has(p.id) ? (personPaperCountForWindow(p, state.timeWindow) ?? p.quantum_papers ?? 0) : 0),
+    [activeIds, state.timeWindow],
+  );
 
   // Left to right: a column for the name cards, the wheel, a small gap and the
   // side panel. The whole group is centred, so the panel stays close to the wheel.
@@ -331,18 +344,21 @@ export default function TaxonomyView({
   const anchors = useMemo(() => {
     const list: { person: TaxPerson; entry: AnchorEntry; x: number; y: number; r: number }[] = [];
     if (!layout || !byPath) return list;
-    scopedPeople.forEach((p) => {
+    basePeople.forEach((p) => {
       const nd = anchorNodeFor(p, byPath, layout.root);
       if (!nd) return;
       const { x, y, r, a } = anchorFor(p, nd, rings, sizeScale);
       list.push({ person: p, entry: { a, node: nd, ancestorSet: new Set(nd.ancestors()) }, x, y, r });
     });
     return list;
-  }, [layout, byPath, scopedPeople, rings, sizeScale]);
+  }, [layout, byPath, basePeople, rings, sizeScale]);
 
   const dots = useMemo<Dot[]>(
-    () => anchors.map((e) => ({ person: e.person, x: e.x, y: e.y, r: e.r, color: taxColour(e.person) })),
-    [anchors],
+    () =>
+      anchors
+        .filter((e) => activeIds.has(e.person.id))
+        .map((e) => ({ person: e.person, x: e.x, y: e.y, r: e.r, color: taxColour(e.person) })),
+    [anchors, activeIds],
   );
 
   const anchorOf = useMemo(() => new Map(anchors.map((e) => [e.person.id, e.entry])), [anchors]);
@@ -412,8 +428,41 @@ export default function TaxonomyView({
   // just which already-built tiles paint dimmed/highlighted below.
   const mosaic = useMemo(() => {
     if (!layout) return { islands: [], tiles: [] };
-    return buildMosaic(layout.arcs, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals, true);
-  }, [layout, scopedPeople, anchorOf, rings, isCountryWheel, uniTotals]);
+    return buildMosaic(layout.arcs, basePeople, anchorOf, rings, isCountryWheel, uniTotals, true, weightOf);
+  }, [layout, basePeople, anchorOf, rings, isCountryWheel, uniTotals, weightOf]);
+
+  // A short reading of the place on show, bottom right. It follows a country or
+  // university being hovered, and otherwise the current scope.
+  const captionKey =
+    hoveredId?.startsWith("uni::") ? hoveredId.slice(5) : hoveredId?.startsWith("country:") ? hoveredId : state.scope;
+  const caption = PROFILE_CAPTIONS[captionKey] ?? PROFILE_CAPTIONS[state.scope] ?? null;
+
+  // When the period changes the sectors and blocks glide to their new sizes.
+  const wheelRef = useRef<SVGGElement>(null);
+  const ghostsRef = useRef<SVGGElement>(null);
+  const shownWheel = useRef<{ geometry: WheelGeometry; scope: string; timeWindow: string; rings: typeof rings } | null>(null);
+  const stopMorph = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!layout) return;
+    const geometry = wheelGeometry(layout.root, mosaic);
+    const previous = shownWheel.current;
+    shownWheel.current = { geometry, scope: state.scope, timeWindow: state.timeWindow, rings };
+    stopMorph.current?.();
+    stopMorph.current = null;
+    const periodChanged = previous && previous.scope === state.scope && previous.rings === rings && previous.timeWindow !== state.timeWindow;
+    if (!periodChanged || !wheelRef.current || !ghostsRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    stopMorph.current = morphWheel({
+      root: wheelRef.current,
+      ghosts: ghostsRef.current,
+      rings,
+      from: previous.geometry,
+      to: geometry,
+      duration: 1400,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, mosaic]);
+  useEffect(() => () => stopMorph.current?.(), []);
 
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
@@ -669,10 +718,15 @@ export default function TaxonomyView({
       >
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
           {layout && (
-            <g transform={`translate(${rings.cx},${rings.cy})`}>
+            <g transform={`translate(${rings.cx},${rings.cy})`} ref={wheelRef}>
               <g className="tax-arcs">
                 {layout.arcs.map((n) => (
-                  <path key={taxNodePath(n)} d={arcPathFor(n, rings) ?? undefined} fill={arcFill(n)} />
+                  <path
+                    key={taxNodePath(n)}
+                    data-morph={"arc:" + taxNodePath(n)}
+                    d={arcPathFor(n, rings) ?? undefined}
+                    fill={arcFill(n)}
+                  />
                 ))}
               </g>
 
@@ -696,6 +750,7 @@ export default function TaxonomyView({
                   return (
                     <path
                       key={t.id}
+                      data-morph={"tile:" + t.key}
                       d={t.d}
                       fill={t.fill}
                       className={"tax-mosaic-tile" + (dim ? " dim" : related ? " related" : "") + (pinnedIsland && owned ? " branch-tile" : "")}
@@ -727,6 +782,8 @@ export default function TaxonomyView({
                   );
                 })}
               </g>
+
+              <g className="tax-morph-ghosts" ref={ghostsRef} />
 
               <g className="tax-islands">
                 {/* the hovered block is drawn last so its outline sits on top */}
@@ -762,6 +819,7 @@ export default function TaxonomyView({
                     >
                       {band && (
                         <path
+                          data-morph={"band:" + taxNodePath(n)}
                           className={
                             "tax-sector-band" +
                             (readingDepths.has(taxNodePath(n)) ? " branch" : "") +
@@ -795,6 +853,12 @@ export default function TaxonomyView({
           )}
         </g>
       </svg>
+
+      {caption && (
+        <p className="tax-caption" data-hidden={!!state.pinnedPersonId} aria-hidden={!!state.pinnedPersonId}>
+          {caption}
+        </p>
+      )}
 
       {layout && overviewNodes.length > 0 && (
         <DisciplineCallouts

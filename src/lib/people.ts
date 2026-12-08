@@ -28,6 +28,17 @@ export function timeWindowCutoff(window: Exclude<TimeWindow, "all">): number {
   return new Date().getFullYear() - years + 1;
 }
 
+/** Quantum papers in the selected publication window; missing year data stays unknown. */
+export function personPaperCountForWindow(person: Person, window: TimeWindow): number | null {
+  if (window === "all") return person.quantum_papers;
+  if (!person.yearly || Object.keys(person.yearly).length === 0) return null;
+  const cutoff = timeWindowCutoff(window);
+  return Object.entries(person.yearly).reduce(
+    (sum, [year, counts]) => (Number(year) >= cutoff ? sum + counts.papers : sum),
+    0,
+  );
+}
+
 export function filterByTimeWindow(people: Person[], window: TimeWindow): Person[] {
   if (window === "all") return people;
   const cutoff = timeWindowCutoff(window);
