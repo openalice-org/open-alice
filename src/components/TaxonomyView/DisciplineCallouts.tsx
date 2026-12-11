@@ -1,5 +1,26 @@
+import IntroLeaders from "./IntroLeaders";
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { polarXY, sectorBandH, taxNodePath, type TaxHierarchyNode, type TaxRings } from "../../lib/taxonomy";
+
+export function introBloomDelays(nodes: TaxHierarchyNode[], wave=true): Map<string, number> {
+  // Angular position determines order, not pauses. Both levels share one
+  // evenly spaced sequence, including sectors with the same midpoint.
+  const clockwise = [...nodes].sort((a, b) =>
+    (a.x0 + a.x1) - (b.x0 + b.x1) || a.depth - b.depth);
+  if(wave) {
+    const first=clockwise[0] ? (clockwise[0].x0+clockwise[0].x1)/2 : 0;
+    let previous=-280;
+    return new Map(clockwise.map(node=>{
+      const angular=((node.x0+node.x1)/2-first)/(2*Math.PI)*2400;
+      const delay=Math.max(angular,previous+280);
+      previous=delay;
+      return [taxNodePath(node),delay];
+    }));
+  }
+  return new Map(clockwise.map((node, index) =>
+    [taxNodePath(node), index * 1200 / Math.max(1, clockwise.length - 1)]));
+}
+
 
 const LEVEL_NAMES = ["", "Field", "Subfield", "Topic"];
 /** Room kept clear above and below the labels (the page's top controls and footer). */
@@ -17,6 +38,8 @@ interface Props {
   /** Width of one label; left-hand labels end, right-hand ones start, just outside the wheel. */
   labelWidth: number;
   visible: boolean;
+  automatic?: boolean;
+  bloomDelays?: ReadonlyMap<string, number>;
 }
 
 interface Placed {
@@ -33,22 +56,27 @@ interface Placed {
 
 /** Every field and subfield named beside the wheel, joined to its sector by a
  * thin line. They arrive clockwise and stay until `visible` turns false. */
-export default function DisciplineCallouts({ nodes, rings, transform, width, height, labelWidth, visible }: Props) {
+export default function DisciplineCallouts({ nodes, rings, transform, width, height, labelWidth, visible, automatic = false, bloomDelays }: Props) {
   const refs = useRef(new Map<string, HTMLDivElement>());
   const [heights, setHeights] = useState<Record<string, number>>({});
+  const [ready,setReady] = useState(false);
   useLayoutEffect(() => {
-    const measured: Record<string, number> = {};
-    refs.current.forEach((element, key) => {
-      measured[key] = element.getBoundingClientRect().height;
-    });
-    setHeights(measured);
-  }, [nodes, labelWidth]);
+    let cancelled = false;
+    const measure = () => {
+      if (cancelled) return;
+      const measured: Record<string,number> = {};
+      refs.current.forEach((element,key) => { measured[key] = element.getBoundingClientRect().height; });
+      setHeights(measured); setReady(true);
+    };
+    if (document.fonts.status !== "loaded") void document.fonts.ready.then(measure); else measure();
+    return () => { cancelled=true; };
+  }, [nodes,labelWidth]);
 
   const placed = useMemo<Placed[]>(() => {
     // One evenly spaced clockwise sequence across both levels.
     const clockwise = [...nodes].sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1) || a.depth - b.depth);
     const delays = new Map(
-      clockwise.map((node, index) => [taxNodePath(node), (index * 1200) / Math.max(1, clockwise.length - 1)]),
+      clockwise.map((node, index) => [taxNodePath(node), automatic ? bloomDelays?.get(taxNodePath(node)) ?? index * 280 : (index * 1200) / Math.max(1, clockwise.length - 1)]),
     );
     const toScreen = ([x, y]: [number, number]) => ({
       x: (rings.cx + x) * transform.k + transform.x,
@@ -89,11 +117,20 @@ export default function DisciplineCallouts({ nodes, rings, transform, width, hei
       }
     }
     return labels;
-  }, [nodes, rings, transform, heights, labelWidth, height]);
+  }, [nodes, rings, transform, heights, labelWidth, height, automatic, bloomDelays]);
 
   return (
-    <div className="discipline-callouts" data-visible={visible} aria-hidden={!visible}>
-      <svg width={width} height={height} aria-hidden="true">
+    <div className="discipline-callouts" data-visible={visible} data-automatic={automatic} data-ready={ready} aria-hidden={!visible}>
+      {automatic ? <IntroLeaders ready={ready} leaders={placed.map(label => {
+        const x=label.side === "left" ? label.left+labelWidth+8 : label.left-8;
+        const y=label.top+Math.min(label.height/2,22);
+        const between=label.elbow.x>Math.min(label.point.x,x) && label.elbow.x<Math.max(label.point.x,x);
+        const xs=[label.point.x,x,...(between?[label.elbow.x]:[])];
+        const ys=[label.point.y,y,...(between?[label.elbow.y]:[])];
+        const left=Math.floor(Math.min(...xs)-4),top=Math.floor(Math.min(...ys)-4);
+        return {key:label.key,point:label.point,delay:label.delay,path:`M${label.point.x},${label.point.y} ${between?`L${label.elbow.x},${label.elbow.y} `:""}L${x},${y}`,
+          bounds:{left,top,width:Math.ceil(Math.max(...xs)+4-left),height:Math.ceil(Math.max(...ys)+4-top)}};
+      })} /> : <svg width={width} height={height} aria-hidden="true">
         {placed.map((label) => {
           const x = label.side === "left" ? label.left + labelWidth + 8 : label.left - 8;
           const y = label.top + Math.min(label.height / 2, 22);
@@ -108,7 +145,7 @@ export default function DisciplineCallouts({ nodes, rings, transform, width, hei
             </g>
           );
         })}
-      </svg>
+      </svg>}
       {placed.map((label) => (
         <div
           key={label.key}
@@ -123,7 +160,7 @@ export default function DisciplineCallouts({ nodes, rings, transform, width, hei
               left: label.left,
               top: label.top,
               width: labelWidth,
-              "--delay": `${label.delay + 100}ms`,
+              "--delay": `${label.delay + (automatic ? 0 : 100)}ms`,
               "--shift": label.side === "left" ? "6px" : "-6px",
             } as CSSProperties
           }

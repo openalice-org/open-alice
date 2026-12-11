@@ -1,3 +1,4 @@
+import { useScopeHover } from "../../state/ScopeHover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
@@ -12,53 +13,54 @@ import {
   universityCountryMap,
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
+import CountryFlag from "../GeoView/CountryFlag";
 import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
 import "./Colophon.css";
+import ScopeLabel from "./ScopeLabel";
 
 interface ColophonProps {
   people: Person[];
   paperCounts: PaperCounts | null;
+  shownPatents?: {people:number;patents:number} | null;
 }
 
-export default function Colophon({ people, paperCounts }: ColophonProps) {
+export default function Colophon({ people, paperCounts, shownPatents }: ColophonProps) {
   const { state, dispatch } = useAppState();
+  const { hoveredScope, hoverScope, clearHover } = useScopeHover();
   const [open, setOpen] = useState(false);
-  // Which level of the picker is showing: null = the Nordics-wide root
-  // (All Nordics + one row per country); a country code = that country's
-  // "All of X" + its universities. Navigating between levels does NOT
-  // change state.scope — only picking a leaf (All Nordics, All of X, or a
-  // university) does.
-  const [menuCountry, setMenuCountry] = useState<string | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const byCountry = useMemo(() => institutionsByCountry(people), [people]);
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
-  const countries = COUNTRY_ORDER.filter((cc) => (byCountry.get(cc)?.length ?? 0) > 0);
+  const countries = COUNTRY_ORDER.filter((cc) => (byCountry.get(cc)?.length ?? 0) > 0)
+    .sort((a, b) => COUNTRY_LABELS[a].localeCompare(COUNTRY_LABELS[b], "en"));
 
   const scopeCountry = state.scope.startsWith("country:")
     ? state.scope.slice("country:".length)
     : uniCountry.get(state.scope);
 
+  const countryChoices = isGeoScope(state.scope)
+    ? countries.filter(cc => state.scope !== `country:${cc}`)
+    : scopeCountry ? [scopeCountry] : [];
+
   useEffect(() => {
     function onDocClick() {
       setOpen(false);
       setTimeOpen(false);
+      clearHover("picker");
     }
     document.addEventListener("click", onDocClick);
     return () => document.removeEventListener("click", onDocClick);
-  }, []);
+  }, [clearHover]);
 
-  // Open landing on the level relevant to where you already are: inside
-  // Sweden (a Swedish university, or "All of Sweden"), it opens straight
-  // into Sweden's list rather than making you drill down again.
   function openMenu() {
-    setMenuCountry(scopeCountry && countries.includes(scopeCountry) ? scopeCountry : null);
     setTimeOpen(false);
     setOpen(true);
   }
 
   function pick(scope: string) {
+    clearHover("picker");
     dispatch({ type: "SET_SCOPE", scope });
     setOpen(false);
   }
@@ -111,82 +113,47 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
     <div className="colophon" ref={rootRef}>
         <div className="brand">
           Quantum <span>/</span>{" "}
+          <div className="picker-anchor">
           <span
             className={"inst-pick" + (open ? " open" : "")}
             tabIndex={0}
             role="button"
             aria-haspopup="listbox"
             aria-expanded={open}
-            title="Change institution"
+            title="Change scope"
+            aria-label={labelForScope(state.scope)}
+            onKeyDown={e => { if(e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => {
               e.stopPropagation();
               if (open) setOpen(false);
               else openMenu();
             }}
           >
-            <span>{labelForScope(state.scope)}</span>
+            <ScopeLabel label={labelForScope(state.scope)} />
           </span>
           {open && (
-            <div className="inst-menu glass-panel" role="listbox" onClick={(e) => e.stopPropagation()}>
-              {menuCountry == null ? (
-                <>
-                  <div
-                    className={"inst-opt inst-all" + (state.scope === NORDICS_SCOPE ? " active" : "")}
-                    role="option"
-                    aria-selected={state.scope === NORDICS_SCOPE}
-                    onClick={() => pick(NORDICS_SCOPE)}
-                  >
-                    <i className={"ph-light inst-check " + (state.scope === NORDICS_SCOPE ? "ph-check-square" : "ph-square")} />
-                    New Nordics
-                  </div>
-                  {countries.map((cc) => (
-                    <div
-                      key={cc}
-                      className={"inst-opt inst-drill" + (scopeCountry === cc ? " active" : "")}
-                      role="option"
-                      onClick={() => setMenuCountry(cc)}
-                    >
-                      {COUNTRY_LABELS[cc] ?? cc}
-                      <i className="ph-light ph-caret-right" />
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <div className="inst-crumb" onClick={() => setMenuCountry(null)}>
-                    <i className="ph-light ph-caret-left" />
-                    {COUNTRY_LABELS[menuCountry] ?? menuCountry}
-                  </div>
-                  <div
-                    className={"inst-opt inst-all" + (state.scope === "country:" + menuCountry ? " active" : "")}
-                    role="option"
-                    aria-selected={state.scope === "country:" + menuCountry}
-                    onClick={() => pick("country:" + menuCountry)}
-                  >
-                    <i
-                      className={
-                        "ph-light inst-check " + (state.scope === "country:" + menuCountry ? "ph-check-square" : "ph-square")
-                      }
-                    />
-                    {COUNTRY_LABELS[menuCountry] ?? menuCountry}
-                  </div>
-                  {(byCountry.get(menuCountry) ?? []).map((uni) => (
-                    <div
-                      key={uni}
-                      className={"inst-opt" + (state.scope === uni ? " active" : "")}
-                      role="option"
-                      aria-selected={state.scope === uni}
-                      onClick={() => pick(uni)}
-                    >
-                      <i className={"ph-light inst-check " + (state.scope === uni ? "ph-check-square" : "ph-square")} />
-                      {uni}
-                    </div>
-                  ))}
-                </>
+            <div className="inst-menu glass-panel scope-menu" role="navigation" aria-label="Choose scope"
+              onClick={e=>e.stopPropagation()} onMouseLeave={()=>clearHover("picker")}
+              onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);clearHover("picker");}}}>
+              {state.scope.startsWith("country:") && (
+                <button type="button" className="inst-opt scope-option" onClick={()=>pick(NORDICS_SCOPE)}>
+                  <span className="scope-parent-icon" aria-hidden="true">↑</span>
+                  <span className="scope-option-name">New Nordics</span>
+                </button>
               )}
+              {countryChoices.map(cc=><button type="button" key={cc} data-scope={`country:${cc}`}
+                className={"inst-opt scope-option"+(hoveredScope===`country:${cc}`?" inspecting":"")}
+                onMouseEnter={()=>hoverScope(`country:${cc}`,"picker")} onMouseLeave={()=>clearHover("picker")}
+                onFocus={()=>hoverScope(`country:${cc}`,"picker")} onBlur={()=>clearHover("picker")}
+                onClick={()=>pick(`country:${cc}`)}>
+                <CountryFlag country={cc} />
+                <span className="scope-option-name">{COUNTRY_LABELS[cc]??cc}</span>
+              </button>)}
             </div>
           )}
+          </div>
           <span> / </span>
+          <div className="picker-anchor">
           <span
             className={"inst-pick" + (timeOpen ? " open" : "")}
             tabIndex={0}
@@ -203,24 +170,29 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
             <span>{timeWindowLabels[state.timeWindow]}</span>
           </span>
           {timeOpen && (
-            <div className="inst-menu glass-panel" role="listbox" onClick={(e) => e.stopPropagation()}>
+            <div className="inst-menu glass-panel time-menu" role="listbox" onClick={(e) => e.stopPropagation()}>
               {(["all", "last10", "last5"] as TimeWindow[]).map((w) => (
-                <div
+                <button
+                  type="button"
                   key={w}
-                  className={"inst-opt inst-all" + (state.timeWindow === w ? " active" : "")}
+                  className={"inst-opt scope-option" + (state.timeWindow === w ? " active" : "")}
                   role="option"
                   aria-selected={state.timeWindow === w}
                   onClick={() => pickTime(w)}
                 >
-                  <i className={"ph-light inst-check " + (state.timeWindow === w ? "ph-check-square" : "ph-square")} />
                   {timeWindowLabels[w]}
-                </div>
+                </button>
               ))}
             </div>
           )}
+          </div>
         </div>
         <div className="nums">
-          <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+          {shownPatents ? <>
+            <span><AnimatedNumber value={shownPatents.people} /> patent holders</span> · <span><AnimatedNumber value={shownPatents.patents} /> patents</span>
+          </> : <>
+            <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+          </>}
         </div>
     </div>
   );

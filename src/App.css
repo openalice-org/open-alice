@@ -1,4 +1,5 @@
 .app-root {
+  --footer-content-top: calc(100dvh - 70px);
   position: relative;
   overflow: hidden;
 }
@@ -25,3 +26,6 @@
 .panel {
   position: fixed;
 }
+
+/* Leave a permanent, unobstructed strip for the shared scope and period picker. */
+.app-root[data-view="list"] .study-table-overlay {bottom:90px;}

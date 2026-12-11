@@ -3,6 +3,7 @@ import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
 import { useAppState } from "../../state/AppState";
 import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { personCardPlacement } from "../../lib/personCardPlacement";
 import openAlexLogo from "../../assets/openalex-logo.png";
 import epoLogo from "../../assets/epo-logo.png";
 import "./Tooltip.css";
@@ -74,12 +75,32 @@ export default function Tooltip({
     observer.observe(card);
     return () => observer.disconnect();
   }, [onMeasure]);
-  const { dispatch } = useAppState();
+  const { state, dispatch } = useAppState();
   const [patentsOpen, setPatentsOpen] = useState(false);
+  const [automaticPlacement,setAutomaticPlacement]=useState<{x:number;y:number}|null>(null);
   const right = Math.min(window.innerWidth - 8, rightBoundary ?? window.innerWidth - 8);
   const width = rightBoundary == null ? 280 : Math.min(280, Math.max(1, right - 8));
   const left = clamp(x + 16, 8, right - width);
   const top = clamp(y + 16, 8, window.innerHeight - 260);
+
+  useLayoutEffect(()=>{
+    if(placement || !cardRef.current) return;
+    const card=cardRef.current;
+    const panels=[...document.querySelectorAll<HTMLElement>(".tax-roster,.geo-aid-panel,.scatter-panel")];
+    const position=()=>{
+      const obstacles=panels.filter(panel=>getComputedStyle(panel).visibility!=="hidden")
+        .map(panel=>panel.getBoundingClientRect()).filter(rect=>rect.width>0 && rect.height>0);
+      const next=personCardPlacement({x,y,width:card.offsetWidth,height:card.offsetHeight,
+        viewportWidth:window.innerWidth,viewportHeight:window.innerHeight,rightBoundary,obstacles});
+      setAutomaticPlacement(previous=>previous?.x===next.x && previous?.y===next.y ? previous : next);
+    };
+    position();
+    const observer=new ResizeObserver(position);
+    observer.observe(card);
+    panels.forEach(panel=>observer.observe(panel));
+    window.addEventListener("resize",position);
+    return ()=>{observer.disconnect();window.removeEventListener("resize",position);};
+  },[x,y,width,rightBoundary,placement,person.id,state.scope,state.mapMode]);
 
   const hIndex = person.quantum_h_index ?? person.h_index ?? "?";
   const globalH = person.global_h_index ?? "Not available";
@@ -94,11 +115,11 @@ export default function Tooltip({
       ref={cardRef}
       className={"tooltip glass-panel" + (pinned ? " pinned" : "")}
       style={{
-        left: placement?.x ?? left,
-        top: placement?.y ?? top,
+        left: placement?.x ?? automaticPlacement?.x ?? left,
+        top: placement?.y ?? automaticPlacement?.y ?? top,
         width,
-        maxHeight,
-        overflowY: maxHeight ? "auto" : undefined,
+        maxHeight: maxHeight ?? "calc(100dvh - 16px)",
+        overflowY: "auto",
         visibility: placement && !placement.ready ? "hidden" : undefined,
         animation: placement && !placement.ready ? "none" : undefined,
       }}

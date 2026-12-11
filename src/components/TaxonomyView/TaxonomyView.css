@@ -45,23 +45,23 @@
 
 .tax-tiles-base {
   opacity: 0.94;
-  /* coming back from dimmed: waits for the highlight to fade out first */
-  transition: opacity 0.4s ease 0.15s;
+  /* Base and inspection crossfade together after the hover dwell. */
+  transition: opacity 320ms ease;
 }
 
 /* Something is highlighted: the whole set steps back, and the highlight is drawn over it. */
 .tax-tiles-base.dim {
   opacity: 0.16;
-  transition: opacity 0.4s ease;
+  transition: opacity 320ms ease;
 }
 
 .tax-tiles-highlight {
   opacity: 0.94;
 }
 
-/* Staged: the wheel steps back first, then the highlight rises in; leaving, the highlight fades first. */
+/* Inspection fades in after the dwell; interrupted exits start at their visible opacity. */
 .tax-highlight-set {
-  animation: tax-highlight-in 0.4s ease 0.12s both;
+  animation: tax-highlight-in 320ms ease both;
 }
 
 .tax-highlight-set.leaving {
@@ -74,7 +74,7 @@
 }
 
 @keyframes tax-highlight-out {
-  from { opacity: 1; }
+  from { opacity: var(--from-opacity,1); }
   to { opacity: 0; }
 }
 
@@ -214,6 +214,8 @@
   filter: none;
 }
 .tax-roster-row:hover,
+.tax-roster-row:focus-visible,
+.tax-roster-row.inspecting,
 .tax-roster-row.active {
   background: var(--line-soft);
 }
@@ -311,7 +313,9 @@
 }
 
 .tax-roster-parent {
-  min-height: 20px;
+  height: 24px;
+  min-height: 24px;
+  flex-shrink: 0;
 }
 
 .tax-roster-back {
@@ -556,33 +560,7 @@
 }
 
 /* Brings the overview labels back. */
-.tax-roster-overview {
-  flex: none;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-faint);
-  cursor: pointer;
-}
 
-.tax-roster-overview:hover,
-.tax-roster-overview[data-active="true"] {
-  background: var(--line-soft);
-  color: var(--ink);
-}
-
-.tax-roster-overview svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-}
 
 /* Hovering a label outlines its sector and the ones above it, outermost last. */
 .tax-sector-band.branch {
@@ -835,10 +813,9 @@
 .tax-caption {
   position: fixed;
   right: 48px;
-  bottom: 24px;
+  top: var(--footer-content-top);
   z-index: 10;
   width: min(480px, calc(100vw - 96px));
-  min-height: 4.5em;
   margin: 0;
   text-align: right;
   text-wrap: pretty;
@@ -898,3 +875,50 @@
     transition: none;
   }
 }
+
+/* Collapsed researcher search from the handed-off design. */
+.tax-roster-footer { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin: 0 -14px -14px; padding: 8px 14px; border-radius: 0 0 12px 12px; background: rgb(65 68 61 / 3%); }
+.tax-roster-search-line { position: relative; flex: 1; min-width: 0; }
+.tax-roster-search-line::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: #92958e; transform: scaleX(0); transform-origin: right center; transition: transform 650ms cubic-bezier(.37,0,.63,1); }
+.tax-roster-footer[data-search-open="true"] .tax-roster-search-line::after { transform: scaleX(1); }
+.tax-roster-footer .tax-roster-search { width: 100%; min-width: 0; appearance: none; border: 0; border-radius: 0; background: transparent; padding: 4px 0; opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s 180ms; }
+.tax-roster-footer[data-search-open="true"] .tax-roster-search { opacity: 1; visibility: visible; transition: opacity 240ms ease 80ms, visibility 0s; }
+.tax-roster-footer .tax-roster-search::-webkit-search-cancel-button { display: none; }
+.tax-roster-footer .tax-roster-search-toggle { margin-left: auto; flex-shrink: 0; }
+.tax-roster-search-toggle { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--ink-faint); }
+.tax-roster-search-toggle:hover { color: var(--ink); }
+.tax-roster-search-toggle:focus-visible { outline: 2px solid var(--thinker); outline-offset: 3px; }
+
+.tax-roster-search-toggle {appearance:none;border:0;background:transparent;cursor:pointer;}
+
+
+.tax-roster {top:var(--geographic-panel-top,106px);transform:none;transition:none;max-height:calc(100dvh - var(--geographic-panel-top,106px) - 100px);}
+.tax-roster-body {max-height:calc(100dvh - var(--geographic-panel-top,106px) - 128px);}
+
+/* Cached motion and inspection share the same numeric geometry as the resting SVG. */
+.field-motion-canvas,.field-arrival-canvas,.field-splinter-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden;}
+.tax-view[data-arrival-surface="true"] .field-arrival-canvas {visibility:visible;}
+.tax-view[data-arrival-surface="true"] .tax-svg,.tax-view[data-splinter-rendering="true"] .tax-svg {opacity:0;}
+.tax-view[data-arriving="true"] .tax-svg {pointer-events:none;}
+.tax-view[data-field-moving="true"] .field-motion-canvas {visibility:visible;}
+.tax-view[data-field-moving="true"] .tax-svg {visibility:hidden;}
+.tax-view[data-splinter-rendering="true"] .field-splinter-overlay {visibility:visible;}
+.tax-view[data-field-moving="true"] .field-splinter-overlay {visibility:hidden;}
+.field-splinter-overlay > canvas {position:absolute;inset:0;width:100%;height:100%;will-change:opacity;}
+.field-resting-boundaries path {fill:none;stroke:#fafbf5;stroke-width:.65px;vector-effect:non-scaling-stroke;}
+.field-metadata-overlay {position:absolute;inset:0;pointer-events:none;}
+.tax-hierarchy-wave path {fill:rgb(78 109 128 / 28%);stroke:#4e6d80;stroke-width:1.25;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;animation:metadata-band-wave 420ms ease-out var(--wave-delay) both;}
+@keyframes metadata-band-wave {0% {opacity:0;fill-opacity:0;} 25% {opacity:1;fill-opacity:1;} 100% {opacity:1;fill-opacity:0;}}
+.tax-area-pin path {fill:none;stroke:#4e6d80;stroke-width:1.25;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;}
+.tax-area-pin .tax-area-pin-outline {stroke-width:1.8;stroke-dasharray:none;}
+.tax-view .discipline-card-level {animation-duration:420ms;}
+.tax-view .discipline-card-level[data-depth="2"] {animation-delay:160ms;}
+.tax-view .discipline-card-level[data-depth="3"] {animation-delay:320ms;}
+.tax-view .discipline-card.pinned,.tax-view .discipline-card.pinned .discipline-card-level {animation:none;}
+.discipline-callouts[data-visible="false"] {visibility:hidden;}
+.field-intro-leader {position:absolute;pointer-events:none;}
+.discipline-callouts[data-automatic="true"] .discipline-callout {animation:field-intro-name 1400ms ease-in-out var(--delay) both;transform:none;}
+.discipline-callouts[data-automatic="true"] .field-intro-leader {animation:field-intro-name 1400ms ease-in-out var(--bloom-delay) both;}
+.discipline-callouts[data-ready="false"] {visibility:hidden;}
+@keyframes field-intro-name {0%,100% {opacity:0;} 23%,53% {opacity:1;}}
+@media (prefers-reduced-motion:reduce) {.tax-hierarchy-wave path {animation:none;opacity:1;fill-opacity:0;} .tax-view .discipline-card-level {animation:none;}}

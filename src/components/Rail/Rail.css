@@ -232,6 +232,14 @@
   color: var(--ink-faint);
 }
 
+.config-buttons.config-popover {flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px;border-radius:9px;box-shadow:0 5px 16px rgb(0 0 0 / 4%),inset 0 0 0 1px var(--line-soft);font:13px/1.35 var(--sans);}
+.config-filter {display:flex;align-items:center;gap:8px;padding:5px 3px;cursor:pointer;white-space:nowrap;}
+.config-filter.disabled {color:var(--ink-faint);cursor:default;}
+.config-filter input {appearance:none;display:grid;place-items:center;width:13px;height:13px;margin:0;border:1px solid var(--ink-faint);border-radius:3px;background:transparent;color:var(--ink-dim);cursor:inherit;}
+.config-filter input:checked::before {content:"";width:6px;height:3px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;transform:translateY(-1px) rotate(-45deg);}
+.config-filter input:disabled {opacity:.45;}
+.config-filter input:focus-visible {outline:2px solid var(--thinker);outline-offset:3px;}
+
 /* Wraps a locked config-btn plus its "?" badge — position:relative anchors
    the badge's own CSS tooltip below (no JS delay, unlike the button's
    native title). */
@@ -267,3 +275,10 @@
   pointer-events: none;
   z-index: 50;
 }
+
+/* Compact icon-only view choices; accessible names are supplied in markup. */
+.menu.view-icon-menu {min-width:0;width:auto;padding:6px;}
+.view-icon-menu .menu-opt {display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;gap:0;border:0;background:transparent;color:var(--ink-dim);font-size:20px;}
+.view-icon-menu .menu-opt.active {color:var(--thinker);}
+.view-icon-menu .menu-opt:is(:hover,:focus-visible) {background:var(--line-soft);}
+.view-icon-menu .menu-opt:focus-visible {outline:2px solid var(--thinker);outline-offset:1px;}
