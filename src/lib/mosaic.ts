@@ -76,6 +76,7 @@ interface Box {
 }
 
 export interface MosaicIsland {
+  opacity?: number;
   id: string;
   ownerId: string;
   owner: MosaicOwner;
@@ -87,6 +88,7 @@ export interface MosaicIsland {
 }
 
 export interface MosaicTile {
+  opacity?: number;
   id: string;
   /** The island (one block of one owner in one arc) this tile belongs to. */
   islandId: string;

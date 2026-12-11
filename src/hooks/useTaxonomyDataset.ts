@@ -8,6 +8,17 @@ interface UseTaxonomyDatasetResult {
 }
 
 const TAXONOMY_URL = "data/people_taxonomy.json";
+let cached: TaxonomyDataset | null = null;
+let pending: Promise<TaxonomyDataset> | null = null;
+function loadTaxonomy() {
+  if (cached) return Promise.resolve(cached);
+  if (!pending) pending = fetch(TAXONOMY_URL).then(async response => {
+    if (!response.ok) throw new Error(`Failed to load ${TAXONOMY_URL}: ${response.status}`);
+    cached = await response.json() as TaxonomyDataset;
+    return cached;
+  }).finally(() => { pending = null; });
+  return pending;
+}
 
 /**
  * Loads the taxonomy dataset (people_taxonomy.json, ~21MB) lazily — this
@@ -16,8 +27,8 @@ const TAXONOMY_URL = "data/people_taxonomy.json";
  * app boot. Mirrors useDataset.ts's loading/error shape.
  */
 export function useTaxonomyDataset(): UseTaxonomyDatasetResult {
-  const [data, setData] = useState<TaxonomyDataset | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<TaxonomyDataset | null>(cached);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,9 +36,7 @@ export function useTaxonomyDataset(): UseTaxonomyDatasetResult {
 
     async function boot() {
       try {
-        const res = await fetch(TAXONOMY_URL);
-        if (!res.ok) throw new Error(`Failed to load ${TAXONOMY_URL}: ${res.status}`);
-        const json: TaxonomyDataset = await res.json();
+        const json = await loadTaxonomy();
         if (cancelled) return;
         setData(json);
       } catch (err) {

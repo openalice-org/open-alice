@@ -40,7 +40,9 @@
 /* Nordics overview: the land itself reacts to the mouse, like its bubble */
 .geo-outline[data-hoverable] {
   pointer-events: all;
+  cursor: pointer;
 }
+.geo-outline[role="button"]:focus-visible {outline:none;stroke:var(--thinker);stroke-width:2.5;}
 
 /* Hovered bubble: a small grow, with a soft white glow centred behind it. */
 .geo-hover-fx {
@@ -1019,3 +1021,5 @@
     transition: none;
   }
 }
+
+.geo-aid-panel {right:64px;top:var(--geographic-panel-top,106px);transform:none;width:260px;border-radius:12px;}

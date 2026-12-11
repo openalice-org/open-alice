@@ -4,9 +4,9 @@
 .colophon {
   position: fixed;
   left: 28px;
-  bottom: 24px;
+  top: var(--footer-content-top);
   z-index: 40;
-  padding: 10px 16px;
+  padding: 0 16px 10px;
   max-width: calc(100vw - 184px);
 }
 
@@ -17,6 +17,10 @@
   font-size: 15px;
   letter-spacing: 0.01em;
 }
+
+.scope-label {position:relative;display:inline-block;vertical-align:bottom;overflow:hidden;perspective:160px;white-space:nowrap;}
+.scope-label-current {display:inline-block;transform-origin:center center;}
+.scope-label-outgoing {position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;transform-origin:center center;}
 
 .inst-pick {
   display: inline-flex;
@@ -103,24 +107,23 @@
   font-weight: 600;
 }
 
-.inst-opt.inst-all {
-  font-family: var(--sans);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--ink-dim);
-  border-top: 1px dashed var(--line);
-  margin-top: 4px;
-  padding-top: 9px;
-}
-
-.inst-check {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
 .nums {
   margin-top: 2px;
   font-family: var(--mono);
   font-size: 11px;
   color: var(--ink-faint);
 }
+
+/* The scope picker switches places; the view's roster explores their contents. */
+.picker-anchor {position:relative;display:inline-block;vertical-align:baseline;}
+.picker-anchor .inst-menu {margin-bottom:6px;}
+.picker-anchor:has(.inst-menu)::after {content:"";position:absolute;left:min(50%,140px);bottom:calc(100% + 1px);width:10px;height:10px;background:var(--glass);border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);transform:translateX(-50%) rotate(45deg);pointer-events:none;}
+.time-menu {min-width:160px;width:max-content;padding:14px;}
+.scope-menu {min-width:0;width:max-content;padding:14px;max-width:calc(100vw - 64px);margin-bottom:6px;}
+.scope-option {appearance:none;border:0;background:transparent;width:100%;text-align:left;color:var(--ink);font:13px var(--sans);white-space:normal;cursor:pointer;justify-content:space-between;}
+.scope-option:hover,.scope-option:focus-visible,.scope-option.inspecting,.aid-rank-row.inspecting {background:var(--line-soft);}
+.scope-option.active,.scope-option.inspecting,.scope-option[aria-current="location"] {color:var(--thinker);font-weight:600;}
+.scope-option-name {flex:1;min-width:0;}
+.scope-option .aid-flag {flex-shrink:0;}
+.scope-parent-icon {flex:0 0 18px;text-align:center;color:var(--ink-dim);}
+.scope-menu button:focus-visible {outline:1px solid var(--ink-faint);outline-offset:1px;}

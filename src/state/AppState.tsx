@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import type { AggMode, BoxOrient, GeoSizeMetric, GlassesMode, MapMode, TimeWindow } from "../types";
+import type { AggMode, BoxOrient, GlassesMode, MapMode, TimeWindow } from "../types";
 import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
 import { aggModeAllowed } from "../lib/aggMode";
@@ -10,8 +10,8 @@ export interface AppState {
   glassesMode: GlassesMode;
   mapMode: MapMode;
   aggMode: AggMode; // positional overlay shared by the Glasses (boxplot/hexdensity) and Aggregations (clusters) lenses
+  patentsOnly: boolean; // independent researcher filter in Axes and Domains
   boxOrient: BoxOrient;
-  geoSizeMetric: GeoSizeMetric; // Geo's own config: which magnitude sizes a node's resting circle
   timeWindow: TimeWindow; // global time-window filter: narrows people by first_year/last_year across every view
   search: string;
   searchOpen: boolean;
@@ -21,7 +21,7 @@ export interface AppState {
 }
 
 // The cog popout's mode-specific display config (glassesMode/aggMode/
-// boxOrient/geoSizeMetric) is remembered per mapMode in localStorage, so
+// boxOrient) is remembered per mapMode in localStorage, so
 // switching views and coming back — or reloading the page — restores
 // whatever was last set for that view. Deliberately NOT persisted: scope,
 // search, pinned person, or which rail menu is open.
@@ -29,20 +29,19 @@ interface ViewConfig {
   glassesMode: GlassesMode;
   aggMode: AggMode;
   boxOrient: BoxOrient;
-  geoSizeMetric: GeoSizeMetric;
+  patentsOnly: boolean;
 }
 
 type ConfigByMode = Partial<Record<MapMode, ViewConfig>>;
 
 const VIEW_CONFIG_STORAGE_KEY = "openalice.viewConfig";
 
-// Whitelists for the four persisted enum fields — a stale/corrupted
+// Whitelists for the three persisted enum fields — a stale/corrupted
 // localStorage entry (e.g. from a renamed enum value in a future build)
 // should be dropped rather than flowing straight into state unchecked.
 const VALID_GLASSES_MODES: readonly GlassesMode[] = ["constant", "quantum_h_index", "global_h_index"];
 const VALID_AGG_MODES: readonly AggMode[] = ["none", "boxplot", "hexdensity", "clusters", "patents"];
 const VALID_BOX_ORIENTS: readonly BoxOrient[] = ["h", "v"];
-const VALID_GEO_SIZE_METRICS: readonly GeoSizeMetric[] = ["papers", "people", "citations"];
 
 function sanitizeViewConfig(raw: unknown): ViewConfig | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -52,13 +51,11 @@ function sanitizeViewConfig(raw: unknown): ViewConfig | undefined {
     out.glassesMode = candidate.glassesMode as GlassesMode;
   }
   if (VALID_AGG_MODES.includes(candidate.aggMode as AggMode)) {
-    out.aggMode = candidate.aggMode as AggMode;
+    out.aggMode = candidate.aggMode === "patents" ? "none" : candidate.aggMode as AggMode;
   }
+  out.patentsOnly = typeof candidate.patentsOnly === "boolean" ? candidate.patentsOnly : candidate.aggMode === "patents";
   if (VALID_BOX_ORIENTS.includes(candidate.boxOrient as BoxOrient)) {
     out.boxOrient = candidate.boxOrient as BoxOrient;
-  }
-  if (VALID_GEO_SIZE_METRICS.includes(candidate.geoSizeMetric as GeoSizeMetric)) {
-    out.geoSizeMetric = candidate.geoSizeMetric as GeoSizeMetric;
   }
   return out as ViewConfig;
 }
@@ -68,7 +65,7 @@ function configOf(state: AppState): ViewConfig {
     glassesMode: state.glassesMode,
     aggMode: state.aggMode,
     boxOrient: state.boxOrient,
-    geoSizeMetric: state.geoSizeMetric,
+    patentsOnly: state.patentsOnly,
   };
 }
 
@@ -94,7 +91,7 @@ function saveViewConfig(mode: MapMode, config: ViewConfig): void {
   if (typeof window === "undefined") return;
   try {
     const all = loadConfigByMode();
-    all[mode] = config;
+    all[mode] = { ...config, patentsOnly: false };
     window.localStorage.setItem(VIEW_CONFIG_STORAGE_KEY, JSON.stringify(all));
   } catch {
     // localStorage unavailable/full/corrupt — persistence is best-effort only.
@@ -107,8 +104,8 @@ function baseInitialState(): AppState {
     glassesMode: "quantum_h_index",
     mapMode: "geo",
     aggMode: "none",
+    patentsOnly: false,
     boxOrient: "h",
-    geoSizeMetric: "papers",
     timeWindow: "all",
     search: "",
     searchOpen: false,
@@ -120,6 +117,8 @@ function baseInitialState(): AppState {
 
 function createInitialState(): AppState {
   const state = baseInitialState();
+  const savedJourney = typeof window !== "undefined" ? window.history.state?.aliceListReturn?.app as AppState | undefined : undefined;
+  if (savedJourney) return normalizePresentation({ ...state, ...savedJourney, ...sanitizeViewConfig(savedJourney) });
   // A link to a researcher: ?researcher=A5035932611 opens them in the list, and
   // adding &researcherView=popup opens their details window instead.
   if (typeof window !== "undefined") {
@@ -132,7 +131,7 @@ function createInitialState(): AppState {
     }
   }
   const saved = loadConfigByMode()[state.mapMode];
-  return saved ? { ...state, ...saved } : state;
+  return normalizePresentation({ ...state, ...saved, patentsOnly: false });
 }
 
 type Action =
@@ -140,8 +139,8 @@ type Action =
   | { type: "SET_GLASSES"; mode: GlassesMode }
   | { type: "SET_MAP"; mode: MapMode; scope?: string }
   | { type: "SET_AGG"; mode: AggMode }
+  | { type: "SET_PATENTS_ONLY"; enabled: boolean }
   | { type: "SET_BOX_ORIENT"; orient: BoxOrient }
-  | { type: "SET_GEO_SIZE_METRIC"; metric: GeoSizeMetric }
   | { type: "SET_TIME_WINDOW"; window: TimeWindow }
   | { type: "SET_SEARCH"; query: string }
   | { type: "SET_SEARCH_OPEN"; open: boolean }
@@ -161,23 +160,22 @@ function nextMapMode(mode: MapMode, scope: string): MapMode {
   if (mode === "list" || mode === "domains" || mode === "cartesian") return mode;
   const geo = isGeoScope(scope);
   if (mode === "taxonomy") return taxScopeAllowed(scope) ? mode : geo ? "geo" : "cartesian";
-  return geo ? "geo" : "cartesian"; // mode was "geo": stay, or leave for a university
+  return geo ? "geo" : taxScopeAllowed(scope) ? "taxonomy" : "cartesian"; // Geo enters a supported university through Disciplines.
 }
 
-// Domain mix/Primary domain (Domains) and People (Axes) only make sense once
-// scoped down to a single university — at Nordics/country scope there are
-// too many people for a raw per-point view to read, so landing on a bigger
-// scope while one's active falls back to the Universities aggregate instead.
+// Broad scopes aggregate automatically; universities show individual people.
 function aggForScope(mapMode: MapMode, agg: AggMode, scope: string): AggMode {
-  // "universities" is only meaningful at a broad (Nordics/country) scope —
-  // drilling into a single university via a bubble click (or restoring it
-  // from localStorage at a narrow scope) must fall back to a per-person view
-  // instead of leaving one giant degenerate bubble on screen.
+  if (mapMode === "cartesian") return isGeoScope(scope) ? "boxplot" : "none";
+  if (mapMode === "domains") {
+    if (isGeoScope(scope)) return "hexdensity";
+    return agg === "clusters" ? "clusters" : "none";
+  }
   if (agg === "universities" && !isGeoScope(scope)) return "none";
-  if (!isGeoScope(scope)) return agg;
-  if (mapMode === "domains" && (agg === "none" || agg === "clusters" || agg === "patents")) return "universities";
-  if (mapMode === "cartesian" && (agg === "none" || agg === "patents")) return "universities";
   return agg;
+}
+
+function normalizePresentation(state: AppState): AppState {
+  return { ...state, aggMode: aggForScope(state.mapMode, state.aggMode, state.scope) };
 }
 
 function reducer(state: AppState, action: Action): AppState {
@@ -192,6 +190,7 @@ function reducer(state: AppState, action: Action): AppState {
         scope: action.scope,
         mapMode,
         aggMode,
+        patentsOnly: state.patentsOnly,
         pinnedPersonId: null,
       };
     }
@@ -232,14 +231,15 @@ function reducer(state: AppState, action: Action): AppState {
         aggMode,
         glassesMode: saved?.glassesMode ?? state.glassesMode,
         boxOrient: saved?.boxOrient ?? state.boxOrient,
-        geoSizeMetric: saved?.geoSizeMetric ?? state.geoSizeMetric,
+        patentsOnly: action.mode === "domains" ? false : state.patentsOnly,
         scope,
         pinnedPersonId: null,
       };
     }
     case "SET_AGG": {
-      if (action.mode === state.aggMode) return state;
-      const next = { ...state, aggMode: action.mode };
+      const aggMode = aggForScope(state.mapMode, action.mode, state.scope);
+      if (aggMode === state.aggMode) return state;
+      const next = { ...state, aggMode };
       saveViewConfig(next.mapMode, configOf(next));
       return next;
     }
@@ -249,9 +249,10 @@ function reducer(state: AppState, action: Action): AppState {
       saveViewConfig(next.mapMode, configOf(next));
       return next;
     }
-    case "SET_GEO_SIZE_METRIC": {
-      if (action.metric === state.geoSizeMetric) return state;
-      const next = { ...state, geoSizeMetric: action.metric };
+    case "SET_PATENTS_ONLY": {
+      const patentsOnly = action.enabled;
+      if (patentsOnly === state.patentsOnly) return state;
+      const next = { ...state, patentsOnly, pinnedPersonId: null };
       saveViewConfig(next.mapMode, configOf(next));
       return next;
     }
@@ -270,7 +271,7 @@ function reducer(state: AppState, action: Action): AppState {
     case "OPEN_EXPLORER":
       return { ...state, explorerPersonId: action.id };
     case "RESTORE":
-      return action.state;
+      return normalizePresentation({ ...baseInitialState(), ...action.state, ...sanitizeViewConfig(action.state) });
     default:
       return state;
   }
@@ -295,7 +296,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   // Back and Forward between researcher pages (see lib/navHistory).
   useEffect(() => {
     const onPop = (event: PopStateEvent) => {
-      const restored = enterHistoryEntry(event.state, latest.current);
+      const restored = enterHistoryEntry(event.state, latest.current) ?? event.state?.aliceListReturn?.app as AppState | undefined;
       if (!restored) return;
       dispatch({ type: "RESTORE", state: restored });
       setRestoreSeq((n) => n + 1);

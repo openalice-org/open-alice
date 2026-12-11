@@ -60,6 +60,13 @@
   stroke-width: 1.5;
 }
 
+.scope-bubble.inspecting,
+.scope-bubble:focus-visible {
+  stroke: var(--ink);
+  fill-opacity: 1;
+  outline: none;
+}
+
 /* Clusters aggregation: the d3-force sim writes cx/cy every tick, so the
    position transition above must be dropped here — a CSS transition
    racing a ~60fps imperative writer just judders. Opacity/fill stay
@@ -272,4 +279,35 @@
 .hex {
   stroke: var(--paper);
   pointer-events: none;
+}
+
+/* The flip control is revealed by the box, with a quiet hover plate. */
+.box-flip { opacity: 0; pointer-events: none; cursor: pointer; color: var(--ink-faint); transition: opacity 160ms ease; }
+.box-glyph:hover .box-flip, .box-glyph:focus-within .box-flip { opacity: 1; pointer-events: auto; }
+.box-flip-plate { fill: var(--paper); fill-opacity: .92; }
+.box-flip:hover .box-flip-plate { fill: var(--line); fill-opacity: 1; }
+.box-flip:focus-visible { outline: none; }
+.box-flip:focus-visible .box-flip-plate { stroke: var(--thinker); stroke-width: 1; }
+@media (hover: none) { .box-flip { opacity: 1; pointer-events: auto; } }
+
+/* Stage one changes the researcher population; stage two reveals patent records. */
+.patent-person { opacity:1; transition:opacity 520ms ease; }
+.patent-person[data-patent-hidden] { opacity:0; pointer-events:none; }
+.scatter-view[data-patent-filter="false"] .patent-person { transition-delay:680ms; }
+.patent-links { transition:opacity 620ms ease; }
+.scatter-view[data-patent-filter="false"] .patent-links { opacity:0; pointer-events:none; }
+.scatter-view[data-patent-filter="true"] .patent-links { animation:patent-layer-in 760ms 540ms both; }
+@keyframes patent-layer-in { from {opacity:0;} to {opacity:1;} }
+@media (prefers-reduced-motion:reduce) {
+  .patent-person,.patent-nodes,.patent-links {transition:none !important;}
+  .scatter-view[data-patent-filter="true"] :is(.pat,.patent-nodes,.patent-links) {animation:none;}
+}
+
+/* A packed group is categorical; the proportional triangle fades away. */
+.domain-triangle {transition:opacity 450ms ease;pointer-events:none;}
+[data-domain-grouped="true"] .domain-triangle {opacity:0;}
+.pole-tri {transition:left 450ms cubic-bezier(.4,0,.2,1),top 450ms cubic-bezier(.4,0,.2,1);}
+.pole-group {color:var(--ink-dim);background:var(--paper);padding:3px 7px;border-radius:3px;}
+@media (prefers-reduced-motion:reduce) {
+  .domain-triangle,.pole-tri {transition:none;}
 }

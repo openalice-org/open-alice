@@ -1,27 +1,46 @@
-import { Suspense, lazy, useMemo } from "react";
+import { PanelMetricsProvider } from "./state/PanelMetrics";
+import PanelSlot, { PanelSlotProvider, GraphPanelHost } from "./components/GraphPanel/PanelSlot";
+import { GraphPanelProvider, useGraphPanel } from "./state/GraphPanel";
+import { ScopeHoverProvider } from "./state/ScopeHover";
+import { Suspense, lazy, useLayoutEffect, useMemo } from "react";
 import { AppStateProvider, useAppState } from "./state/AppState";
 import { useDataset } from "./hooks/useDataset";
 import { peopleForScope, universityCountryMap } from "./lib/institutions";
+import { patentHolders, patentSummary } from "./lib/patentFilter";
 import { filterByTimeWindow, paperCountsForWindow } from "./lib/people";
 import Rail from "./components/Rail/Rail";
 import Colophon from "./components/Colophon/Colophon";
 import ScatterView from "./components/ScatterView/ScatterView";
 import GeoView from "./components/GeoView/GeoView";
 import TaxonomyView from "./components/TaxonomyView/TaxonomyView";
-import TableView, { PersonDetail } from "./components/TableView/TableView";
+import TableView, { PersonDetail } from "./components/ResearcherStudy/TableView/TableView";
+import { BeforeAliceNavigation } from "./components/ResearcherStudy/TableView/BeforeAliceNavigation";
+import { AlicePeopleContext } from "./components/ResearcherStudy/PersonExplorer/AlicePeopleContext";
+import { saveListHistory } from "./lib/researcherStudy/listHistory";
+import "./components/ResearcherStudy/ResearcherStudy.css";
 import { DetailContext } from "./components/TableView/DetailContext";
 import "./App.css";
+import { geographicPanelTop } from "./lib/geographicPanelAnchor";
 import { useWindowedShares } from "./hooks/useWindowedShares";
+import { usePanelOcclusion } from "./hooks/usePanelOcclusion";
 import type { Person } from "./types";
 
 // three.js is heavy; only fetch it when someone opens a person's details.
-const PersonExplorer = lazy(() => import("./components/PersonExplorer/PersonExplorer"));
+const PersonExplorer = lazy(() => import("./components/ResearcherStudy/PersonExplorer/PersonExplorer"));
 
 const NO_PEOPLE: Person[] = [];
 
 function AppInner() {
+  usePanelOcclusion();
+  const { minimized } = useGraphPanel();
   const { dataset, paperCounts, patentLinks, collaborations, loading, error } = useDataset();
   const { state, dispatch, restoreSeq } = useAppState();
+  useLayoutEffect(() => {
+    const update = () => document.documentElement.style.setProperty("--geographic-panel-top", `${geographicPanelTop(window.innerWidth, window.innerHeight)}px`);
+    update();
+    window.addEventListener("resize", update);
+    return () => { window.removeEventListener("resize", update); document.documentElement.style.removeProperty("--geographic-panel-top"); };
+  }, []);
 
   const universityCountries = useMemo(() => (dataset ? universityCountryMap(dataset.people) : new Map<string, string>()), [dataset]);
 
@@ -34,11 +53,19 @@ function AppInner() {
   }, [dataset, windowedPeople, state.scope, universityCountries]);
 
   const visiblePeople = useMemo(() => filterByTimeWindow(scopedPeople, state.timeWindow), [scopedPeople, state.timeWindow]);
+  const shownPatents = useMemo(() => state.patentsOnly
+    && (state.mapMode === "cartesian" || state.mapMode === "domains")
+      ? patentSummary(patentHolders(visiblePeople,state.mapMode)) : null,
+    [visiblePeople,state.patentsOnly,state.mapMode]);
 
   const timeFilteredPeople = useMemo(
     () => (dataset ? filterByTimeWindow(windowedPeople, state.timeWindow) : []),
     [dataset, windowedPeople, state.timeWindow],
   );
+
+  const patentFilterActive = state.patentsOnly && (state.mapMode === "cartesian" || state.mapMode === "domains");
+  const metricPeople = useMemo(() => patentFilterActive ? patentHolders(timeFilteredPeople,state.mapMode) : timeFilteredPeople,
+    [timeFilteredPeople,patentFilterActive,state.mapMode]);
 
   const windowedPaperCounts = useMemo(
     () => paperCountsForWindow(paperCounts, state.timeWindow),
@@ -74,8 +101,11 @@ function AppInner() {
   }
 
   return (
+    <PanelMetricsProvider people={metricPeople} countries={universityCountries} paperCounts={patentFilterActive ? null : windowedPaperCounts ?? null} timeWindow={state.timeWindow}>
     <DetailContext.Provider value={detailData}>
-    <div className="app-root">
+    <AlicePeopleContext.Provider value={knownPersonIds}>
+    <BeforeAliceNavigation.Provider value={() => saveListHistory({ app: state })}>
+    <div className="app-root" data-panel-minimized={minimized} data-view={state.mapMode}>
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
           paperCounts={windowedPaperCounts}
@@ -86,7 +116,10 @@ function AppInner() {
       ) : state.mapMode === "geo" ? (
         <GeoView people={timeFilteredPeople} paperCounts={windowedPaperCounts} />
       ) : state.mapMode === "list" ? (
-        <TableView key={restoreSeq} people={visiblePeople} />
+        <PanelSlot viewKey="list" className="graph-list-panel glass-panel researcher-study" ariaLabel="Researcher list"
+          contentSelector=".study-table-overlay" enabled={false} scope={state.scope} depth={0}>
+          <TableView key={restoreSeq} people={visiblePeople} collaborations={collaborations} />
+        </PanelSlot>
       ) : (
         <ScatterView
           dataset={dataset}
@@ -97,32 +130,39 @@ function AppInner() {
         />
       )}
 
+      <GraphPanelHost view={state.mapMode} />
+
       <Rail people={dataset.people} />
-      <Colophon people={dataset.people} paperCounts={paperCounts} />
+      <Colophon people={dataset.people} paperCounts={paperCounts} shownPatents={shownPatents} />
 
       {state.explorerPersonId &&
         (() => {
           const person = dataset.people.find((p) => p.id === state.explorerPersonId);
           return person ? (
             <Suspense fallback={null}>
+              <div className="researcher-study">
               <PersonExplorer
                 key={person.id}
                 person={person}
-                detail={<PersonDetail person={person} />}
+                detail={<PersonDetail person={person} collaboration={collaborations ? collaborations[person.id] ?? null : undefined} />}
                 onClose={() => dispatch({ type: "OPEN_EXPLORER", id: null })}
               />
+              </div>
             </Suspense>
           ) : null;
         })()}
     </div>
+    </BeforeAliceNavigation.Provider>
+    </AlicePeopleContext.Provider>
     </DetailContext.Provider>
+    </PanelMetricsProvider>
   );
 }
 
 export default function App() {
   return (
     <AppStateProvider>
-      <AppInner />
+      <GraphPanelProvider><PanelSlotProvider><ScopeHoverProvider><AppInner /></ScopeHoverProvider></PanelSlotProvider></GraphPanelProvider>
     </AppStateProvider>
   );
 }

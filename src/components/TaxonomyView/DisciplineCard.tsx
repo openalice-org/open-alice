@@ -15,6 +15,7 @@ interface Props {
   frame: { x0: number; y0: number; x1: number; y1: number };
   /** A pinned card stays until released and shows who works in the area. */
   pinned?: boolean;
+  moving?: boolean;
   onUnpin?: () => void;
   summary?: AreaSummary | null;
   scopeLabel?: string;
@@ -60,6 +61,7 @@ export default function DisciplineCard({
   transform,
   frame,
   pinned = false,
+  moving = false,
   onUnpin,
   summary,
   scopeLabel,
@@ -90,8 +92,9 @@ export default function DisciplineCard({
     <div
       ref={ref}
       className={"discipline-card" + (pinned ? " pinned" : "")}
-      role="tooltip"
-      style={{ left: at.x, top: at.y, width: CARD_WIDTH }}
+      role={pinned ? "region" : "tooltip"}
+      aria-label={pinned ? "Pinned research area" : undefined}
+      style={{ left: pinned ? frame.x0 : at.x, top: pinned ? "var(--geographic-panel-top,106px)" : at.y, width: CARD_WIDTH }}
     >
       {pinned && (
         <div className="discipline-card-pin">
@@ -113,13 +116,15 @@ export default function DisciplineCard({
         </div>
       ))}
       {summary && (
-        <div className="discipline-card-summary">
+        <div className="discipline-card-summary" aria-live="polite" aria-busy={moving}>
+          {moving ? <p>Reshaping…</p> : <>
           {summary.countries && <Leading title="Country with most researchers in this area" leaders={summary.countries} />}
           {summary.universities && <Leading title="University with most researchers in this area" leaders={summary.universities} />}
           <p className="discipline-card-total">
             {fmtInt(summary.researchers)} researcher{summary.researchers === 1 ? "" : "s"} across {scopeLabel} ·{" "}
             {summary.share > 0 && summary.share < 0.01 ? "<1" : Math.round(summary.share * 100)}% of its profile
           </p>
+          </>}
         </div>
       )}
     </div>
