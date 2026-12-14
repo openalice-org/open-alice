@@ -1,0 +1,316 @@
+/* One panel for every graphical view. Open, it sits centred on the right;
+   folded, it is a title-only tab in the top-right corner under the cog. It
+   eases between the two, and to the height of its content (ScopePanel.tsx
+   sets the height; max-height caps it, and the roster then scrolls). */
+.scope-panel {
+  --panel-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+  position: fixed;
+  z-index: 20;
+  right: var(--panel-right);
+  top: 50%;
+  width: var(--panel-width);
+  max-height: calc(100vh - 2 * var(--panel-folded-top));
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 0 14px;
+  overflow: hidden;
+  background: #fdfdfb;
+  transition:
+    top 480ms var(--panel-ease),
+    transform 480ms var(--panel-ease),
+    width 480ms var(--panel-ease),
+    height 420ms var(--panel-ease),
+    filter 200ms ease,
+    opacity 200ms ease;
+}
+
+.scope-panel[data-folded] {
+  top: var(--panel-folded-top);
+  transform: translateY(0);
+  width: 220px;
+}
+
+.scope-panel-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 0 12px;
+}
+
+.scope-panel:not([data-folded]) .scope-panel-head {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.scope-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  overflow: hidden;
+  font: 500 22px/1.15 var(--serif);
+  color: var(--ink);
+}
+
+/* Both names share one grid cell while they swap. */
+.scope-title-name {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-panel:not([data-folded]) .scope-title-name {
+  white-space: normal;
+}
+
+.scope-title-name.arriving {
+  animation: scope-title-in 380ms var(--panel-ease) both;
+}
+
+.scope-title-name.leaving {
+  animation: scope-title-out 380ms var(--panel-ease) both;
+}
+
+@keyframes scope-title-in {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+@keyframes scope-title-out {
+  to {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+.scope-fold {
+  flex: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin: 1px -4px 0 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.scope-fold:hover {
+  color: var(--ink);
+  background: var(--line-soft);
+}
+
+.scope-fold svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scope-panel-rest {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 14px;
+  transition: opacity 260ms ease;
+}
+
+.scope-panel[data-folded] .scope-panel-rest {
+  opacity: 0;
+}
+
+.scope-panel-slot:empty {
+  display: none;
+}
+
+.scope-panel-meta {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font: 400 11px/1.4 var(--mono);
+  color: var(--ink-faint);
+}
+
+.scope-sort select {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0 0 1px;
+  margin: 0;
+  border-bottom: 1px dashed var(--line);
+  /* the box is as wide as its longest option: keep the chosen one flush right */
+  text-align: right;
+  text-align-last: right;
+  font: inherit;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.scope-sort select:hover,
+.scope-sort select:focus-visible {
+  color: var(--ink);
+  border-bottom-color: var(--ink-faint);
+  outline: none;
+}
+
+.scope-roster-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+.scope-roster-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.scope-row:hover,
+.scope-row.active {
+  background: var(--line-soft);
+}
+
+.scope-row.active {
+  color: var(--thinker);
+}
+
+.scope-row:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: -2px;
+}
+
+.scope-row-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scope-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-row.place .scope-row-label {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.scope-row:hover .aid-isotype,
+.scope-row.active .aid-isotype,
+.scope-row:focus-visible .aid-isotype {
+  filter: none;
+}
+
+.scope-row-value {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-row-empty {
+  padding: 10px 8px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+/* rows leaving during a reorder are copied into this overlay (AnimatedRosterList) */
+.scope-roster-exits .scope-row {
+  box-sizing: border-box;
+}
+
+.scope-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  color: var(--ink-faint);
+}
+
+.scope-search:focus-within {
+  border-color: var(--ink-faint);
+}
+
+.scope-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+/* Something in front of the panel (a person card, a hover card) softens it. */
+.scope-panel[data-obscured] {
+  filter: blur(2px);
+  opacity: 0.55;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope-panel,
+  .scope-panel-rest {
+    transition: none;
+  }
+  .scope-title-name.arriving,
+  .scope-title-name.leaving {
+    animation: none;
+  }
+  .scope-title-name.leaving {
+    display: none;
+  }
+}

@@ -1,0 +1,286 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useAppState, type PersonSort, type PlaceSort } from "../../state/AppState";
+import { useScopeHover } from "../../state/ScopeHover";
+import type { PaperCounts, Person } from "../../types";
+import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../lib/institutions";
+import { taxScopeAllowed } from "../../lib/taxonomy";
+import { isScatterMode } from "../../lib/representation";
+import { isPatentHolder } from "../../lib/patents";
+import { hasShares } from "../../lib/ternary";
+import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, sortRoster, type RosterRow } from "../../lib/scopeRoster";
+import { AnimatedNumber } from "../AnimatedNumber";
+import CountryFlag from "../GeoView/CountryFlag";
+import InstitutionIsotype from "../GeoView/InstitutionIsotype";
+import AnimatedRosterList from "./AnimatedRosterList";
+import { rememberPanelRect, usePanelSlotTarget } from "./PanelSlot";
+import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH } from "./layout";
+import "./ScopePanel.css";
+
+interface ScopePanelProps {
+  /** Everyone in the time window, across every scope. */
+  people: Person[];
+  paperCounts: PaperCounts | null;
+  universityCountries: Map<string, string>;
+}
+
+const TITLE_SWAP_MS = 380;
+
+/** Case- and accent-insensitive form, so "lofgren" finds "Löfgren". */
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/**
+ * The scope's name. When navigation changes the scope, the new name pushes the
+ * old one aside instead of replacing it in place.
+ */
+function ScopeTitle({ label }: { label: string }) {
+  const [names, setNames] = useState([{ label, key: 0, leaving: false }]);
+  const next = useRef(1);
+  const shown = names[names.length - 1];
+  if (shown.label !== label) {
+    setNames((old) => [...old.filter((n) => !n.leaving).map((n) => ({ ...n, leaving: true })), { label, key: next.current++, leaving: false }]);
+  }
+  const hasLeaving = names.some((n) => n.leaving);
+  useEffect(() => {
+    if (!hasLeaving) return;
+    const t = window.setTimeout(() => setNames((old) => old.filter((n) => !n.leaving)), TITLE_SWAP_MS);
+    return () => window.clearTimeout(t);
+  }, [hasLeaving, names.length]);
+  return (
+    <h2 className="scope-title" aria-live="polite">
+      {names.map((n) => (
+        <span
+          key={n.key}
+          className={"scope-title-name" + (n.leaving ? " leaving" : names.length > 1 ? " arriving" : "")}
+          aria-hidden={n.leaving || undefined}
+        >
+          {n.label}
+        </span>
+      ))}
+    </h2>
+  );
+}
+
+export default function ScopePanel({ people, paperCounts, universityCountries }: ScopePanelProps) {
+  const { state, dispatch } = useAppState();
+  const { id: inspectedId, source: inspectedFrom, setHover } = useScopeHover();
+  const setSlot = usePanelSlotTarget();
+  const [query, setQuery] = useState("");
+
+  const scope = state.scope;
+  const folded = state.panelMinimized;
+  const personLevel = !isGeoScope(scope);
+  const scatter = isScatterMode(state.mapMode);
+  const filterHolders = scatter && state.patentHolders;
+
+  // The panel lists what the view behind it draws: with the patent filter on,
+  // only holders; in Domains, only people with a domain mix to place.
+  const population = useMemo(() => {
+    let out = people;
+    if (filterHolders) out = out.filter(isPatentHolder);
+    if (state.mapMode === "domains" && personLevel) out = out.filter(hasShares);
+    return out;
+  }, [people, filterHolders, state.mapMode, personLevel]);
+
+  const rows = useMemo(() => {
+    let all = rosterRows(population, scope, universityCountries, paperCounts, state.timeWindow, !filterHolders);
+    // The Disciplines wheel covers fewer places than the other views; list only those it can open.
+    if (state.mapMode === "taxonomy" && !personLevel) all = all.filter((r) => taxScopeAllowed(r.id));
+    return all;
+  }, [population, scope, universityCountries, paperCounts, state.timeWindow, filterHolders, state.mapMode, personLevel]);
+
+  const sort = personLevel ? state.personSort : state.placeSort;
+  const sortLabels: Record<string, string> = personLevel ? PERSON_SORT_LABELS : PLACE_SORT_LABELS;
+  const metric = sort === "name" ? null : (sort as "people" | "papers" | "citations");
+
+  // Searching is for researchers; a country has at most a dozen universities.
+  useEffect(() => setQuery(""), [scope]);
+  const shownRows = useMemo(() => {
+    const q = fold(query.trim());
+    const filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
+    return sortRoster(filtered, sort);
+  }, [rows, sort, query, personLevel]);
+
+  const total = useMemo(() => rows.reduce((sum, r) => sum + r.people, 0), [rows]);
+
+  // A country row is also lit while one of its universities is inspected.
+  const inspectedCountry = inspectedId && !inspectedId.startsWith("country:") ? universityCountries.get(inspectedId) : undefined;
+  const isActive = (row: RosterRow) =>
+    row.id === inspectedId || row.id === state.pinnedPersonId || (row.kind === "country" && inspectedCountry != null && row.id === "country:" + inspectedCountry);
+
+  // Inspecting a node in the view reveals its row. Hovering rows here never
+  // scrolls the list under the pointer.
+  const rowRefs = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (inspectedFrom !== "view" || !inspectedId || folded) return;
+    rowRefs.current.get(inspectedId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [inspectedId, inspectedFrom, folded]);
+  useEffect(() => {
+    if (!state.pinnedPersonId || folded) return;
+    const row = rowRefs.current.get(state.pinnedPersonId);
+    if (!row && query) setQuery(""); // the search was hiding them
+    row?.scrollIntoView({ block: "nearest" });
+  }, [state.pinnedPersonId, folded, query]);
+
+  function activate(row: RosterRow) {
+    setHover(null, "panel");
+    if (row.kind === "person") dispatch({ type: "REQUEST_FOCUS", id: row.id });
+    else dispatch({ type: "SET_SCOPE", scope: row.id });
+  }
+
+  // ---- The panel eases to the height of its content, up to what the
+  // viewport allows; past that the roster scrolls inside it.
+  const panelRef = useRef<HTMLElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const restRef = useRef<HTMLDivElement>(null);
+  const listContentRef = useRef<HTMLDivElement>(null);
+  const [contentHeight, setContentHeightRaw] = useState<number | null>(null);
+  // Sub-pixel rounding makes the measured height flicker by a pixel as the
+  // panel resizes to it; ignore changes that small so it settles.
+  const setContentHeight = (h: number) => setContentHeightRaw((old) => (old != null && Math.abs(old - h) < 2 ? old : Math.round(h)));
+  useLayoutEffect(() => {
+    const measure = () => {
+      const head = headRef.current?.offsetHeight ?? 0;
+      if (folded) {
+        setContentHeight(head);
+        return;
+      }
+      const rest = restRef.current;
+      const list = rest?.querySelector<HTMLElement>(".scope-roster-list");
+      const listContent = list ? list.scrollHeight : 0;
+      const others = rest ? rest.scrollHeight - (list?.clientHeight ?? 0) : 0;
+      setContentHeight(head + others + listContent);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    [headRef.current, restRef.current, listContentRef.current].forEach((el) => el && observer.observe(el));
+    const list = restRef.current?.querySelector(".scope-roster-list");
+    list?.firstElementChild && observer.observe(list.firstElementChild);
+    return () => observer.disconnect();
+  }, [folded, shownRows.length, scope]);
+
+  // The list view grows out of wherever the panel stood. A layout-effect
+  // cleanup runs before the panel's element leaves the page, so it can still be measured.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    return () => {
+      if (panel?.isConnected) rememberPanelRect(panel.getBoundingClientRect());
+    };
+  }, []);
+
+  const style = {
+    "--panel-width": `${PANEL_WIDTH}px`,
+    "--panel-right": `${PANEL_RIGHT}px`,
+    "--panel-folded-top": `${PANEL_FOLDED_TOP}px`,
+    height: contentHeight != null ? contentHeight + 2 : undefined,
+  } as CSSProperties;
+
+  const flagOf = (row: RosterRow) => {
+    if (row.kind === "country") return <CountryFlag country={countryOfScope(row.id)!} />;
+    if (row.kind === "university") {
+      const cc = universityCountries.get(row.id);
+      return cc ? <InstitutionIsotype country={cc} name={row.id} /> : null;
+    }
+    return null;
+  };
+
+  return (
+    <aside
+      ref={panelRef}
+      className="scope-panel glass-panel"
+      data-folded={folded || undefined}
+      aria-label={`${labelForScope(scope)} panel`}
+      style={style}
+    >
+      <div className="scope-panel-head" ref={headRef}>
+        <ScopeTitle label={labelForScope(scope)} />
+        <button
+          type="button"
+          className="scope-fold"
+          aria-expanded={!folded}
+          aria-label={folded ? "Open the panel" : "Fold the panel"}
+          onClick={() => dispatch({ type: "SET_PANEL_MINIMIZED", minimized: !folded })}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            {folded ? <path d="M6 4h6v6M12 4 4 12" /> : <path d="M10 12H4V6M4 12l8-8" />}
+          </svg>
+        </button>
+      </div>
+
+      <div className="scope-panel-rest" ref={restRef} inert={folded || undefined} aria-hidden={folded || undefined}>
+        <div className="scope-panel-slot" ref={setSlot} />
+        <div className="scope-panel-meta">
+          <span className="scope-panel-count">
+            <AnimatedNumber value={personLevel ? rows.length : total} />{" "}
+            {filterHolders ? (total === 1 ? "patent holder" : "patent holders") : total === 1 ? "person" : "people"}
+          </span>
+          <label className="scope-sort">
+            <span className="visually-hidden">Sort {personLevel ? "researchers" : scope === NORDICS_SCOPE ? "countries" : "universities"} by</span>
+            <select
+              value={sort}
+              onChange={(e) =>
+                personLevel
+                  ? dispatch({ type: "SET_PERSON_SORT", sort: e.target.value as PersonSort })
+                  : dispatch({ type: "SET_PLACE_SORT", sort: e.target.value as PlaceSort })
+              }
+            >
+              {Object.entries(sortLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <AnimatedRosterList period={state.timeWindow + (filterHolders ? ":holders" : "")} sort={sort} contextKey={`${scope}:${query}`}>
+          <div ref={listContentRef} className="scope-roster-rows">
+            {shownRows.map((row) => (
+              <div
+                key={row.id}
+                data-roster-id={row.id}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(row.id, el);
+                  else rowRefs.current.delete(row.id);
+                }}
+                className={"scope-row" + (isActive(row) ? " active" : "") + (row.kind === "person" ? " person" : " place")}
+                role="button"
+                tabIndex={0}
+                aria-label={row.kind === "person" ? `Show ${row.label}` : `Go into ${row.label}`}
+                onMouseEnter={() => setHover(row.id, "panel")}
+                onMouseLeave={() => setHover(null, "panel")}
+                onFocus={() => setHover(row.id, "panel")}
+                onBlur={() => setHover(null, "panel")}
+                onClick={() => activate(row)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    activate(row);
+                  }
+                }}
+              >
+                <span className="scope-row-name">
+                  {flagOf(row)}
+                  <span className="scope-row-label">{row.label}</span>
+                </span>
+                {metric && (
+                  <span className="scope-row-value">
+                    <AnimatedNumber value={row[metric]} />
+                  </span>
+                )}
+              </div>
+            ))}
+            {shownRows.length === 0 && (
+              <div className="scope-row-empty">{query ? "No matches" : filterHolders ? "No patent holders here" : "Nobody in this period"}</div>
+            )}
+          </div>
+        </AnimatedRosterList>
+        {personLevel && (
+          <label className="scope-search">
+            <span className="visually-hidden">Search researchers</span>
+            <i className="ph-light ph-magnifying-glass" aria-hidden="true" />
+            <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -41,46 +41,31 @@
   bottom: 100%;
   left: 0;
   margin-bottom: 10px;
-  min-width: 260px;
+  min-width: 200px;
   max-height: 55vh;
   overflow-y: auto;
   border-radius: 10px;
   padding: 6px;
 }
 
-/* a country row at the root level: name left, drill-in chevron right. */
-.inst-drill {
-  justify-content: space-between;
-}
-
-.inst-drill i {
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-
-/* breadcrumb back to the root level, shown at the top of a country's list. */
-.inst-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  margin-bottom: 4px;
-  border-bottom: 1px dashed var(--line);
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* At the New Nordics there is nowhere further up: the name is plain text. */
+.inst-here {
   color: var(--ink-dim);
+}
+
+.inst-up {
   cursor: pointer;
 }
 
-.inst-crumb:hover {
-  color: var(--ink);
+.inst-up:focus-visible,
+.inst-pick:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 2px;
 }
 
-.inst-crumb i {
-  font-size: 12px;
+.inst-up-icon {
+  font-size: 14px;
+  color: var(--ink-faint);
 }
 
 .inst-opt {

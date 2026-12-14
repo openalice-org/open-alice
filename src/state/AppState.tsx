@@ -1,125 +1,111 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import type { AggMode, BoxOrient, GeoSizeMetric, GlassesMode, MapMode, TimeWindow } from "../types";
+import type { BoxOrient, MapMode, TimeWindow } from "../types";
 import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
-import { aggModeAllowed } from "../lib/aggMode";
+import { representationFor } from "../lib/representation";
 import { enterHistoryEntry } from "../lib/navHistory";
+
+/** How the scope panel orders countries and universities. */
+export type PlaceSort = "people" | "papers" | "citations" | "name";
+/** How the scope panel orders researchers. */
+export type PersonSort = "name" | "papers" | "citations";
 
 export interface AppState {
   scope: string; // institution name | "country:XX" | "Nordics"
-  glassesMode: GlassesMode;
   mapMode: MapMode;
-  aggMode: AggMode; // positional overlay shared by the Glasses (boxplot/hexdensity) and Aggregations (clusters) lenses
   boxOrient: BoxOrient;
-  geoSizeMetric: GeoSizeMetric; // Geo's own config: which magnitude sizes a node's resting circle
   timeWindow: TimeWindow; // global time-window filter: narrows people by first_year/last_year across every view
   search: string;
   searchOpen: boolean;
   pinnedPersonId: string | null;
-  focusPersonId: string | null; // one-shot request for the scatter map to pin + zoom to this person
+  focusPersonId: string | null; // one-shot request for the current view to pin + zoom to this person
   explorerPersonId: string | null; // person whose "See details" modal (profile + 3D paper explorer) is open
+  /** Domains at a single university: gather people by their primary domain instead of the triangle. */
+  groupByPrimary: boolean;
+  /** Axes and Domains: show only patent holders. Off on a fresh opening and whenever Domains is entered. */
+  patentHolders: boolean;
+  placeSort: PlaceSort;
+  personSort: PersonSort;
+  /** The scope panel is folded down to its title. */
+  panelMinimized: boolean;
+  /** Disciplines: field names beside the wheel. */
+  fieldLabels: boolean;
 }
 
-// The cog popout's mode-specific display config (glassesMode/aggMode/
-// boxOrient/geoSizeMetric) is remembered per mapMode in localStorage, so
-// switching views and coming back — or reloading the page — restores
-// whatever was last set for that view. Deliberately NOT persisted: scope,
-// search, pinned person, or which rail menu is open.
-interface ViewConfig {
-  glassesMode: GlassesMode;
-  aggMode: AggMode;
+// The few display choices worth keeping between visits. Scope, search, the
+// pinned person and the patent filter deliberately start fresh.
+interface Preferences {
+  groupByPrimary: boolean;
   boxOrient: BoxOrient;
-  geoSizeMetric: GeoSizeMetric;
+  placeSort: PlaceSort;
+  personSort: PersonSort;
+  fieldLabels: boolean;
 }
 
-type ConfigByMode = Partial<Record<MapMode, ViewConfig>>;
+const PREFERENCES_KEY = "openalice.preferences";
+const LEGACY_VIEW_CONFIG_KEY = "openalice.viewConfig";
 
-const VIEW_CONFIG_STORAGE_KEY = "openalice.viewConfig";
+const PLACE_SORTS: readonly PlaceSort[] = ["people", "papers", "citations", "name"];
+const PERSON_SORTS: readonly PersonSort[] = ["name", "papers", "citations"];
+const BOX_ORIENTS: readonly BoxOrient[] = ["h", "v"];
 
-// Whitelists for the four persisted enum fields — a stale/corrupted
-// localStorage entry (e.g. from a renamed enum value in a future build)
-// should be dropped rather than flowing straight into state unchecked.
-const VALID_GLASSES_MODES: readonly GlassesMode[] = ["constant", "quantum_h_index", "global_h_index"];
-const VALID_AGG_MODES: readonly AggMode[] = ["none", "boxplot", "hexdensity", "clusters", "patents"];
-const VALID_BOX_ORIENTS: readonly BoxOrient[] = ["h", "v"];
-const VALID_GEO_SIZE_METRICS: readonly GeoSizeMetric[] = ["papers", "people", "citations"];
-
-function sanitizeViewConfig(raw: unknown): ViewConfig | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const candidate = raw as Partial<Record<keyof ViewConfig, unknown>>;
-  const out: Partial<ViewConfig> = {};
-  if (VALID_GLASSES_MODES.includes(candidate.glassesMode as GlassesMode)) {
-    out.glassesMode = candidate.glassesMode as GlassesMode;
-  }
-  if (VALID_AGG_MODES.includes(candidate.aggMode as AggMode)) {
-    out.aggMode = candidate.aggMode as AggMode;
-  }
-  if (VALID_BOX_ORIENTS.includes(candidate.boxOrient as BoxOrient)) {
-    out.boxOrient = candidate.boxOrient as BoxOrient;
-  }
-  if (VALID_GEO_SIZE_METRICS.includes(candidate.geoSizeMetric as GeoSizeMetric)) {
-    out.geoSizeMetric = candidate.geoSizeMetric as GeoSizeMetric;
-  }
-  return out as ViewConfig;
-}
-
-function configOf(state: AppState): ViewConfig {
-  return {
-    glassesMode: state.glassesMode,
-    aggMode: state.aggMode,
-    boxOrient: state.boxOrient,
-    geoSizeMetric: state.geoSizeMetric,
-  };
-}
-
-function loadConfigByMode(): ConfigByMode {
+function loadPreferences(): Partial<Preferences> {
   if (typeof window === "undefined") return {};
   try {
-    const raw = window.localStorage.getItem(VIEW_CONFIG_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
+    window.localStorage.removeItem(LEGACY_VIEW_CONFIG_KEY);
+    const parsed = JSON.parse(window.localStorage.getItem(PREFERENCES_KEY) ?? "null") as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== "object") return {};
-    const out: ConfigByMode = {};
-    for (const [mode, config] of Object.entries(parsed as Record<string, unknown>)) {
-      const sanitized = sanitizeViewConfig(config);
-      if (sanitized) out[mode as MapMode] = sanitized;
-    }
+    // A stale or hand-edited entry is dropped field by field rather than trusted.
+    const out: Partial<Preferences> = {};
+    if (typeof parsed.groupByPrimary === "boolean") out.groupByPrimary = parsed.groupByPrimary;
+    if (typeof parsed.fieldLabels === "boolean") out.fieldLabels = parsed.fieldLabels;
+    if (BOX_ORIENTS.includes(parsed.boxOrient as BoxOrient)) out.boxOrient = parsed.boxOrient as BoxOrient;
+    if (PLACE_SORTS.includes(parsed.placeSort as PlaceSort)) out.placeSort = parsed.placeSort as PlaceSort;
+    if (PERSON_SORTS.includes(parsed.personSort as PersonSort)) out.personSort = parsed.personSort as PersonSort;
     return out;
   } catch {
     return {};
   }
 }
 
-function saveViewConfig(mode: MapMode, config: ViewConfig): void {
+function savePreferences(state: AppState): void {
   if (typeof window === "undefined") return;
+  const prefs: Preferences = {
+    groupByPrimary: state.groupByPrimary,
+    boxOrient: state.boxOrient,
+    placeSort: state.placeSort,
+    personSort: state.personSort,
+    fieldLabels: state.fieldLabels,
+  };
   try {
-    const all = loadConfigByMode();
-    all[mode] = config;
-    window.localStorage.setItem(VIEW_CONFIG_STORAGE_KEY, JSON.stringify(all));
+    window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
   } catch {
-    // localStorage unavailable/full/corrupt — persistence is best-effort only.
+    // localStorage unavailable or full: preferences are best-effort only.
   }
 }
 
 function baseInitialState(): AppState {
   return {
     scope: NORDICS_SCOPE,
-    glassesMode: "quantum_h_index",
     mapMode: "geo",
-    aggMode: "none",
     boxOrient: "h",
-    geoSizeMetric: "papers",
     timeWindow: "all",
     search: "",
     searchOpen: false,
     pinnedPersonId: null,
     explorerPersonId: null,
     focusPersonId: null,
+    groupByPrimary: false,
+    patentHolders: false,
+    placeSort: "people",
+    personSort: "name",
+    panelMinimized: false,
+    fieldLabels: true,
   };
 }
 
 function createInitialState(): AppState {
-  const state = baseInitialState();
+  const state = { ...baseInitialState(), ...loadPreferences() };
   // A link to a researcher: ?researcher=A5035932611 opens them in the list, and
   // adding &researcherView=popup opens their details window instead.
   if (typeof window !== "undefined") {
@@ -131,128 +117,106 @@ function createInitialState(): AppState {
       return { ...state, mapMode: "list", pinnedPersonId: popup ? null : id, explorerPersonId: popup ? id : null };
     }
   }
-  const saved = loadConfigByMode()[state.mapMode];
-  return saved ? { ...state, ...saved } : state;
+  return state;
 }
 
 type Action =
   | { type: "SET_SCOPE"; scope: string }
-  | { type: "SET_GLASSES"; mode: GlassesMode }
   | { type: "SET_MAP"; mode: MapMode; scope?: string }
-  | { type: "SET_AGG"; mode: AggMode }
   | { type: "SET_BOX_ORIENT"; orient: BoxOrient }
-  | { type: "SET_GEO_SIZE_METRIC"; metric: GeoSizeMetric }
   | { type: "SET_TIME_WINDOW"; window: TimeWindow }
   | { type: "SET_SEARCH"; query: string }
   | { type: "SET_SEARCH_OPEN"; open: boolean }
   | { type: "SET_PINNED"; id: string | null }
   | { type: "OPEN_EXPLORER"; id: string | null }
   | { type: "FOCUS_PERSON"; id: string | null }
+  | { type: "REQUEST_FOCUS"; id: string | null }
+  | { type: "SET_GROUP_BY_PRIMARY"; on: boolean }
+  | { type: "SET_PATENT_HOLDERS"; on: boolean }
+  | { type: "SET_PLACE_SORT"; sort: PlaceSort }
+  | { type: "SET_PERSON_SORT"; sort: PersonSort }
+  | { type: "SET_PANEL_MINIMIZED"; minimized: boolean }
+  | { type: "SET_FIELD_LABELS"; on: boolean }
   | { type: "RESTORE"; state: AppState };
 
-// Views are keyed off mapMode alone now (List/Geo/Disciplines/Axes/Domains
-// are all lens options) — so a scope change has to carry mapMode along to
-// wherever it still makes sense, the same way the old isGeoScope-overrides-
-// mapMode routing did implicitly. List, Domains, and Axes are all
-// scope-independent (each renders whatever's in `people` — Nordics, a
-// country, or a single university — same as Geo/List) so all three are left
-// alone; only Disciplines and Geo actually care which scope they land on.
+// Which view a scope change lands in. Geo only draws regions, so a university
+// picked there opens in Disciplines (or Axes when the wheel does not cover it);
+// Disciplines falls back the same way when its wheel does not cover the scope.
 function nextMapMode(mode: MapMode, scope: string): MapMode {
   if (mode === "list" || mode === "domains" || mode === "cartesian") return mode;
   const geo = isGeoScope(scope);
   if (mode === "taxonomy") return taxScopeAllowed(scope) ? mode : geo ? "geo" : "cartesian";
-  return geo ? "geo" : "cartesian"; // mode was "geo": stay, or leave for a university
+  if (geo) return "geo";
+  return taxScopeAllowed(scope) ? "taxonomy" : "cartesian";
 }
 
-// Domain mix/Primary domain (Domains) and People (Axes) only make sense once
-// scoped down to a single university — at Nordics/country scope there are
-// too many people for a raw per-point view to read, so landing on a bigger
-// scope while one's active falls back to the Universities aggregate instead.
-function aggForScope(mapMode: MapMode, agg: AggMode, scope: string): AggMode {
-  // "universities" is only meaningful at a broad (Nordics/country) scope —
-  // drilling into a single university via a bubble click (or restoring it
-  // from localStorage at a narrow scope) must fall back to a per-person view
-  // instead of leaving one giant degenerate bubble on screen.
-  if (agg === "universities" && !isGeoScope(scope)) return "none";
-  if (!isGeoScope(scope)) return agg;
-  if (mapMode === "domains" && (agg === "none" || agg === "clusters" || agg === "patents")) return "universities";
-  if (mapMode === "cartesian" && (agg === "none" || agg === "patents")) return "universities";
-  return agg;
+// A summary that fills the canvas (box plots, density) or the Domains triangle
+// should not sit behind an open panel, so arriving at one folds the panel.
+// Geo and Disciplines are where people navigate from the panel, so arriving
+// there opens it again. Anything else leaves the user's choice alone.
+function panelOnArrival(prev: AppState, next: AppState): boolean {
+  const viewChanged = prev.mapMode !== next.mapMode;
+  if (viewChanged && (next.mapMode === "geo" || next.mapMode === "taxonomy")) return false;
+  if (viewChanged && next.mapMode === "domains") return true;
+  const before = representationFor(prev.mapMode, prev.scope, prev.groupByPrimary);
+  const after = representationFor(next.mapMode, next.scope, next.groupByPrimary);
+  if (next.mapMode === "cartesian" && after === "boxplot" && (viewChanged || before !== "boxplot")) return true;
+  return next.panelMinimized;
 }
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case "SET_SCOPE": {
       if (action.scope === state.scope) return state;
-      const mapMode = nextMapMode(state.mapMode, action.scope);
-      let aggMode = aggModeAllowed(state.aggMode, mapMode) ? state.aggMode : "none";
-      aggMode = aggForScope(mapMode, aggMode, action.scope);
-      return {
-        ...state,
-        scope: action.scope,
-        mapMode,
-        aggMode,
-        pinnedPersonId: null,
-      };
-    }
-    case "SET_GLASSES": {
-      // Layers (radius weighting) and Config's positional overlay (aggMode)
-      // are independent controls now — picking a weighting metric shouldn't
-      // touch whichever Domains/Axes lens is currently active.
-      if (action.mode === state.glassesMode) return state;
-      const next = { ...state, glassesMode: action.mode };
-      saveViewConfig(next.mapMode, configOf(next));
-      return next;
+      const next = { ...state, scope: action.scope, mapMode: nextMapMode(state.mapMode, action.scope), pinnedPersonId: null };
+      return { ...next, panelMinimized: panelOnArrival(state, next) };
     }
     case "SET_MAP": {
-      // Geo is the only view not scoped to a single university — picking it
-      // from a university has to pull scope out to that university's own
-      // country (caller resolves and passes it via action.scope); Nordics/
-      // country scopes already work as Geo scopes and are left alone. Fall
-      // back to the Nordics map only if no resolved scope was given.
-      const scope =
-        action.mode === "geo" && !isGeoScope(state.scope) ? (action.scope ?? NORDICS_SCOPE) : state.scope;
+      // Geo draws regions only: picking it from a university shows that
+      // university's country (the caller resolves it), or the Nordics.
+      const scope = action.mode === "geo" && !isGeoScope(state.scope) ? (action.scope ?? NORDICS_SCOPE) : state.scope;
       if (action.mode === state.mapMode && scope === state.scope) return state;
-      // a projection change can strand the current overlay (e.g. leaving
-      // Cartesian while Boxplot is active) — drop it rather than showing a
-      // stale glyph that no longer applies to this projection
-      let aggMode = aggModeAllowed(state.aggMode, action.mode) ? state.aggMode : "none";
-      aggMode = aggForScope(action.mode, aggMode, scope);
-      // Restore whatever display config was last used for the view being
-      // switched to, so hopping between views (and back) doesn't lose
-      // per-view settings. The restored aggMode must pass through the same
-      // guards as the live-state value above — localStorage can hold a
-      // value that's no longer valid for this mode/scope combo.
-      const saved = loadConfigByMode()[action.mode];
-      const restoredAgg = saved?.aggMode ?? aggMode;
-      aggMode = aggForScope(action.mode, aggModeAllowed(restoredAgg, action.mode) ? restoredAgg : "none", scope);
-      return {
+      const next: AppState = {
         ...state,
         mapMode: action.mode,
-        aggMode,
-        glassesMode: saved?.glassesMode ?? state.glassesMode,
-        boxOrient: saved?.boxOrient ?? state.boxOrient,
-        geoSizeMetric: saved?.geoSizeMetric ?? state.geoSizeMetric,
         scope,
         pinnedPersonId: null,
+        patentHolders: action.mode === "domains" && state.mapMode !== "domains" ? false : state.patentHolders,
       };
-    }
-    case "SET_AGG": {
-      if (action.mode === state.aggMode) return state;
-      const next = { ...state, aggMode: action.mode };
-      saveViewConfig(next.mapMode, configOf(next));
-      return next;
+      return { ...next, panelMinimized: panelOnArrival(state, next) };
     }
     case "SET_BOX_ORIENT": {
       if (action.orient === state.boxOrient) return state;
       const next = { ...state, boxOrient: action.orient };
-      saveViewConfig(next.mapMode, configOf(next));
+      savePreferences(next);
       return next;
     }
-    case "SET_GEO_SIZE_METRIC": {
-      if (action.metric === state.geoSizeMetric) return state;
-      const next = { ...state, geoSizeMetric: action.metric };
-      saveViewConfig(next.mapMode, configOf(next));
+    case "SET_GROUP_BY_PRIMARY": {
+      if (action.on === state.groupByPrimary) return state;
+      const next = { ...state, groupByPrimary: action.on };
+      savePreferences(next);
+      return next;
+    }
+    case "SET_PATENT_HOLDERS":
+      return action.on === state.patentHolders ? state : { ...state, patentHolders: action.on, pinnedPersonId: null };
+    case "SET_PLACE_SORT": {
+      if (action.sort === state.placeSort) return state;
+      const next = { ...state, placeSort: action.sort };
+      savePreferences(next);
+      return next;
+    }
+    case "SET_PERSON_SORT": {
+      if (action.sort === state.personSort) return state;
+      const next = { ...state, personSort: action.sort };
+      savePreferences(next);
+      return next;
+    }
+    case "SET_PANEL_MINIMIZED":
+      return action.minimized === state.panelMinimized ? state : { ...state, panelMinimized: action.minimized };
+    case "SET_FIELD_LABELS": {
+      if (action.on === state.fieldLabels) return state;
+      const next = { ...state, fieldLabels: action.on };
+      savePreferences(next);
       return next;
     }
     case "SET_TIME_WINDOW": {
@@ -267,6 +231,9 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, pinnedPersonId: action.id };
     case "FOCUS_PERSON":
       return { ...state, focusPersonId: action.id, pinnedPersonId: action.id ?? state.pinnedPersonId, explorerPersonId: null };
+    case "REQUEST_FOCUS":
+      // Asks the view on screen to find, pin and frame this person; the view pins them itself.
+      return action.id === state.focusPersonId ? state : { ...state, focusPersonId: action.id };
     case "OPEN_EXPLORER":
       return { ...state, explorerPersonId: action.id };
     case "RESTORE":

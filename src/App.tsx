@@ -10,6 +10,9 @@ import GeoView from "./components/GeoView/GeoView";
 import TaxonomyView from "./components/TaxonomyView/TaxonomyView";
 import TableView, { PersonDetail } from "./components/TableView/TableView";
 import { DetailContext } from "./components/TableView/DetailContext";
+import ScopePanel from "./components/ScopePanel/ScopePanel";
+import { PanelSlotProvider } from "./components/ScopePanel/PanelSlot";
+import { ScopeHoverProvider } from "./state/ScopeHover";
 import "./App.css";
 import { useWindowedShares } from "./hooks/useWindowedShares";
 import type { Person } from "./types";
@@ -97,6 +100,11 @@ function AppInner() {
         />
       )}
 
+      {/* One panel for every graphical view; the List is its expanded form. */}
+      {state.mapMode !== "list" && (
+        <ScopePanel people={timeFilteredPeople} paperCounts={windowedPaperCounts} universityCountries={universityCountries} />
+      )}
+
       <Rail people={dataset.people} />
       <Colophon people={dataset.people} paperCounts={paperCounts} />
 
@@ -122,7 +130,11 @@ function AppInner() {
 export default function App() {
   return (
     <AppStateProvider>
-      <AppInner />
+      <ScopeHoverProvider>
+        <PanelSlotProvider>
+          <AppInner />
+        </PanelSlotProvider>
+      </ScopeHoverProvider>
     </AppStateProvider>
   );
 }

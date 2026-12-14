@@ -35,14 +35,12 @@ import { morphWheel, wheelGeometry, type WheelGeometry } from "../../lib/geometr
 import { PROFILE_CAPTIONS } from "../../lib/profileCaptions";
 import { fetchPersonPapers, type PersonPaper } from "../../lib/personPapers";
 import Tooltip from "../Tooltip/Tooltip";
-import CountryFlag from "../GeoView/CountryFlag";
-import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import DisciplineCard from "./DisciplineCard";
 import DisciplineCallouts from "./DisciplineCallouts";
 import ProfileSurface from "./ProfileSurface";
 import ResearchProfile from "./ResearchProfile";
-import AnimatedRosterList from "./AnimatedRosterList";
-import { AnimatedNumber } from "../AnimatedNumber";
+import { useScopeHover } from "../../state/ScopeHover";
+import { PANEL_RIGHT, PANEL_WIDTH, panelReserve } from "../ScopePanel/layout";
 import "./TaxonomyView.css";
 
 interface Dot {
@@ -53,18 +51,7 @@ interface Dot {
   color: string;
 }
 
-interface RosterRow {
-  id: string;
-  label: string;
-  sub: string;
-  isUniversity: boolean;
-  papers?: number | null;
-  isCountry?: boolean;
-}
-
 const CARD_COLUMN_WIDTH = 256;
-const PANEL_WIDTH = 320;
-const PANEL_GAP = 56;
 /** Width of an overview label; the panel keeps one column of them clear. */
 const CALLOUT_WIDTH = 170;
 
@@ -156,7 +143,17 @@ export default function TaxonomyView({
 
   const [size, setSize] = useState({ width: 900, height: 700 });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // What is inspected is shared with the scope panel: hovering a row lights its
+  // blocks here, and hovering blocks here reveals the row. The panel names a
+  // university plainly; the wheel's owners prefix it with "uni::".
+  const { id: inspectedId, setHover } = useScopeHover();
+  const hoveredId = inspectedId == null || inspectedId.startsWith("country:") || inspectedId.startsWith("https://")
+    ? inspectedId
+    : "uni::" + inspectedId;
+  const setHoveredId = useCallback(
+    (id: string | null) => setHover(id == null ? null : id.startsWith("uni::") ? id.slice(5) : id, "view"),
+    [setHover],
+  );
   // Every field and subfield is named beside the wheel until the user starts
   // exploring; the panel's overview button brings the names back.
   const [overview, setOverview] = useState(true);
@@ -173,9 +170,6 @@ export default function TaxonomyView({
   };
   const overviewTimer = useRef<number | null>(null);
   useEffect(() => () => { if (overviewTimer.current != null) window.clearTimeout(overviewTimer.current); }, []);
-  // The side panel's height follows its content smoothly when the content changes.
-  const panelBodyRef = useRef<HTMLDivElement>(null);
-  const [panelHeight, setPanelHeight] = useState<number | null>(null);
   // The one block under the pointer; the owner's other blocks show as related.
   const [hoveredIslandId, setHoveredIslandId] = useState<string | null>(null);
   // Set ONLY by hovering a mosaic tile, never a roster row — the roster's
@@ -184,7 +178,6 @@ export default function TaxonomyView({
   // hovering (or pinning) the mosaic itself should.
   const [hoveredMosaicId, setHoveredMosaicId] = useState<string | null>(null);
   const [hoverScreen, setHoverScreen] = useState<{ x: number; y: number } | null>(null);
-  const [query, setQuery] = useState("");
   // The sector label under the cursor; its full names show in a card.
   const [readingPath, setReadingPath] = useState<string | null>(null);
   const readingTimer = useRef<number | null>(null);
@@ -208,10 +201,6 @@ export default function TaxonomyView({
   // (used for cross-arc dim/outline highlighting) isn't enough to know which
   // specific arc's numbers the hover card should show.
   const [hoveredOwner, setHoveredOwner] = useState<MosaicOwner | null>(null);
-  // Roster row elements keyed by row id, so a mosaic hover can scroll the
-  // matching row into view without re-querying the DOM by id/class.
-  const rowRefs = useRef(new Map<string, HTMLDivElement>());
-
   // ---- measure the container, mirroring ScatterView's approach but via
   // ResizeObserver so the wheel also reacts to the roster/rail panels
   // changing layout, not just window resizes.
@@ -256,7 +245,7 @@ export default function TaxonomyView({
     setHoveredMosaicId(null);
     setHoverScreen(null);
     setHoveredOwner(null);
-    setQuery("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.scope]);
 
   // "Multi-uni wheel": country: scopes and Nordics both roll several
@@ -267,20 +256,7 @@ export default function TaxonomyView({
   // much bigger diff for no behavior change.
   const isCountryWheel = state.scope.startsWith("country:") || state.scope === NORDICS_SCOPE;
   const wheelCountry = countryOfScope(state.scope);
-  // On the Nordics wheel the side panel lists countries, not universities.
   const isRegionRoster = state.scope === NORDICS_SCOPE;
-  // Each level of the panel (countries, universities, researchers) keeps its own sort.
-  const rosterLevel = isRegionRoster ? "region" : isCountryWheel ? "country" : "university";
-  const [sorts, setSorts] = useState<Record<string, "name" | "papers">>({});
-  const rosterSort = sorts[rosterLevel] ?? "name";
-  const setRosterSort = (sort: "name" | "papers") => setSorts((prev) => ({ ...prev, [rosterLevel]: sort }));
-  const parentScope = isRegionRoster
-    ? null
-    : isCountryWheel
-      ? NORDICS_SCOPE
-      : `country:${TAX_UNI_COUNTRY.get(state.scope) ?? ""}`;
-  const rosterNoun = isRegionRoster ? "countries" : isCountryWheel ? "universities" : "researchers";
-
   // Everyone in the scope, whatever the period: they all keep a place on the wheel.
   const basePeople = useMemo<TaxPerson[]>(() => {
     if (!data) return [];
@@ -302,21 +278,20 @@ export default function TaxonomyView({
     [activeIds, state.timeWindow],
   );
 
-  // Left to right: a column for the name cards, the wheel, a small gap and the
-  // side panel. The whole group is centred, so the panel stays close to the wheel.
+  // Left to right: a column for the name cards, the wheel and its field names,
+  // centred in the space left of the scope panel. The panel's open width is
+  // always kept clear, so folding it never makes the wheel jump.
   const { rings, panelLeft, cardColumnRight } = useMemo(() => {
     const margin = 32;
     const cardColumn = CARD_COLUMN_WIDTH;
-    const radius = Math.max(
-      110,
-      Math.min((size.width - margin * 2 - cardColumn - PANEL_GAP - CALLOUT_WIDTH - PANEL_WIDTH) / 2, size.height / 2 - 110),
-    );
+    const free = size.width - panelReserve(false);
+    const radius = Math.max(110, Math.min((free - margin * 2 - cardColumn - CALLOUT_WIDTH) / 2, size.height / 2 - 110));
     const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
-    const groupWidth = cardColumn + fitted.taxR * 2 + PANEL_GAP + CALLOUT_WIDTH + PANEL_WIDTH;
-    const cx = Math.max(margin, (size.width - groupWidth) / 2) + cardColumn + fitted.taxR;
+    const groupWidth = cardColumn + fitted.taxR * 2 + CALLOUT_WIDTH;
+    const cx = Math.max(margin, (free - groupWidth) / 2) + cardColumn + fitted.taxR;
     return {
       rings: { ...fitted, cx, cy: size.height / 2 },
-      panelLeft: cx + fitted.taxR + PANEL_GAP + CALLOUT_WIDTH,
+      panelLeft: size.width - PANEL_RIGHT - PANEL_WIDTH,
       cardColumnRight: cx - fitted.taxR - 8,
     };
   }, [size.width, size.height]);
@@ -481,16 +456,6 @@ export default function TaxonomyView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, mosaic]);
   useEffect(() => () => stopMorph.current?.(), []);
-  useLayoutEffect(() => {
-    const body = panelBodyRef.current;
-    if (!body) return;
-    const measure = () => setPanelHeight(body.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [data, loading, error]);
-
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
 
@@ -533,15 +498,6 @@ export default function TaxonomyView({
   );
   // The pointer leaves a row without an event when the list changes under it.
   useEffect(() => setHoveredId(null), [state.scope]);
-
-  // Hovering a person's mosaic tile scrolls their roster entry into view —
-  // hoveredMosaicId only fires from mosaic hover (never roster hover/lock,
-  // see its state doc above), so this never fights the user's own scrolling
-  // of the roster.
-  useEffect(() => {
-    if (!hoveredMosaicId || state.pinnedPersonId) return; // a pinned researcher stays where the roster shows them
-    rowRefs.current.get(hoveredMosaicId)?.scrollIntoView({ block: "nearest" });
-  }, [hoveredMosaicId, state.pinnedPersonId]);
 
   // ---- focusing on one researcher --------------------------------------
   // Clicking a block pins that person: the wheel greys out, the camera fits the
@@ -794,70 +750,26 @@ export default function TaxonomyView({
     setPinnedPath(null);
     dispatch({ type: "SET_PINNED", id: p.id });
   }
-
-  const rosterRows = useMemo<RosterRow[]>(() => {
-    if (isRegionRoster) {
-      const countries = new Set(
-        [...uniTotals.keys()].map((uni) => TAX_UNI_COUNTRY.get(uni)).filter((cc): cc is string => !!cc),
-      );
-      return [...countries].map((cc) => {
-        const papers = paperCounts?.by_country?.[cc] ?? null;
-        return {
-          id: `country:${cc}`,
-          label: labelForScope(`country:${cc}`),
-          sub: papers == null ? "—" : fmtInt(papers),
-          papers,
-          isUniversity: false,
-          isCountry: true,
-        };
-      });
-    }
-    if (isCountryWheel) {
-      return [...uniTotals.keys()].map((uni) => ({
-        id: uni,
-        label: studyInstitutionName(uni),
-        sub: fmtInt(uniTotals.get(uni)?.papers ?? 0),
-        papers: uniTotals.get(uni)?.papers ?? 0,
-        isUniversity: true,
-      }));
-    }
-    return dots
-      .slice()
-      .sort((a, b) => (b.person.quantum_papers ?? 0) - (a.person.quantum_papers ?? 0))
-      .map((d) => ({
-        id: d.person.id,
-        label: d.person.name,
-        sub: fmtInt(d.person.quantum_papers),
-        papers: d.person.quantum_papers ?? 0,
-        isUniversity: false,
-      }));
-  }, [isRegionRoster, isCountryWheel, uniTotals, paperCounts, dots]);
-
-  const filteredRows = useMemo(() => {
-    const q = isCountryWheel ? "" : query.trim().toLowerCase();
-    const rows = q ? rosterRows.filter((r) => r.label.toLowerCase().includes(q)) : [...rosterRows];
-    if (rosterSort === "papers") rows.sort((a, b) => (b.papers ?? 0) - (a.papers ?? 0));
-    else rows.sort((a, b) => a.label.localeCompare(b.label));
-    return rows;
-  }, [rosterRows, query, isCountryWheel, rosterSort]);
-
-  // Selecting a researcher the roster isn't showing, because the search excludes them, clears the search and
-  // scrolls the roster to them. A search that matches them is kept.
-  const rosterRevealed = useRef<string | null>(null);
+  // A researcher picked in the scope panel: pin them as a click on their block would.
   useEffect(() => {
-    const id = state.pinnedPersonId;
-    if (!id || isCountryWheel) {
-      rosterRevealed.current = null;
-      return;
-    }
-    if (rosterRevealed.current === id) return;
-    if (query.trim() && !filteredRows.some((r) => r.id === id)) {
-      setQuery(""); // runs again once the full roster is back
-      return;
-    }
-    rowRefs.current.get(id)?.scrollIntoView({ block: "nearest" });
-    rosterRevealed.current = id;
-  }, [state.pinnedPersonId, isCountryWheel, query, filteredRows]);
+    if (!state.focusPersonId) return;
+    const dot = dotById.get(state.focusPersonId);
+    dispatch({ type: "REQUEST_FOCUS", id: null });
+    if (dot) pinAndZoom(dot.person);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.focusPersonId, dotById]);
+
+  // The cog's "Show labels" brings the field names back (closing a pinned
+  // researcher first); "Hide labels" puts them away.
+  const labelsSeen = useRef(state.fieldLabels);
+  useEffect(() => {
+    if (labelsSeen.current === state.fieldLabels) return;
+    labelsSeen.current = state.fieldLabels;
+    if (state.fieldLabels) showOverview();
+    else setOverview(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.fieldLabels]);
+
 
   return (
     <div
@@ -1040,7 +952,7 @@ export default function TaxonomyView({
           width={size.width}
           height={size.height}
           labelWidth={CALLOUT_WIDTH}
-          visible={overview}
+          visible={overview && state.fieldLabels}
         />
       )}
 
@@ -1066,139 +978,6 @@ export default function TaxonomyView({
       {error && (
         <div className="tax-status glass-panel">
           <div className="tax-status-message error">Failed to load taxonomy: {error}</div>
-        </div>
-      )}
-
-      {data && !loading && !error && (
-        <div
-          className="tax-roster glass-panel"
-          style={{ left: panelLeft, right: "auto", width: PANEL_WIDTH, height: panelHeight != null ? panelHeight + 28 : undefined }}
-        >
-          <div className="tax-roster-body" ref={panelBodyRef}>
-            <div className="tax-roster-context">
-              {/* always present, so the heading keeps its place from level to level */}
-              <div className="tax-roster-parent">
-                {parentScope && (
-                  <button
-                    type="button"
-                    className="tax-roster-back"
-                    onClick={() => dispatch({ type: "SET_SCOPE", scope: parentScope })}
-                  >
-                    ← {labelForScope(parentScope)}
-                  </button>
-                )}
-              </div>
-              <div className="tax-roster-heading">
-                <div className="tax-roster-title">
-                  <h2>{labelForScope(state.scope)}</h2>
-                </div>
-                <button
-                  type="button"
-                  className="tax-roster-overview"
-                  data-active={overview}
-                  aria-label="Show the overview"
-                  title="Show the overview"
-                  onClick={showOverview}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <circle cx="8" cy="8" r="2.5" />
-                    <circle cx="8" cy="8" r="6.5" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <div className="tax-roster-sort">
-              <select
-                aria-label={`Sort ${rosterNoun}`}
-                title="Change sorting"
-                value={rosterSort}
-                onChange={(e) => setRosterSort(e.target.value === "papers" ? "papers" : "name")}
-              >
-                <option value="name">A–Z</option>
-                <option value="papers">Papers</option>
-              </select>
-            </div>
-            {!isCountryWheel && (
-              <input
-                type="text"
-                className="tax-roster-search"
-                placeholder="Search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            )}
-            <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
-              {filteredRows.map((row) => {
-                const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
-                // A country row also lights up while one of its universities is hovered.
-                const active =
-                  highlightedId === rowKey ||
-                  (!!row.isCountry && !!highlightedId?.startsWith("uni::") &&
-                    `country:${TAX_UNI_COUNTRY.get(highlightedId.slice(5))}` === row.id);
-                return (
-                  <div
-                    key={row.id}
-                    data-roster-id={row.id}
-                    ref={(el) => {
-                      if (el) rowRefs.current.set(row.id, el);
-                      else rowRefs.current.delete(row.id);
-                    }}
-                    className={"tax-roster-row" + (active ? " active" : "")}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        e.currentTarget.click();
-                      }
-                    }}
-                    onMouseEnter={(e) => {
-                      hideOverviewOnHover();
-                      setHoveredId(rowKey);
-                      setHoverScreen({ x: e.clientX, y: e.clientY });
-                    }}
-                    onMouseLeave={() => setHoveredId(null)}
-                    onFocus={() => {
-                      hideOverviewOnHover();
-                      setHoveredId(rowKey);
-                    }}
-                    onBlur={() => setHoveredId(null)}
-                    onClick={(e) => {
-                      if (row.isUniversity || row.isCountry) {
-                        dispatch({ type: "SET_SCOPE", scope: row.id });
-                        return;
-                      }
-                      const person = dotById.get(row.id)?.person;
-                      if (!person) return;
-                      // From the keyboard there is no pointer position; use the row itself.
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      pinAndZoom(
-                        person,
-                        e.detail === 0
-                          ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-                          : { x: e.clientX, y: e.clientY },
-                      );
-                    }}
-                  >
-                    <span className={"label" + (row.isCountry || row.isUniversity ? " tax-country-name" : "")}>
-                      {row.isCountry && <CountryFlag country={countryOfScope(row.id)!} />}
-                      {row.isUniversity && wheelCountry && <InstitutionIsotype country={wheelCountry} name={row.id} />}
-                      {row.label}
-                    </span>
-                    {(row.isCountry || row.isUniversity) && (
-                      <svg className="tax-row-enter" viewBox="0 0 16 16" aria-hidden="true">
-                        <path d="M3 8h10M9 4l4 4-4 4" />
-                      </svg>
-                    )}
-                    {rosterSort === "papers" && (
-                      <span className="sub">{row.papers != null ? <AnimatedNumber value={row.papers} /> : row.sub}</span>
-                    )}
-                  </div>
-                );
-              })}
-              {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
-            </AnimatedRosterList>
-          </div>
         </div>
       )}
 
