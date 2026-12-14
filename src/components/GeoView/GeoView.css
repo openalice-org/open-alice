@@ -1023,72 +1023,21 @@
 /* ---- the scope's domain mix, at the top of the scope panel -------------- */
 .geo-domain-pie {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 2px 0 6px;
-}
-
-.geo-domain-pie svg {
-  flex: none;
-  overflow: visible;
-}
-
-.geo-domain-pie-legend {
-  flex: 1;
-  display: flex;
   flex-direction: column;
-  gap: 1px;
-}
-
-.geo-domain-pie-row {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 4px;
-  border-radius: 4px;
+  gap: 4px;
+}
+
+/* What the places are compared by, and its total. */
+.geo-domain-pie-line {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
   font: 400 11px/1.4 var(--mono);
-  color: var(--ink-dim);
-  cursor: pointer;
-  transition: opacity 0.2s ease, background 0.15s ease;
-}
-
-.geo-domain-pie-row i {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.geo-domain-pie-row span {
-  flex: 1;
-  text-align: left;
-}
-
-.geo-domain-pie-row b {
-  font-weight: 400;
   color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
 }
 
-.geo-domain-pie-row[data-active] {
-  background: var(--line-soft);
-  color: var(--ink);
-}
-
-.geo-domain-pie-row[data-selected] {
-  background: var(--line-soft);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.geo-domain-pie-row[data-dim] {
-  opacity: 0.45;
-}
-
-.geo-domain-pie-row:focus-visible {
-  outline: 2px solid var(--thinker);
-  outline-offset: 1px;
+.geo-domain-pie-svg {
+  overflow: visible;
 }

@@ -6,8 +6,7 @@ import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../
 import { taxScopeAllowed } from "../../lib/taxonomy";
 import { isScatterMode } from "../../lib/representation";
 import { isPatentHolder } from "../../lib/patents";
-import { DOMAIN_COLORS_VIVID, hasShares } from "../../lib/ternary";
-import { DOMAIN_LABELS } from "../../lib/geoAggregate";
+import { hasShares } from "../../lib/ternary";
 import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, rowValue, sortRoster, type RosterMetric, type RosterRow } from "../../lib/scopeRoster";
 import { AnimatedNumber } from "../AnimatedNumber";
 import CountryFlag from "../GeoView/CountryFlag";
@@ -102,17 +101,19 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
 
   const sort = personLevel ? state.personSort : state.placeSort;
   const sortLabels: Record<string, string> = personLevel ? PERSON_SORT_LABELS : PLACE_SORT_LABELS;
-  // A domain picked in Geo's pie ranks the places by their amount in it, in
-  // the unit the map sizes by (A–Z then ranks by people, as the map does).
+  // A domain picked in Geo's pie narrows the places to those active in it and
+  // ranks them by their amount in it, in the sort's unit (A–Z stays A–Z).
   const domain = state.mapMode === "geo" && !personLevel ? state.geoDomain : null;
-  const metric: RosterMetric | null = sort === "name" ? (domain ? "people" : null) : (sort as RosterMetric);
+  const metric: RosterMetric | null = sort === "name" ? null : (sort as RosterMetric);
 
   const shownRows = useMemo(() => {
     const q = fold(query.trim());
     let filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
-    if (domain && metric) filtered = filtered.filter((r) => rowValue(r, metric, domain) > 0);
+    if (domain) filtered = filtered.filter((r) => rowValue(r, metric ?? "people", domain) > 0);
     return sortRoster(filtered, sort, domain);
   }, [rows, sort, query, personLevel, domain, metric]);
+  // Geo's pie heads the panel with its own line (what is compared, and the total).
+  const showCount = state.mapMode !== "geo";
 
   const total = useMemo(() => rows.reduce((sum, r) => sum + r.people, 0), [rows]);
 
@@ -274,18 +275,7 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
       <div className="scope-panel-rest" ref={restRef} inert={folded || undefined} aria-hidden={folded || undefined}>
         <div className="scope-panel-slot" ref={setSlot} />
         <div className="scope-panel-meta">
-          {domain ? (
-            <button
-              type="button"
-              className="scope-domain-chip"
-              aria-label={`Ranked by ${DOMAIN_LABELS[domain]}. Show all domains`}
-              onClick={() => dispatch({ type: "SET_GEO_DOMAIN", domain: null })}
-            >
-              <i style={{ background: DOMAIN_COLORS_VIVID[domain] }} aria-hidden="true" />
-              {DOMAIN_LABELS[domain]}
-              <span aria-hidden="true">×</span>
-            </button>
-          ) : (
+          {showCount && (
           <span className="scope-panel-count">
             <AnimatedNumber value={personLevel ? rows.length : total} />{" "}
             {filterHolders ? (total === 1 ? "patent holder" : "patent holders") : total === 1 ? "person" : "people"}
@@ -339,10 +329,16 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
                   {flagOf(row)}
                   <span className="scope-row-label">{row.label}</span>
                 </span>
-                {metric && (
+                {metric ? (
                   <span className="scope-row-value">
                     <AnimatedNumber value={rowValue(row, metric, domain)} />
                   </span>
+                ) : (
+                  row.kind !== "person" && (
+                    <svg className="scope-row-enter" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  )
                 )}
               </div>
             ))}

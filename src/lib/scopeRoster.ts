@@ -110,13 +110,12 @@ export function rosterRows(
     }));
 }
 
-/** Sorts rows; with a domain, places rank by their amount in it (A–Z then ranks by people). */
+/** Sorts rows; with a domain, places rank by their amount in it. */
 export function sortRoster(rows: RosterRow[], sort: RosterSort, domain: keyof DomainShares | null = null): RosterRow[] {
   const byName = (a: RosterRow, b: RosterRow) => a.label.localeCompare(b.label);
   const out = [...rows];
-  if (sort === "name" && !domain) return out.sort(byName);
-  const metric: RosterMetric = sort === "name" ? "people" : sort;
-  return out.sort((a, b) => rowValue(b, metric, domain) - rowValue(a, metric, domain) || byName(a, b));
+  if (sort === "name") return out.sort(byName);
+  return out.sort((a, b) => rowValue(b, sort, domain) - rowValue(a, sort, domain) || byName(a, b));
 }
 
 export const PLACE_SORT_LABELS: Record<PlaceSort, string> = { people: "People", papers: "Papers", citations: "Citations", name: "A–Z" };

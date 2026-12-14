@@ -16,6 +16,7 @@ import { DOMAIN_LABELS, DOMAIN_ORDER, DOMAIN_SHADES, aggregateGeo, type GeoAggre
 import { DOMAIN_COLORS_VIVID } from "../../lib/ternary";
 import nordicsGeoRaw from "../../data/nordicsGeo.json";
 import { fmtInt } from "../../lib/format";
+import { AnimatedNumber } from "../AnimatedNumber";
 import { useScopeHover } from "../../state/scopeHoverContext";
 import { PanelHeaderSlot } from "../ScopePanel/PanelSlot";
 import { scopePanelRef, setPanelObscured } from "../ScopePanel/panelBridge";
@@ -248,14 +249,16 @@ function PieGlyph({
 }
 
 /**
- * The scope's domain mix, small, at the top of the scope panel. Pointing at a
- * slice (or focusing it) shows that domain's share and resizes every node on
- * the map by its own amount in that domain; picking it keeps that view and
- * ranks the panel's places by the same amount.
+ * The scope's domain mix at the top of the scope panel: one line naming what
+ * the places are compared by and its total, and the pie. Pointing at a slice
+ * resizes every node on the map by its amount in that domain; clicking keeps
+ * it, and the panel ranks the places by it. The ring round the pie goes back
+ * to all domains.
  */
 function DomainPie({
   agg,
   slicesKey,
+  metric,
   highlight,
   selected,
   onHighlight,
@@ -263,20 +266,26 @@ function DomainPie({
 }: {
   agg: GeoAggregate;
   slicesKey: "slices" | "citationSlices" | "peopleSlices";
+  metric: GeoSizeMetric;
   highlight: keyof DomainShares | null;
-  /** The domain the panel ranks by; picking it again goes back to all domains. */
   selected: keyof DomainShares | null;
   onHighlight: (k: keyof DomainShares | null) => void;
   onSelect: (k: keyof DomainShares | null) => void;
 }) {
+  const [ringActive, setRingActive] = useState(false);
   const toggle = (k: keyof DomainShares) => onSelect(selected === k ? null : k);
-  const slices = agg[slicesKey];
-  const total = DOMAIN_ORDER.reduce((sum, k) => sum + slices[k], 0) || 1;
+  const value = selected ? agg[slicesKey][selected] : agg[metric];
   return (
     <div className="geo-domain-pie">
-      <svg width={64} height={64} viewBox="-32 -32 64 64" aria-hidden="true">
+      <div className="geo-domain-pie-line">
+        <span>{selected ? DOMAIN_LABELS[selected] : "All domains"}</span>
+        <span>
+          <AnimatedNumber value={value} /> {metric}
+        </span>
+      </div>
+      <svg width={124} height={124} viewBox="-62 -62 124 124" className="geo-domain-pie-svg">
         <PieGlyph
-          r={30}
+          r={50}
           agg={agg}
           slicesKey={slicesKey}
           highlight={highlight}
@@ -285,28 +294,45 @@ function DomainPie({
           onSliceLeave={() => onHighlight(null)}
           onSliceSelect={toggle}
         />
+        <g
+          className="study-pie-all"
+          role="button"
+          tabIndex={0}
+          aria-label="All domains"
+          aria-pressed={selected == null}
+          data-active={ringActive || undefined}
+          onMouseEnter={() => {
+            setRingActive(true);
+            onHighlight(null);
+          }}
+          onMouseLeave={() => setRingActive(false)}
+          onFocus={() => setRingActive(true)}
+          onBlur={() => setRingActive(false)}
+          onClick={() => onSelect(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onSelect(null);
+            }
+          }}
+        >
+          <circle className="study-pie-all-hit" r={59} />
+          <circle className="study-pie-all-line" r={57} />
+          <circle className="study-pie-all-sweep" r={57} pathLength={100} aria-hidden="true" />
+        </g>
       </svg>
-      <div className="geo-domain-pie-legend" role="list" aria-label="Domains">
+      {/* The slices are pointer targets only; these give the same choice to the keyboard. */}
+      <div className="visually-hidden" role="group" aria-label="Compare by domain">
         {DOMAIN_ORDER.map((k) => (
           <button
             key={k}
             type="button"
-            role="listitem"
-            className="geo-domain-pie-row"
             aria-pressed={selected === k}
-            aria-label={selected === k ? `${DOMAIN_LABELS[k]}: show all domains` : `Rank by ${DOMAIN_LABELS[k]}`}
-            data-active={highlight === k || undefined}
-            data-selected={selected === k || undefined}
-            data-dim={(highlight != null && highlight !== k) || undefined}
-            onMouseEnter={() => onHighlight(k)}
-            onMouseLeave={() => onHighlight(null)}
             onFocus={() => onHighlight(k)}
             onBlur={() => onHighlight(null)}
             onClick={() => toggle(k)}
           >
-            <i style={{ background: DOMAIN_COLORS_VIVID[k] }} aria-hidden="true" />
-            <span>{DOMAIN_LABELS[k]}</span>
-            <b>{Math.round((100 * slices[k]) / total)}%</b>
+            {DOMAIN_LABELS[k]}
           </button>
         ))}
       </div>
@@ -1012,6 +1038,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
           <DomainPie
             agg={panelAgg}
             slicesKey={panelSlicesKey}
+            metric={geoSizeMetric}
             highlight={hoveredPanelDomain}
             selected={state.geoDomain}
             onHighlight={setHoveredPanelDomain}
