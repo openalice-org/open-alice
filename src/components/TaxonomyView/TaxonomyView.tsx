@@ -760,15 +760,24 @@ export default function TaxonomyView({
   }, [state.focusPersonId, dotById]);
 
   // The cog's "Show labels" brings the field names back (closing a pinned
-  // researcher first); "Hide labels" puts them away.
-  const labelsSeen = useRef(state.fieldLabels);
+  // researcher first), also after exploring has put them away; "Hide labels"
+  // puts them away.
+  const labelsSeen = useRef({ on: state.fieldLabels, request: state.fieldLabelsRequest });
   useEffect(() => {
-    if (labelsSeen.current === state.fieldLabels) return;
-    labelsSeen.current = state.fieldLabels;
-    if (state.fieldLabels) showOverview();
-    else setOverview(false);
+    const seen = labelsSeen.current;
+    if (seen.on === state.fieldLabels && seen.request === state.fieldLabelsRequest) return;
+    labelsSeen.current = { on: state.fieldLabels, request: state.fieldLabelsRequest };
+    if (!state.fieldLabels) setOverview(false);
+    else if (seen.request !== state.fieldLabelsRequest) showOverview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.fieldLabels]);
+  }, [state.fieldLabels, state.fieldLabelsRequest]);
+
+  // Tell the cog whether the names are on screen, so it offers the opposite.
+  const labelsShown = overviewShowing && state.fieldLabels;
+  useEffect(() => {
+    dispatch({ type: "FIELD_LABELS_SHOWN", shown: labelsShown });
+  }, [labelsShown, dispatch]);
+  useEffect(() => () => dispatch({ type: "FIELD_LABELS_SHOWN", shown: false }), [dispatch]);
 
 
   return (

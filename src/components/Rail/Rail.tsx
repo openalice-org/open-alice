@@ -161,10 +161,10 @@ export default function Rail({ people }: RailProps) {
               <button
                 type="button"
                 className="config-btn"
-                aria-pressed={state.fieldLabels}
-                onClick={() => dispatch({ type: "SET_FIELD_LABELS", on: !state.fieldLabels })}
+                aria-pressed={state.fieldLabelsShown}
+                onClick={() => dispatch({ type: "SET_FIELD_LABELS", on: !state.fieldLabelsShown })}
               >
-                {state.fieldLabels ? "Hide labels" : "Show labels"}
+                {state.fieldLabelsShown ? "Hide labels" : "Show labels"}
               </button>
             )}
             {groupingOffered && (

@@ -185,11 +185,13 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     };
     measure();
     const observer = new ResizeObserver(measure);
-    [headRef.current, restRef.current, listContentRef.current].forEach((el) => el && observer.observe(el));
-    const list = restRef.current?.querySelector(".scope-roster-list");
-    if (list?.firstElementChild) observer.observe(list.firstElementChild);
+    // Every part, so the panel follows a view's header coming or going (Geo's
+    // pie), not just the rows.
+    [headRef.current, listContentRef.current, ...(restRef.current ? [...restRef.current.children] : [])].forEach(
+      (el) => el && observer.observe(el),
+    );
     return () => observer.disconnect();
-  }, [folded, shownRows.length, scope]);
+  }, [folded, shownRows.length, scope, state.mapMode]);
 
   // The list view grows out of wherever the panel stood. A layout-effect
   // cleanup runs before the panel's element leaves the page, so it can still be measured.

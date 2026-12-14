@@ -28,8 +28,13 @@ export interface AppState {
   personSort: PersonSort;
   /** The scope panel is folded down to its title. */
   panelMinimized: boolean;
-  /** Disciplines: field names beside the wheel. */
+  /** Disciplines: field names beside the wheel (the saved choice: off means they never play on their own). */
   fieldLabels: boolean;
+  /** Disciplines: whether the names are on screen right now. Exploring the wheel
+   * puts them away without changing the choice above; the cog follows this. */
+  fieldLabelsShown: boolean;
+  /** Bumped by every "Show labels", so the view replays the names even when the choice was already on. */
+  fieldLabelsRequest: number;
   /** Geo: a domain picked in the panel's pie. The map sizes places by it and
    * the panel ranks them by it. Cleared when the scope or the view changes. */
   geoDomain: keyof DomainShares | null;
@@ -104,6 +109,8 @@ function baseInitialState(): AppState {
     personSort: "name",
     panelMinimized: false,
     fieldLabels: true,
+    fieldLabelsShown: false,
+    fieldLabelsRequest: 0,
     geoDomain: null,
   };
 }
@@ -141,6 +148,7 @@ type Action =
   | { type: "SET_PERSON_SORT"; sort: PersonSort }
   | { type: "SET_PANEL_MINIMIZED"; minimized: boolean }
   | { type: "SET_FIELD_LABELS"; on: boolean }
+  | { type: "FIELD_LABELS_SHOWN"; shown: boolean }
   | { type: "SET_GEO_DOMAIN"; domain: keyof DomainShares | null }
   | { type: "RESTORE"; state: AppState };
 
@@ -222,11 +230,16 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_GEO_DOMAIN":
       return action.domain === state.geoDomain ? state : { ...state, geoDomain: action.domain };
     case "SET_FIELD_LABELS": {
-      if (action.on === state.fieldLabels) return state;
-      const next = { ...state, fieldLabels: action.on };
-      savePreferences(next);
+      const next = {
+        ...state,
+        fieldLabels: action.on,
+        fieldLabelsRequest: action.on ? state.fieldLabelsRequest + 1 : state.fieldLabelsRequest,
+      };
+      if (action.on !== state.fieldLabels) savePreferences(next);
       return next;
     }
+    case "FIELD_LABELS_SHOWN":
+      return action.shown === state.fieldLabelsShown ? state : { ...state, fieldLabelsShown: action.shown };
     case "SET_TIME_WINDOW": {
       if (action.window === state.timeWindow) return state;
       return { ...state, timeWindow: action.window };
@@ -245,7 +258,9 @@ function reducer(state: AppState, action: Action): AppState {
     case "OPEN_EXPLORER":
       return { ...state, explorerPersonId: action.id };
     case "RESTORE":
-      return action.state;
+      // Back and Forward bring back what was chosen, not what a view is
+      // showing this moment (the field names come and go with exploring).
+      return { ...action.state, fieldLabelsShown: state.fieldLabelsShown, fieldLabelsRequest: state.fieldLabelsRequest };
     default:
       return state;
   }
