@@ -29,13 +29,14 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
 
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
 
-  // The path only leads up: from a university to its country and on to the
-  // New Nordics. Going down (or across) happens in the map and the scope panel.
+  // The path only leads up, one level: from a university to its country, from
+  // a country to the New Nordics. Going down (or across) happens in the map and
+  // the scope panel.
   const ancestors = useMemo(() => {
     if (state.scope === NORDICS_SCOPE) return [];
     if (state.scope.startsWith("country:")) return [NORDICS_SCOPE];
     const cc = uniCountry.get(state.scope);
-    return cc ? ["country:" + cc, NORDICS_SCOPE] : [NORDICS_SCOPE];
+    return [cc ? "country:" + cc : NORDICS_SCOPE];
   }, [state.scope, uniCountry]);
 
   useEffect(() => {
@@ -120,7 +121,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
               role="button"
               aria-haspopup="listbox"
               aria-expanded={open}
-              aria-label={`${labelForScope(state.scope)}: go up to ${ancestors.map(labelForScope).join(" or ")}`}
+              aria-label={`${labelForScope(state.scope)}: go up to ${labelForScope(ancestors[0])}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setTimeOpen(false);

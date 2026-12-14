@@ -61,6 +61,11 @@ function ScopeTitle({ label }: { label: string }) {
   );
 }
 
+type FoldStage = "open" | "folding" | "folded" | "unfolding";
+/** Each of the two fold steps; ScopePanel.css times its transitions to match. */
+const STAGE_MS = 300;
+const PANEL_FOLDED_WIDTH = 220;
+
 export default function ScopePanel({ people, paperCounts, universityCountries }: ScopePanelProps) {
   const { state, dispatch } = useAppState();
   const { id: inspectedId, source: inspectedFrom, setHover } = useScopeHover();
@@ -137,22 +142,32 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const headRef = useRef<HTMLDivElement>(null);
   const restRef = useRef<HTMLDivElement>(null);
   const listContentRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeightRaw] = useState<number | null>(null);
-  // Sub-pixel rounding makes the measured height flicker by a pixel as the
-  // panel resizes to it; ignore changes that small so it settles.
-  const setContentHeight = (h: number) => setContentHeightRaw((old) => (old != null && Math.abs(old - h) < 2 ? old : Math.round(h)));
+  // Heights of the title row alone and of everything, measured whether the
+  // panel is open or not, so either can be eased to.
+  const [heights, setHeightsRaw] = useState<{ head: number; full: number } | null>(null);
+  // Sub-pixel rounding makes a measured height flicker by a pixel as the panel
+  // resizes to it; ignore changes that small so it settles.
+  const setHeights = (head: number, full: number) =>
+    setHeightsRaw((old) =>
+      old && Math.abs(old.head - head) < 2 && Math.abs(old.full - full) < 2 ? old : { head: Math.round(head), full: Math.round(full) },
+    );
   useLayoutEffect(() => {
     const measure = () => {
       const head = headRef.current?.offsetHeight ?? 0;
-      if (folded) {
-        setContentHeight(head);
-        return;
-      }
+      // Sum the parts at their natural size: what the squeezed panel shows
+      // mid-animation would make the target (and the centred top) wander.
       const rest = restRef.current;
-      const list = rest?.querySelector<HTMLElement>(".scope-roster-list");
-      const listContent = list ? list.scrollHeight : 0;
-      const others = rest ? rest.scrollHeight - (list?.clientHeight ?? 0) : 0;
-      setContentHeight(head + others + listContent);
+      let body = 0;
+      if (rest) {
+        const cs = getComputedStyle(rest);
+        const parts = [...rest.children] as HTMLElement[];
+        const shown = parts.filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+        body = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.rowGap || "0") * Math.max(0, shown.length - 1);
+        shown.forEach((el) => {
+          body += el.classList.contains("scope-roster-list") ? el.scrollHeight : el.offsetHeight;
+        });
+      }
+      setHeights(head, head + body);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -171,11 +186,37 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     };
   }, []);
 
+  // Folding is staged so the panel never moves at both ends at once: the list
+  // first closes up into the title, which stays put, then the title slides
+  // up into its corner. Opening runs the same two steps backwards.
+  const [stage, setStage] = useState<FoldStage>(folded ? "folded" : "open");
+  if (folded && (stage === "open" || stage === "unfolding")) setStage("folding");
+  if (!folded && (stage === "folded" || stage === "folding")) setStage("unfolding");
+  useEffect(() => {
+    if (stage !== "folding" && stage !== "unfolding") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setStage(stage === "folding" ? "folded" : "open"), reduced ? 0 : STAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [stage]);
+
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const onResize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const maxHeight = viewportHeight - 2 * PANEL_FOLDED_TOP;
+  const openHeight = Math.min(maxHeight, (heights?.full ?? 0) + 2);
+  const closedHeight = (heights?.head ?? 0) + 2;
+  const atCorner = stage === "folded";
   const style = {
-    "--panel-width": `${PANEL_WIDTH}px`,
     "--panel-right": `${PANEL_RIGHT}px`,
-    "--panel-folded-top": `${PANEL_FOLDED_TOP}px`,
-    height: contentHeight != null ? contentHeight + 2 : undefined,
+    // Open, the panel is centred on the right; folded, it waits under the cog.
+    top: atCorner ? PANEL_FOLDED_TOP : Math.max(PANEL_FOLDED_TOP, (viewportHeight - openHeight) / 2),
+    width: atCorner ? PANEL_FOLDED_WIDTH : PANEL_WIDTH,
+    height: heights ? (stage === "open" ? openHeight : closedHeight) : undefined,
+    maxHeight,
   } as CSSProperties;
 
   const flagOf = (row: RosterRow) => {
@@ -191,7 +232,8 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     <aside
       ref={panelRef}
       className="scope-panel glass-panel"
-      data-folded={folded || undefined}
+      data-folded={stage !== "open" || undefined}
+      data-stage={stage}
       aria-label={`${labelForScope(scope)} panel`}
       style={style}
     >

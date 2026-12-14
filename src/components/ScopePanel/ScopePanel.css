@@ -1,16 +1,13 @@
 /* One panel for every graphical view. Open, it sits centred on the right;
-   folded, it is a title-only tab in the top-right corner under the cog. It
-   eases between the two, and to the height of its content (ScopePanel.tsx
-   sets the height; max-height caps it, and the roster then scrolls). */
+   folded, it is a title-only tab in the top-right corner under the cog.
+   ScopePanel.tsx sets top, width and height and stages the fold (the list
+   closes into the title, then the title moves), so only one edge moves at a
+   time. Each transition here lasts one stage (STAGE_MS). */
 .scope-panel {
-  --panel-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+  --panel-ease: cubic-bezier(0.4, 0, 0.2, 1);
   position: fixed;
   z-index: 20;
   right: var(--panel-right);
-  top: 50%;
-  width: var(--panel-width);
-  max-height: calc(100vh - 2 * var(--panel-folded-top));
-  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   border-radius: 12px;
@@ -18,18 +15,11 @@
   overflow: hidden;
   background: #fdfdfb;
   transition:
-    top 480ms var(--panel-ease),
-    transform 480ms var(--panel-ease),
-    width 480ms var(--panel-ease),
-    height 420ms var(--panel-ease),
+    top 300ms var(--panel-ease),
+    width 300ms var(--panel-ease),
+    height 300ms var(--panel-ease),
     filter 200ms ease,
     opacity 200ms ease;
-}
-
-.scope-panel[data-folded] {
-  top: var(--panel-folded-top);
-  transform: translateY(0);
-  width: 220px;
 }
 
 .scope-panel-head {
@@ -130,6 +120,8 @@
   transition: opacity 260ms ease;
 }
 
+/* Hidden through every fold stage: it fades as the list closes, and back in
+   only once the panel has opened round it. */
 .scope-panel[data-folded] .scope-panel-rest {
   opacity: 0;
 }
