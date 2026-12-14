@@ -656,11 +656,17 @@ export default function TaxonomyView({
   }, [overviewShowing, overviewRun]);
 
   // Arriving at another level (country, university) plays the names again, once the wheel has mostly settled.
+  // They go away in the very render that changes the scope: a frame late, the
+  // new level's names would start to arrive and then flash on their way out.
+  const [namesLevel, setNamesLevel] = useState(state.scope);
+  if (namesLevel !== state.scope) {
+    setNamesLevel(state.scope);
+    setOverview(false);
+  }
   const levelSeen = useRef(state.scope);
   useEffect(() => {
     if (levelSeen.current === state.scope) return;
     levelSeen.current = state.scope;
-    setOverview(false);
     const timer = window.setTimeout(() => {
       setOverview(true);
       setOverviewRun((run) => run + 1);
@@ -685,6 +691,43 @@ export default function TaxonomyView({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     overviewTimer.current = window.setTimeout(reveal, reduced ? 0 : 700);
   }
+
+  // Opening Disciplines from another view, the wheel grows in with a gentle
+  // turn (scope changes inside the view keep the morph). The wheel's group is
+  // already centred, so turning it in place is a change of its transform; at
+  // the end it is handed back exactly as rendered.
+  const ARRIVAL_MS = 420;
+  const arrived = useRef(false);
+  // Fixed for the view's lifetime, so the names' timing never shifts mid-animation.
+  const [namesAfterArrival] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ARRIVAL_MS * 0.7));
+  useLayoutEffect(() => {
+    const wheel = wheelRef.current;
+    if (arrived.current || !wheel) return;
+    arrived.current = true;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const resting = wheel.getAttribute("transform") ?? "";
+    let raf = 0;
+    let start: number | null = null;
+    const frame = (now: number) => {
+      start ??= now;
+      const p = Math.min(1, (now - start) / ARRIVAL_MS);
+      const grown = 1 - (1 - p) ** 3;
+      const turn = ((grown - 1) * 180) / 7; // from about -26° to rest
+      wheel.setAttribute("transform", `${resting} rotate(${turn}) scale(${0.76 + 0.24 * grown})`);
+      wheel.style.opacity = String(Math.min(1, p * 4));
+      if (p < 1) raf = requestAnimationFrame(frame);
+      else {
+        wheel.setAttribute("transform", resting);
+        wheel.style.opacity = "";
+      }
+    };
+    frame(performance.now());
+    return () => {
+      cancelAnimationFrame(raf);
+      wheel.setAttribute("transform", resting);
+      wheel.style.opacity = "";
+    };
+  }, [layout]);
 
   const beforePersonSelection = useRef(zoomIdentity);
   const personClick = useRef({ x: 0, y: 0, transform: zoomIdentity });
@@ -961,6 +1004,8 @@ export default function TaxonomyView({
           width={size.width}
           height={size.height}
           labelWidth={CALLOUT_WIDTH}
+          // On arrival the names start once the wheel is most of the way in.
+          startDelay={overviewRun === 0 ? namesAfterArrival : 0}
           visible={overview && state.fieldLabels}
         />
       )}
