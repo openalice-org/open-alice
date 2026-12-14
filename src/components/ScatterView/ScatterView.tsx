@@ -1050,7 +1050,6 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
             patentLinks={patentLinks}
             collaborations={collaborations}
             knownPersonIds={knownPersonIds}
-            rightBoundary={plotRight}
             onPinPerson={(id) => {
               const p = dataset.people.find((pp) => pp.id === id);
               if (!p) return;

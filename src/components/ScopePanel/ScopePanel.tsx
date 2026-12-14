@@ -6,8 +6,9 @@ import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../
 import { taxScopeAllowed } from "../../lib/taxonomy";
 import { isScatterMode } from "../../lib/representation";
 import { isPatentHolder } from "../../lib/patents";
-import { hasShares } from "../../lib/ternary";
-import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, sortRoster, type RosterRow } from "../../lib/scopeRoster";
+import { DOMAIN_COLORS_VIVID, hasShares } from "../../lib/ternary";
+import { DOMAIN_LABELS } from "../../lib/geoAggregate";
+import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, rowValue, sortRoster, type RosterMetric, type RosterRow } from "../../lib/scopeRoster";
 import { AnimatedNumber } from "../AnimatedNumber";
 import CountryFlag from "../GeoView/CountryFlag";
 import InstitutionIsotype from "../GeoView/InstitutionIsotype";
@@ -101,13 +102,17 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
 
   const sort = personLevel ? state.personSort : state.placeSort;
   const sortLabels: Record<string, string> = personLevel ? PERSON_SORT_LABELS : PLACE_SORT_LABELS;
-  const metric = sort === "name" ? null : (sort as "people" | "papers" | "citations");
+  // A domain picked in Geo's pie ranks the places by their amount in it, in
+  // the unit the map sizes by (A–Z then ranks by people, as the map does).
+  const domain = state.mapMode === "geo" && !personLevel ? state.geoDomain : null;
+  const metric: RosterMetric | null = sort === "name" ? (domain ? "people" : null) : (sort as RosterMetric);
 
   const shownRows = useMemo(() => {
     const q = fold(query.trim());
-    const filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
-    return sortRoster(filtered, sort);
-  }, [rows, sort, query, personLevel]);
+    let filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
+    if (domain && metric) filtered = filtered.filter((r) => rowValue(r, metric, domain) > 0);
+    return sortRoster(filtered, sort, domain);
+  }, [rows, sort, query, personLevel, domain, metric]);
 
   const total = useMemo(() => rows.reduce((sum, r) => sum + r.people, 0), [rows]);
 
@@ -269,10 +274,23 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
       <div className="scope-panel-rest" ref={restRef} inert={folded || undefined} aria-hidden={folded || undefined}>
         <div className="scope-panel-slot" ref={setSlot} />
         <div className="scope-panel-meta">
+          {domain ? (
+            <button
+              type="button"
+              className="scope-domain-chip"
+              aria-label={`Ranked by ${DOMAIN_LABELS[domain]}. Show all domains`}
+              onClick={() => dispatch({ type: "SET_GEO_DOMAIN", domain: null })}
+            >
+              <i style={{ background: DOMAIN_COLORS_VIVID[domain] }} aria-hidden="true" />
+              {DOMAIN_LABELS[domain]}
+              <span aria-hidden="true">×</span>
+            </button>
+          ) : (
           <span className="scope-panel-count">
             <AnimatedNumber value={personLevel ? rows.length : total} />{" "}
             {filterHolders ? (total === 1 ? "patent holder" : "patent holders") : total === 1 ? "person" : "people"}
           </span>
+          )}
           <label className="scope-sort">
             <span className="visually-hidden">Sort {personLevel ? "researchers" : scope === NORDICS_SCOPE ? "countries" : "universities"} by</span>
             <select
@@ -291,7 +309,7 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
             </select>
           </label>
         </div>
-        <AnimatedRosterList period={state.timeWindow + (filterHolders ? ":holders" : "")} sort={sort} contextKey={`${scope}:${query}`}>
+        <AnimatedRosterList period={state.timeWindow + (filterHolders ? ":holders" : "") + (domain ? `:${domain}` : "")} sort={sort} contextKey={`${scope}:${query}`}>
           <div ref={listContentRef} className="scope-roster-rows">
             {shownRows.map((row) => (
               <div
@@ -323,7 +341,7 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
                 </span>
                 {metric && (
                   <span className="scope-row-value">
-                    <AnimatedNumber value={row[metric]} />
+                    <AnimatedNumber value={rowValue(row, metric, domain)} />
                   </span>
                 )}
               </div>

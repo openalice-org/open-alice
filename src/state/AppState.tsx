@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import type { BoxOrient, MapMode, TimeWindow } from "../types";
+import type { BoxOrient, DomainShares, MapMode, TimeWindow } from "../types";
 import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
 import { representationFor } from "../lib/representation";
@@ -30,6 +30,9 @@ export interface AppState {
   panelMinimized: boolean;
   /** Disciplines: field names beside the wheel. */
   fieldLabels: boolean;
+  /** Geo: a domain picked in the panel's pie. The map sizes places by it and
+   * the panel ranks them by it. Cleared when the scope or the view changes. */
+  geoDomain: keyof DomainShares | null;
 }
 
 // The few display choices worth keeping between visits. Scope, search, the
@@ -101,6 +104,7 @@ function baseInitialState(): AppState {
     personSort: "name",
     panelMinimized: false,
     fieldLabels: true,
+    geoDomain: null,
   };
 }
 
@@ -137,6 +141,7 @@ type Action =
   | { type: "SET_PERSON_SORT"; sort: PersonSort }
   | { type: "SET_PANEL_MINIMIZED"; minimized: boolean }
   | { type: "SET_FIELD_LABELS"; on: boolean }
+  | { type: "SET_GEO_DOMAIN"; domain: keyof DomainShares | null }
   | { type: "RESTORE"; state: AppState };
 
 // Which view a scope change lands in. Geo only draws regions, so a university
@@ -168,7 +173,7 @@ function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case "SET_SCOPE": {
       if (action.scope === state.scope) return state;
-      const next = { ...state, scope: action.scope, mapMode: nextMapMode(state.mapMode, action.scope), pinnedPersonId: null };
+      const next = { ...state, scope: action.scope, mapMode: nextMapMode(state.mapMode, action.scope), pinnedPersonId: null, geoDomain: null };
       return { ...next, panelMinimized: panelOnArrival(state, next) };
     }
     case "SET_MAP": {
@@ -181,6 +186,7 @@ function reducer(state: AppState, action: Action): AppState {
         mapMode: action.mode,
         scope,
         pinnedPersonId: null,
+        geoDomain: action.mode === state.mapMode ? state.geoDomain : null,
         patentHolders: action.mode === "domains" && state.mapMode !== "domains" ? false : state.patentHolders,
       };
       return { ...next, panelMinimized: panelOnArrival(state, next) };
@@ -213,6 +219,8 @@ function reducer(state: AppState, action: Action): AppState {
     }
     case "SET_PANEL_MINIMIZED":
       return action.minimized === state.panelMinimized ? state : { ...state, panelMinimized: action.minimized };
+    case "SET_GEO_DOMAIN":
+      return action.domain === state.geoDomain ? state : { ...state, geoDomain: action.domain };
     case "SET_FIELD_LABELS": {
       if (action.on === state.fieldLabels) return state;
       const next = { ...state, fieldLabels: action.on };

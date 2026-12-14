@@ -1,7 +1,7 @@
-import type { PaperCounts, Person } from "../types";
+import type { DomainShares, PaperCounts, Person } from "../types";
 import type { PersonSort, PlaceSort } from "../state/AppState";
 import { COUNTRY_ORDER, NORDICS_SCOPE, labelForScope } from "./institutions";
-import { aggregateGeo } from "./geoAggregate";
+import { DOMAIN_ORDER, aggregateGeo, type GeoAggregate } from "./geoAggregate";
 import { studyInstitutionName } from "./studyInstitutionName";
 import { personPaperCountForWindow } from "./people";
 import type { TimeWindow } from "../types";
@@ -15,6 +15,23 @@ export interface RosterRow {
   people: number;
   papers: number;
   citations: number;
+  /** Places only: the same three measures within each domain (Geo ranks by one). */
+  byDomain?: Record<keyof DomainShares, { people: number; papers: number; citations: number }>;
+}
+
+export type RosterMetric = "people" | "papers" | "citations";
+
+function domainAmounts(agg: GeoAggregate): NonNullable<RosterRow["byDomain"]> {
+  const out = {} as NonNullable<RosterRow["byDomain"]>;
+  DOMAIN_ORDER.forEach((k) => {
+    out[k] = { people: agg.peopleSlices[k], papers: agg.slices[k], citations: agg.citationSlices[k] };
+  });
+  return out;
+}
+
+/** A place's amount of `metric`, overall or within one domain. */
+export function rowValue(row: RosterRow, metric: RosterMetric, domain: keyof DomainShares | null): number {
+  return domain && row.byDomain ? row.byDomain[domain][metric] : row[metric];
 }
 
 export type RosterSort = PlaceSort | PersonSort;
@@ -49,7 +66,15 @@ export function rosterRows(
     return COUNTRY_ORDER.filter((cc) => byCountry.has(cc)).map((cc) => {
       const members = byCountry.get(cc)!;
       const agg = aggregateGeo(members, distinctPapers ? paperCounts?.by_country?.[cc] : undefined, undefined, window);
-      return { id: "country:" + cc, kind: "country", label: labelForScope("country:" + cc), people: agg.people, papers: agg.papers, citations: agg.citations };
+      return {
+        id: "country:" + cc,
+        kind: "country",
+        label: labelForScope("country:" + cc),
+        people: agg.people,
+        papers: agg.papers,
+        citations: agg.citations,
+        byDomain: domainAmounts(agg),
+      };
     });
   }
   if (scope.startsWith("country:")) {
@@ -62,7 +87,15 @@ export function rosterRows(
     });
     return [...byUni.entries()].map(([name, members]) => {
       const agg = aggregateGeo(members, distinctPapers ? paperCounts?.by_institution?.[name] : undefined, undefined, window);
-      return { id: name, kind: "university", label: studyInstitutionName(name), people: agg.people, papers: agg.papers, citations: agg.citations };
+      return {
+        id: name,
+        kind: "university",
+        label: studyInstitutionName(name),
+        people: agg.people,
+        papers: agg.papers,
+        citations: agg.citations,
+        byDomain: domainAmounts(agg),
+      };
     });
   }
   return people
@@ -77,11 +110,13 @@ export function rosterRows(
     }));
 }
 
-export function sortRoster(rows: RosterRow[], sort: RosterSort): RosterRow[] {
+/** Sorts rows; with a domain, places rank by their amount in it (A–Z then ranks by people). */
+export function sortRoster(rows: RosterRow[], sort: RosterSort, domain: keyof DomainShares | null = null): RosterRow[] {
   const byName = (a: RosterRow, b: RosterRow) => a.label.localeCompare(b.label);
   const out = [...rows];
-  if (sort === "name") return out.sort(byName);
-  return out.sort((a, b) => b[sort] - a[sort] || byName(a, b));
+  if (sort === "name" && !domain) return out.sort(byName);
+  const metric: RosterMetric = sort === "name" ? "people" : sort;
+  return out.sort((a, b) => rowValue(b, metric, domain) - rowValue(a, metric, domain) || byName(a, b));
 }
 
 export const PLACE_SORT_LABELS: Record<PlaceSort, string> = { people: "People", papers: "Papers", citations: "Citations", name: "A–Z" };

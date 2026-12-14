@@ -306,3 +306,46 @@
     display: none;
   }
 }
+
+/* Geo: the domain the places are ranked by, in place of the count; clicking
+   it goes back to all domains. */
+.scope-domain-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font: 400 11px/1.4 var(--mono);
+  color: var(--ink);
+  cursor: pointer;
+  animation: scope-chip-in 0.2s ease-out;
+}
+
+.scope-domain-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.scope-domain-chip span {
+  color: var(--ink-faint);
+}
+
+.scope-domain-chip:hover span,
+.scope-domain-chip:focus-visible span {
+  color: var(--ink);
+}
+
+.scope-domain-chip:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 1px;
+}
+
+@keyframes scope-chip-in {
+  from {
+    opacity: 0;
+  }
+}

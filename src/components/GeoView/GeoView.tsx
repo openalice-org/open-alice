@@ -250,19 +250,26 @@ function PieGlyph({
 /**
  * The scope's domain mix, small, at the top of the scope panel. Pointing at a
  * slice (or focusing it) shows that domain's share and resizes every node on
- * the map by its own amount in that domain.
+ * the map by its own amount in that domain; picking it keeps that view and
+ * ranks the panel's places by the same amount.
  */
 function DomainPie({
   agg,
   slicesKey,
   highlight,
+  selected,
   onHighlight,
+  onSelect,
 }: {
   agg: GeoAggregate;
   slicesKey: "slices" | "citationSlices" | "peopleSlices";
   highlight: keyof DomainShares | null;
+  /** The domain the panel ranks by; picking it again goes back to all domains. */
+  selected: keyof DomainShares | null;
   onHighlight: (k: keyof DomainShares | null) => void;
+  onSelect: (k: keyof DomainShares | null) => void;
 }) {
+  const toggle = (k: keyof DomainShares) => onSelect(selected === k ? null : k);
   const slices = agg[slicesKey];
   const total = DOMAIN_ORDER.reduce((sum, k) => sum + slices[k], 0) || 1;
   return (
@@ -276,6 +283,7 @@ function DomainPie({
           colors={DOMAIN_COLORS_VIVID}
           onSliceHover={onHighlight}
           onSliceLeave={() => onHighlight(null)}
+          onSliceSelect={toggle}
         />
       </svg>
       <div className="geo-domain-pie-legend" role="list" aria-label="Domains">
@@ -285,12 +293,16 @@ function DomainPie({
             type="button"
             role="listitem"
             className="geo-domain-pie-row"
+            aria-pressed={selected === k}
+            aria-label={selected === k ? `${DOMAIN_LABELS[k]}: show all domains` : `Rank by ${DOMAIN_LABELS[k]}`}
             data-active={highlight === k || undefined}
+            data-selected={selected === k || undefined}
             data-dim={(highlight != null && highlight !== k) || undefined}
             onMouseEnter={() => onHighlight(k)}
             onMouseLeave={() => onHighlight(null)}
             onFocus={() => onHighlight(k)}
             onBlur={() => onHighlight(null)}
+            onClick={() => toggle(k)}
           >
             <i style={{ background: DOMAIN_COLORS_VIVID[k] }} aria-hidden="true" />
             <span>{DOMAIN_LABELS[k]}</span>
@@ -450,7 +462,9 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // pie never changes size and never swaps to a specific institution's own
   // mix (map hover stays fully separate, driving only its usual tooltip via
   // `hover` above); this just recolors the pie's slices in place.
-  const [hoveredPanelDomain, setHoveredPanelDomain] = useState<keyof DomainShares | null>(null);
+  const [pointerPanelDomain, setHoveredPanelDomain] = useState<keyof DomainShares | null>(null);
+  // A picked domain holds the map in that domain's sizing until it is cleared.
+  const hoveredPanelDomain = pointerPanelDomain ?? state.geoDomain;
   const countryScope = state.scope.startsWith("country:") ? state.scope.slice(8) : null;
 
   useEffect(() => {
@@ -999,7 +1013,9 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
             agg={panelAgg}
             slicesKey={panelSlicesKey}
             highlight={hoveredPanelDomain}
+            selected={state.geoDomain}
             onHighlight={setHoveredPanelDomain}
+            onSelect={(domain) => dispatch({ type: "SET_GEO_DOMAIN", domain })}
           />
         </PanelHeaderSlot>
       )}
