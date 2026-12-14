@@ -79,6 +79,9 @@ function AppInner() {
   return (
     <DetailContext.Provider value={detailData}>
     <div className="app-root">
+      {/* The views share one stage, which slides to recentre them as the scope
+          panel folds or opens (ScopePanel times the slide to its own stages). */}
+      <div className="view-stage">
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
           paperCounts={windowedPaperCounts}
@@ -99,6 +102,7 @@ function AppInner() {
           knownPersonIds={knownPersonIds}
         />
       )}
+      </div>
 
       {/* One panel for every graphical view; the List is its expanded form. */}
       {state.mapMode !== "list" && (

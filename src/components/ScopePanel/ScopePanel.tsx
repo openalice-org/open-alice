@@ -14,7 +14,7 @@ import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import AnimatedRosterList from "./AnimatedRosterList";
 import { usePanelSlotTarget } from "./panelSlotContext";
 import { rememberPanelRect } from "./panelBridge";
-import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH } from "./layout";
+import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH, panelReserve } from "./layout";
 import "./ScopePanel.css";
 
 interface ScopePanelProps {
@@ -198,6 +198,20 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     const timer = window.setTimeout(() => setStage(stage === "folding" ? "folded" : "open"), reduced ? 0 : STAGE_MS);
     return () => window.clearTimeout(timer);
   }, [stage]);
+
+  // The view behind recentres in step: it slides over while the folding title
+  // moves into its corner, and back while the opening title comes out, before
+  // the list grows. A CSS variable, because the stage is App's, not ours.
+  useLayoutEffect(() => {
+    const shift = stage === "folded" ? panelReserve() / 2 : 0;
+    document.documentElement.style.setProperty("--scope-view-shift", `${shift}px`);
+  }, [stage]);
+  useLayoutEffect(
+    () => () => {
+      document.documentElement.style.removeProperty("--scope-view-shift");
+    },
+    [],
+  );
 
   const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
   useEffect(() => {
