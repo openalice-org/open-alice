@@ -170,7 +170,15 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
         const shown = parts.filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
         body = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.rowGap || "0") * Math.max(0, shown.length - 1);
         shown.forEach((el) => {
-          body += el.classList.contains("scope-roster-list") ? el.scrollHeight : el.offsetHeight;
+          if (!el.classList.contains("scope-roster-list")) {
+            body += el.offsetHeight;
+            return;
+          }
+          // The rows' own height, not the list's scrollHeight: that never
+          // reports less than the list's current box, so the panel could grow
+          // but never shrink back for a shorter list.
+          const ls = getComputedStyle(el);
+          body += (listContentRef.current?.offsetHeight ?? 0) + parseFloat(ls.paddingTop) + parseFloat(ls.paddingBottom);
         });
       }
       setHeights(head, head + body);
@@ -226,7 +234,12 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const maxHeight = viewportHeight - 2 * PANEL_FOLDED_TOP;
+  // The panel stays clear of the cog above it. Below, Geo lets it run down to
+  // the same margin it keeps on the right: its pie and a country's
+  // universities need the room, and nothing else sits at the bottom right.
+  // Other views keep it centred with room below (Disciplines has its caption there).
+  const bottomMargin = state.mapMode === "geo" ? PANEL_RIGHT : PANEL_FOLDED_TOP;
+  const maxHeight = viewportHeight - PANEL_FOLDED_TOP - bottomMargin;
   const openHeight = Math.min(maxHeight, (heights?.full ?? 0) + 2);
   const closedHeight = (heights?.head ?? 0) + 2;
   const atCorner = stage === "folded";
