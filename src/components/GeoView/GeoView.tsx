@@ -968,7 +968,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   );
 
   return (
-    <div className="geo-view" style={{ paddingRight: panelReserve(state.panelMinimized) }}>
+    <div className="geo-view" style={{ paddingRight: panelReserve() }}>
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         className="geo-svg"

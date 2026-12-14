@@ -6,7 +6,11 @@ export const PANEL_RIGHT = 32;
 export const PANEL_FOLDED_TOP = 96;
 const GAP = 16;
 
-/** Horizontal space the panel takes from the right edge of the canvas. Folded, it takes none. */
-export function panelReserve(minimized: boolean): number {
-  return minimized ? 0 : PANEL_WIDTH + PANEL_RIGHT + GAP;
+/**
+ * Horizontal space kept free for the panel at the right edge of the canvas.
+ * Kept whether the panel is open or folded: folding must not resize or shift
+ * the view behind it.
+ */
+export function panelReserve(): number {
+  return PANEL_WIDTH + PANEL_RIGHT + GAP;
 }

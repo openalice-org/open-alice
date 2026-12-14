@@ -236,9 +236,9 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     return () => ro.disconnect();
   }, []);
 
-  // The plot keeps clear of the open scope panel; folding the panel gives the
-  // room back and everything glides out to fill it.
-  const plotRight = size.width - panelReserve(state.panelMinimized);
+  // The plot keeps clear of the scope panel, open or folded, so folding never
+  // moves anything behind it.
+  const plotRight = size.width - panelReserve();
 
   const { xScale, yScale } = useMemo(() => {
     const xDom = Math.max(0.2, max(people, (d) => Math.abs(d.x)) ?? 1) * 1.12;

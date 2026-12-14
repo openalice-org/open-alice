@@ -284,7 +284,7 @@ export default function TaxonomyView({
   const { rings, panelLeft, cardColumnRight } = useMemo(() => {
     const margin = 32;
     const cardColumn = CARD_COLUMN_WIDTH;
-    const free = size.width - panelReserve(false);
+    const free = size.width - panelReserve();
     const radius = Math.max(110, Math.min((free - margin * 2 - cardColumn - CALLOUT_WIDTH) / 2, size.height / 2 - 110));
     const fitted = computeRings((radius + 104) * 2, (radius + 104) * 2);
     const groupWidth = cardColumn + fitted.taxR * 2 + CALLOUT_WIDTH;

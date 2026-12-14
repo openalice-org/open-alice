@@ -105,7 +105,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transition: right 0.48s cubic-bezier(0.22, 0.7, 0.25, 1);
 }
 
 .pole {
