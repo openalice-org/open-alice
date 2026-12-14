@@ -49,7 +49,7 @@ export default class AnimatedRosterList extends Component<Props, Record<string, 
     if (!list) return;
     const bounds = list.getBoundingClientRect();
     const overlay = document.createElement("div");
-    overlay.className = "tax-roster-exits";
+    overlay.className = "scope-roster-exits";
     overlay.setAttribute("aria-hidden", "true");
     overlay.inert = true;
     Object.assign(overlay.style, {
@@ -115,6 +115,6 @@ export default class AnimatedRosterList extends Component<Props, Record<string, 
   }
 
   render() {
-    return <div ref={this.list} className="tax-roster-list">{this.props.children}</div>;
+    return <div ref={this.list} className="scope-roster-list">{this.props.children}</div>;
   }
 }

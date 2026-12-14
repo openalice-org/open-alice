@@ -2,10 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
 import {
-  COUNTRY_LABELS,
-  COUNTRY_ORDER,
   NORDICS_SCOPE,
-  institutionsByCountry,
+  countryOfScope,
   isGeoScope,
   labelForScope,
   peopleForScope,
@@ -13,6 +11,9 @@ import {
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
 import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
+import { isScatterMode } from "../../lib/representation";
+import { patentSummary } from "../../lib/patents";
+import CountryFlag from "../GeoView/CountryFlag";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -23,40 +24,36 @@ interface ColophonProps {
 export default function Colophon({ people, paperCounts }: ColophonProps) {
   const { state, dispatch } = useAppState();
   const [open, setOpen] = useState(false);
-  // Which level of the picker is showing: null = the Nordics-wide root
-  // (All Nordics + one row per country); a country code = that country's
-  // "All of X" + its universities. Navigating between levels does NOT
-  // change state.scope — only picking a leaf (All Nordics, All of X, or a
-  // university) does.
-  const [menuCountry, setMenuCountry] = useState<string | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const byCountry = useMemo(() => institutionsByCountry(people), [people]);
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
-  const countries = COUNTRY_ORDER.filter((cc) => (byCountry.get(cc)?.length ?? 0) > 0);
 
-  const scopeCountry = state.scope.startsWith("country:")
-    ? state.scope.slice("country:".length)
-    : uniCountry.get(state.scope);
+  // The path only leads up, one level: from a university to its country, from
+  // a country to the New Nordics. Going down (or across) happens in the map and
+  // the scope panel.
+  const ancestors = useMemo(() => {
+    if (state.scope === NORDICS_SCOPE) return [];
+    if (state.scope.startsWith("country:")) return [NORDICS_SCOPE];
+    const cc = uniCountry.get(state.scope);
+    return [cc ? "country:" + cc : NORDICS_SCOPE];
+  }, [state.scope, uniCountry]);
 
   useEffect(() => {
     function onDocClick() {
       setOpen(false);
       setTimeOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onDocClick();
+    }
     document.addEventListener("click", onDocClick);
-    return () => document.removeEventListener("click", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
-
-  // Open landing on the level relevant to where you already are: inside
-  // Sweden (a Swedish university, or "All of Sweden"), it opens straight
-  // into Sweden's list rather than making you drill down again.
-  function openMenu() {
-    setMenuCountry(scopeCountry && countries.includes(scopeCountry) ? scopeCountry : null);
-    setTimeOpen(false);
-    setOpen(true);
-  }
 
   function pick(scope: string) {
     dispatch({ type: "SET_SCOPE", scope });
@@ -107,83 +104,67 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
     return scopedPeople.reduce((sum, p) => sum + (p.quantum_papers || 0), 0);
   }, [scopedPeople, paperCounts, state.scope, state.timeWindow]);
 
+  // Axes and Domains with the patent filter on count what is drawn: holders and their patents.
+  const patents = useMemo(
+    () => (state.patentHolders && isScatterMode(state.mapMode) ? patentSummary(scopedPeople) : null),
+    [state.patentHolders, state.mapMode, scopedPeople],
+  );
+
   return (
     <div className="colophon" ref={rootRef}>
         <div className="brand">
           Quantum <span>/</span>{" "}
-          <span
-            className={"inst-pick" + (open ? " open" : "")}
-            tabIndex={0}
-            role="button"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            title="Change institution"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (open) setOpen(false);
-              else openMenu();
-            }}
-          >
-            <span>{labelForScope(state.scope)}</span>
-          </span>
+          {ancestors.length > 0 ? (
+            <span
+              className={"inst-pick" + (open ? " open" : "")}
+              tabIndex={0}
+              role="button"
+              aria-haspopup="listbox"
+              aria-expanded={open}
+              aria-label={`${labelForScope(state.scope)}: go up to ${labelForScope(ancestors[0])}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setTimeOpen(false);
+                setOpen(!open);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setTimeOpen(false);
+                  setOpen(!open);
+                }
+              }}
+            >
+              <span>{labelForScope(state.scope)}</span>
+            </span>
+          ) : (
+            <span className="inst-here">{labelForScope(state.scope)}</span>
+          )}
           {open && (
-            <div className="inst-menu glass-panel" role="listbox" onClick={(e) => e.stopPropagation()}>
-              {menuCountry == null ? (
-                <>
+            <div className="inst-menu glass-panel" role="listbox" aria-label="Go up to" onClick={(e) => e.stopPropagation()}>
+              {ancestors.map((scope) => {
+                const cc = countryOfScope(scope);
+                return (
                   <div
-                    className={"inst-opt inst-all" + (state.scope === NORDICS_SCOPE ? " active" : "")}
+                    key={scope}
+                    className="inst-opt inst-up"
                     role="option"
-                    aria-selected={state.scope === NORDICS_SCOPE}
-                    onClick={() => pick(NORDICS_SCOPE)}
-                  >
-                    <i className={"ph-light inst-check " + (state.scope === NORDICS_SCOPE ? "ph-check-square" : "ph-square")} />
-                    New Nordics
-                  </div>
-                  {countries.map((cc) => (
-                    <div
-                      key={cc}
-                      className={"inst-opt inst-drill" + (scopeCountry === cc ? " active" : "")}
-                      role="option"
-                      onClick={() => setMenuCountry(cc)}
-                    >
-                      {COUNTRY_LABELS[cc] ?? cc}
-                      <i className="ph-light ph-caret-right" />
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <div className="inst-crumb" onClick={() => setMenuCountry(null)}>
-                    <i className="ph-light ph-caret-left" />
-                    {COUNTRY_LABELS[menuCountry] ?? menuCountry}
-                  </div>
-                  <div
-                    className={"inst-opt inst-all" + (state.scope === "country:" + menuCountry ? " active" : "")}
-                    role="option"
-                    aria-selected={state.scope === "country:" + menuCountry}
-                    onClick={() => pick("country:" + menuCountry)}
-                  >
-                    <i
-                      className={
-                        "ph-light inst-check " + (state.scope === "country:" + menuCountry ? "ph-check-square" : "ph-square")
+                    aria-selected={false}
+                    tabIndex={0}
+                    onClick={() => pick(scope)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        pick(scope);
                       }
-                    />
-                    {COUNTRY_LABELS[menuCountry] ?? menuCountry}
+                    }}
+                  >
+                    {cc ? <CountryFlag country={cc} /> : <i className="ph-light ph-globe-hemisphere-east inst-up-icon" aria-hidden="true" />}
+                    {labelForScope(scope)}
                   </div>
-                  {(byCountry.get(menuCountry) ?? []).map((uni) => (
-                    <div
-                      key={uni}
-                      className={"inst-opt" + (state.scope === uni ? " active" : "")}
-                      role="option"
-                      aria-selected={state.scope === uni}
-                      onClick={() => pick(uni)}
-                    >
-                      <i className={"ph-light inst-check " + (state.scope === uni ? "ph-check-square" : "ph-square")} />
-                      {uni}
-                    </div>
-                  ))}
-                </>
-              )}
+                );
+              })}
             </div>
           )}
           <span> / </span>
@@ -220,7 +201,18 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
           )}
         </div>
         <div className="nums">
-          <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+          {patents ? (
+            <>
+              <span><AnimatedNumber value={patents.holders} /> patent {patents.holders === 1 ? "holder" : "holders"}</span> ·{" "}
+              <span title={patents.distinct ? undefined : "Summed per holder: a patent shared by two holders counts twice."}>
+                <AnimatedNumber value={patents.patents} /> {patents.patents === 1 ? "patent" : "patents"}
+              </span>
+            </>
+          ) : (
+            <>
+              <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+            </>
+          )}
         </div>
     </div>
   );

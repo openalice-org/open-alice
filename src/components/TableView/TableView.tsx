@@ -8,6 +8,7 @@ import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import MetricHelp from "./MetricHelp";
 import { departWithHistory, registerUiState, takePendingUi } from "../../lib/navHistory";
+import { takePanelRect } from "../ScopePanel/panelBridge";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";
@@ -296,6 +297,21 @@ function valueOf(p: Person, key: SortKey): string | number {
 
 export default function TableView({ people }: TableViewProps) {
   const { state, dispatch } = useAppState();
+  // The list is the scope panel opened out: arriving from a view, it grows from
+  // where the panel stood (a clip, so nothing inside is stretched).
+  const panelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const from = takePanelRect();
+    const el = panelRef.current;
+    if (!from || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = el.getBoundingClientRect();
+    const inset = (r: DOMRect) =>
+      `inset(${Math.max(0, r.top - to.top)}px ${Math.max(0, to.right - r.right)}px ${Math.max(0, to.bottom - r.bottom)}px ${Math.max(0, r.left - to.left)}px round 12px)`;
+    el.animate([{ clipPath: inset(from) }, { clipPath: "inset(0px 0px 0px 0px round 14px)" }], {
+      duration: 560,
+      easing: "cubic-bezier(0.22, 0.7, 0.25, 1)",
+    });
+  }, []);
   // Put back by the browser's Back/Forward: start from the list as it was left.
   const [restored] = useState(() => takePendingUi("list"));
   const [search, setSearch] = useState(restored?.search ?? "");
@@ -402,7 +418,7 @@ export default function TableView({ people }: TableViewProps) {
 
   return (
     <div className="table-overlay">
-      <div className="table-panel glass-panel">
+      <div className="table-panel glass-panel" ref={panelRef}>
         <div className="table-toolbar">
           <input
             type="text"

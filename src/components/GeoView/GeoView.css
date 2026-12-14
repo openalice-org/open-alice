@@ -1019,3 +1019,25 @@
     transition: none;
   }
 }
+
+/* ---- the scope's domain mix, at the top of the scope panel -------------- */
+.geo-domain-pie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* What the places are compared by, and its total. */
+.geo-domain-pie-line {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font: 400 11px/1.4 var(--mono);
+  color: var(--ink-faint);
+}
+
+.geo-domain-pie-svg {
+  overflow: visible;
+}
