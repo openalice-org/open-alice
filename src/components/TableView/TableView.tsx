@@ -8,7 +8,7 @@ import { dominantDomainOf, type DomainKey } from "../../lib/ternary";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import MetricHelp from "./MetricHelp";
 import { departWithHistory, registerUiState, takePendingUi } from "../../lib/navHistory";
-import { takePanelRect } from "../ScopePanel/PanelSlot";
+import { takePanelRect } from "../ScopePanel/panelBridge";
 import "./TableView.css";
 import { RichTitle } from "../RichTitle/RichTitle";
 import { DetailContext } from "./DetailContext";

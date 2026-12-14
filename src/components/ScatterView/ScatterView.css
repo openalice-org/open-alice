@@ -86,6 +86,10 @@
     fill-opacity 0.45s ease;
 }
 
+.chrome {
+  pointer-events: none;
+}
+
 .chrome .axis-cross {
   stroke: var(--line);
   stroke-width: 1;

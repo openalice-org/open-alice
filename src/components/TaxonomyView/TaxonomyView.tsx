@@ -39,7 +39,7 @@ import DisciplineCard from "./DisciplineCard";
 import DisciplineCallouts from "./DisciplineCallouts";
 import ProfileSurface from "./ProfileSurface";
 import ResearchProfile from "./ResearchProfile";
-import { useScopeHover } from "../../state/ScopeHover";
+import { useScopeHover } from "../../state/scopeHoverContext";
 import { PANEL_RIGHT, PANEL_WIDTH, panelReserve } from "../ScopePanel/layout";
 import "./TaxonomyView.css";
 
@@ -497,7 +497,7 @@ export default function TaxonomyView({
     [highlightedId, mosaic.islands, state.pinnedPersonId],
   );
   // The pointer leaves a row without an event when the list changes under it.
-  useEffect(() => setHoveredId(null), [state.scope]);
+  useEffect(() => setHoveredId(null), [state.scope, setHoveredId]);
 
   // ---- focusing on one researcher --------------------------------------
   // Clicking a block pins that person: the wheel greys out, the camera fits the

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAppState, type PersonSort, type PlaceSort } from "../../state/AppState";
-import { useScopeHover } from "../../state/ScopeHover";
+import { useScopeHover } from "../../state/scopeHoverContext";
 import type { PaperCounts, Person } from "../../types";
 import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../lib/institutions";
 import { taxScopeAllowed } from "../../lib/taxonomy";
@@ -12,7 +12,8 @@ import { AnimatedNumber } from "../AnimatedNumber";
 import CountryFlag from "../GeoView/CountryFlag";
 import InstitutionIsotype from "../GeoView/InstitutionIsotype";
 import AnimatedRosterList from "./AnimatedRosterList";
-import { rememberPanelRect, usePanelSlotTarget } from "./PanelSlot";
+import { usePanelSlotTarget } from "./panelSlotContext";
+import { rememberPanelRect } from "./panelBridge";
 import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH } from "./layout";
 import "./ScopePanel.css";
 
@@ -64,9 +65,14 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const { state, dispatch } = useAppState();
   const { id: inspectedId, source: inspectedFrom, setHover } = useScopeHover();
   const setSlot = usePanelSlotTarget();
-  const [query, setQuery] = useState("");
-
   const scope = state.scope;
+  // Searching is for researchers, and a search belongs to the scope it was typed in.
+  // Leaving the scope clears it (adjusted during render, so the new scope's
+  // first frame already shows the unfiltered list).
+  const [search, setSearch] = useState({ scope, text: "" });
+  if (search.scope !== scope) setSearch({ scope, text: "" });
+  const query = search.scope === scope ? search.text : "";
+  const setQuery = useCallback((text: string) => setSearch({ scope, text }), [scope]);
   const folded = state.panelMinimized;
   const personLevel = !isGeoScope(scope);
   const scatter = isScatterMode(state.mapMode);
@@ -92,8 +98,6 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const sortLabels: Record<string, string> = personLevel ? PERSON_SORT_LABELS : PLACE_SORT_LABELS;
   const metric = sort === "name" ? null : (sort as "people" | "papers" | "citations");
 
-  // Searching is for researchers; a country has at most a dozen universities.
-  useEffect(() => setQuery(""), [scope]);
   const shownRows = useMemo(() => {
     const q = fold(query.trim());
     const filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
@@ -119,7 +123,7 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     const row = rowRefs.current.get(state.pinnedPersonId);
     if (!row && query) setQuery(""); // the search was hiding them
     row?.scrollIntoView({ block: "nearest" });
-  }, [state.pinnedPersonId, folded, query]);
+  }, [state.pinnedPersonId, folded, query, setQuery]);
 
   function activate(row: RosterRow) {
     setHover(null, "panel");
@@ -154,7 +158,7 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
     const observer = new ResizeObserver(measure);
     [headRef.current, restRef.current, listContentRef.current].forEach((el) => el && observer.observe(el));
     const list = restRef.current?.querySelector(".scope-roster-list");
-    list?.firstElementChild && observer.observe(list.firstElementChild);
+    if (list?.firstElementChild) observer.observe(list.firstElementChild);
     return () => observer.disconnect();
   }, [folded, shownRows.length, scope]);
 

@@ -23,7 +23,7 @@ import {
 } from "d3-force";
 import { useAppState } from "../../state/AppState";
 import { representationFor, isScatterMode } from "../../lib/representation";
-import { useScopeHover } from "../../state/ScopeHover";
+import { useScopeHover } from "../../state/scopeHoverContext";
 import { isPatentHolder } from "../../lib/patents";
 import { panelReserve } from "../ScopePanel/layout";
 import { matchesPersonSearch } from "../../lib/people";

@@ -88,9 +88,6 @@ export default function Rail({ people }: RailProps) {
   const scatter = isScatterMode(state.mapMode);
   const groupingOffered = state.mapMode === "domains" && !isGeoScope(state.scope);
   const hasConfig = scatter || state.mapMode === "taxonomy";
-  useEffect(() => {
-    if (!hasConfig && openMenu === "config") setOpenMenu(null);
-  }, [hasConfig, openMenu]);
 
   const active = VIEWS.find((v) => v.key === state.mapMode);
 

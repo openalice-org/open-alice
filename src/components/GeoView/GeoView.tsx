@@ -16,8 +16,9 @@ import { DOMAIN_LABELS, DOMAIN_ORDER, DOMAIN_SHADES, aggregateGeo, type GeoAggre
 import { DOMAIN_COLORS_VIVID } from "../../lib/ternary";
 import nordicsGeoRaw from "../../data/nordicsGeo.json";
 import { fmtInt } from "../../lib/format";
-import { useScopeHover } from "../../state/ScopeHover";
-import { PanelHeaderSlot, scopePanelRef, setPanelObscured } from "../ScopePanel/PanelSlot";
+import { useScopeHover } from "../../state/scopeHoverContext";
+import { PanelHeaderSlot } from "../ScopePanel/PanelSlot";
+import { scopePanelRef, setPanelObscured } from "../ScopePanel/panelBridge";
 import { panelReserve } from "../ScopePanel/layout";
 import "./GeoView.css";
 
