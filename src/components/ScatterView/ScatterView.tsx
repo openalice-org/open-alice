@@ -149,7 +149,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
   const [size, setSize] = useState({ width: 1200, height: 800 });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   const [hoverScreen, setHoverScreen] = useState<{ x: number; y: number } | null>(null);
-  const [hoveredPatent, setHoveredPatent] = useState<{ id: string; title?: string; x: number; y: number } | null>(null);
+  const [hoveredPatent, setHoveredPatent] = useState<{ id: string; text: string; x: number; y: number } | null>(null);
 
   // A person is inspected from here (hovering their node) or from the scope
   // panel (hovering their row). Either way their node is highlighted; only a
@@ -510,6 +510,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     [patentStage, people, state.mapMode],
   );
   const holderPositions = useMemo(() => new Map(holders.map((p) => [p.id, projectOf(p)])), [holders, projectOf]);
+  const holderNames = useMemo(() => new Map(holders.map((p) => [p.id, p.name])), [holders]);
 
   interface PatentSimNode extends SimulationNodeDatum {
     id: string;
@@ -517,9 +518,13 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     owner?: string;
     title?: string;
     link?: string;
+    /** Counted patents only: this dot's place among its holder's count. */
+    tally?: { index: number; of: number };
   }
   interface PatentGraphMeta {
-    patents: { id: string; owner: string; title?: string; link?: string }[];
+    /** `record` patents come from the export's patent records; the others only
+     * stand for a holder's patent count and carry no title, number or date. */
+    patents: { id: string; owner: string; record: boolean; title?: string; link?: string; tally?: { index: number; of: number } }[];
     links: { source: string; target: string }[];
   }
 
@@ -561,9 +566,10 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
           links.push({ source: nodeId, target: p.id });
         });
       } else {
-        for (let i = 0; i < (p.total_patents || 0); i++) {
+        const count = p.total_patents || 0;
+        for (let i = 0; i < count; i++) {
           const nodeId = `pat-${p.id}-${i}`;
-          patentById.set(nodeId, { id: nodeId, kind: "patent", owner: p.id, x: anchor.x, y: anchor.y });
+          patentById.set(nodeId, { id: nodeId, kind: "patent", owner: p.id, tally: { index: i + 1, of: count }, x: anchor.x, y: anchor.y });
           links.push({ source: nodeId, target: p.id });
         }
       }
@@ -571,7 +577,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     const patentNodes = Array.from(patentById.values());
     const publish = () => setPatentPositions(new Map(patentNodes.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }])));
     setPatentGraph({
-      patents: patentNodes.map((n) => ({ id: n.id, owner: n.owner!, title: n.title, link: n.link })),
+      patents: patentNodes.map((n) => ({ id: n.id, owner: n.owner!, record: !n.tally, title: n.title, link: n.link, tally: n.tally })),
       links,
     });
     // forceLink replaces each link's string ends with node objects in place;
@@ -901,15 +907,20 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
                 const owners = patentOwners.get(pn.id);
                 const dim = highlightedHolderId != null && !owners?.has(highlightedHolderId);
                 const isHovered = hoveredPatent?.id === pn.id;
+                const ownerName = holderNames.get(pn.owner) ?? "this researcher";
+                // A record says what it is; a counted dot says it is only a count.
+                const text = pn.record
+                  ? (pn.title || "Patent record (no title in this export)")
+                  : `${pn.tally!.of === 1 ? "The one patent" : `${pn.tally!.index} of ${pn.tally!.of} patents`} counted for ${ownerName}. No record in this export, so no title, number or date.`;
                 return (
                   <circle
                     key={pn.id}
-                    className={"pat" + (dim ? " dim" : "") + (isHovered ? " hovered" : "")}
+                    className={"pat" + (pn.record ? " record" : " counted") + (dim ? " dim" : "") + (isHovered ? " hovered" : "")}
                     cx={pos.x}
                     cy={pos.y}
                     r={(isHovered ? 5.5 : 3.5) / transform.k}
-                    strokeWidth={1 / transform.k}
-                    onMouseEnter={(e) => setHoveredPatent({ id: pn.id, title: pn.title, x: e.clientX, y: e.clientY })}
+                    strokeWidth={(pn.record ? 1 : 1.2) / transform.k}
+                    onMouseEnter={(e) => setHoveredPatent({ id: pn.id, text, x: e.clientX, y: e.clientY })}
                     onMouseMove={(e) => setHoveredPatent((h) => (h ? { ...h, x: e.clientX, y: e.clientY } : h))}
                     onMouseLeave={() => setHoveredPatent(null)}
                     onClick={(e) => {
@@ -1078,11 +1089,47 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
           )
         ))}
 
+      {patentGraph && patentStage === "on" && (
+        <PatentKey
+          records={patentGraph.patents.some((pn) => pn.record)}
+          counted={patentGraph.patents.some((pn) => !pn.record)}
+          windowed={state.timeWindow !== "all"}
+        />
+      )}
+
       {hoveredPatent && (
         <div className="pat-tooltip" style={{ left: hoveredPatent.x + 14, top: hoveredPatent.y + 14 }}>
-          {hoveredPatent.title || "Patent (no record title in this export)"}
+          {hoveredPatent.text}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * What the patent dots are, said where they are seen: a filled dot is a patent
+ * record, a ring only one patent of a holder's count (the current export has
+ * counts, not records). The period picks researchers; patents of any year count.
+ */
+function PatentKey({ records, counted, windowed }: { records: boolean; counted: boolean; windowed: boolean }) {
+  return (
+    <div className="domain-legend patent-key" role="note">
+      <div className="legend-head">Patents</div>
+      <div className="legend-swatches">
+        {records && (
+          <span className="legend-row">
+            <i className="legend-swatch patent-swatch record" />
+            One patent record
+          </span>
+        )}
+        {counted && (
+          <span className="legend-row">
+            <i className="legend-swatch patent-swatch counted" />
+            One patent of a holder&rsquo;s count, no record
+          </span>
+        )}
+      </div>
+      {windowed && <div className="patent-key-note">The period selects researchers; their patents from any year count.</div>}
     </div>
   );
 }

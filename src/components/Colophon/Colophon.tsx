@@ -214,9 +214,23 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
           {patents ? (
             <>
               <span><AnimatedNumber value={patents.holders} /> patent {patents.holders === 1 ? "holder" : "holders"}</span> ·{" "}
-              <span title={patents.distinct ? undefined : "Summed per holder: a patent shared by two holders counts twice."}>
+              <span>
                 <AnimatedNumber value={patents.patents} /> {patents.patents === 1 ? "patent" : "patents"}
               </span>
+              {/* Said on the line, not only on hover: the sum can count a shared
+                  patent twice, and the period does not filter patents. */}
+              {!patents.distinct && (
+                <span className="nums-note" title="Each holder's own patent count, added up: a patent shared by two holders counts twice.">
+                  {" "}
+                  · counted per holder
+                </span>
+              )}
+              {state.timeWindow !== "all" && (
+                <span className="nums-note" title="The period selects researchers active in it; their patents are counted from any year.">
+                  {" "}
+                  · any year
+                </span>
+              )}
             </>
           ) : (
             <>
