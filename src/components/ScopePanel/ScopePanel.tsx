@@ -4,9 +4,7 @@ import { useScopeHover } from "../../state/scopeHoverContext";
 import type { PaperCounts, Person } from "../../types";
 import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../lib/institutions";
 import { taxScopeAllowed } from "../../lib/taxonomy";
-import { isScatterMode } from "../../lib/representation";
-import { isPatentHolder } from "../../lib/patents";
-import { hasShares } from "../../lib/ternary";
+import { drawnPeople, isScatterMode } from "../../lib/representation";
 import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, rowValue, sortRoster, type RosterMetric, type RosterRow } from "../../lib/scopeRoster";
 import { AnimatedNumber } from "../AnimatedNumber";
 import CountryFlag from "../GeoView/CountryFlag";
@@ -16,6 +14,7 @@ import { usePanelSlotTarget } from "./panelSlotContext";
 import { rememberPanelRect } from "./panelBridge";
 import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH, panelReserve } from "./layout";
 import "./ScopePanel.css";
+import { fuzzyScore } from "../../lib/fuzzy";
 
 interface ScopePanelProps {
   /** Everyone in the time window, across every scope. */
@@ -27,7 +26,6 @@ interface ScopePanelProps {
 const TITLE_SWAP_MS = 380;
 
 /** Case- and accent-insensitive form, so "lofgren" finds "Löfgren". */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /**
  * The scope's name. When navigation changes the scope, the new name pushes the
@@ -74,23 +72,34 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   // Searching is for researchers, and a search belongs to the scope it was typed in.
   // Leaving the scope clears it (adjusted during render, so the new scope's
   // first frame already shows the unfiltered list).
-  const [search, setSearch] = useState({ scope, text: "" });
-  if (search.scope !== scope) setSearch({ scope, text: "" });
+  // It stays out of sight until the magnifier in the panel's footer opens it.
+  const [search, setSearch] = useState({ scope, text: "", open: false });
+  if (search.scope !== scope) setSearch({ scope, text: "", open: false });
   const query = search.scope === scope ? search.text : "";
-  const setQuery = useCallback((text: string) => setSearch({ scope, text }), [scope]);
+  const searchOpen = search.scope === scope && (search.open || search.text !== "");
+  const setQuery = useCallback((text: string) => setSearch((old) => ({ scope, text, open: old.open || text !== "" })), [scope]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const openSearch = () => {
+    setSearch({ scope, text: query, open: true });
+    // The input is disabled until it opens; focus it once it is enabled.
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  };
+  const closeSearch = () => {
+    setSearch({ scope, text: "", open: false });
+    searchButtonRef.current?.focus();
+  };
   const folded = state.panelMinimized;
   const personLevel = !isGeoScope(scope);
   const scatter = isScatterMode(state.mapMode);
   const filterHolders = scatter && state.patentHolders;
 
-  // The panel lists what the view behind it draws: with the patent filter on,
-  // only holders; in Domains, only people with a domain mix to place.
-  const population = useMemo(() => {
-    let out = people;
-    if (filterHolders) out = out.filter(isPatentHolder);
-    if (state.mapMode === "domains" && personLevel) out = out.filter(hasShares);
-    return out;
-  }, [people, filterHolders, state.mapMode, personLevel]);
+  // The panel lists what the view behind it draws, at every level, so its
+  // counts agree with the canvas and the footer.
+  const population = useMemo(
+    () => drawnPeople(people, state.mapMode, state.patentHolders),
+    [people, state.mapMode, state.patentHolders],
+  );
 
   const rows = useMemo(() => {
     let all = rosterRows(population, scope, universityCountries, paperCounts, state.timeWindow, !filterHolders);
@@ -107,10 +116,16 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const metric: RosterMetric | null = sort === "name" ? null : (sort as RosterMetric);
 
   const shownRows = useMemo(() => {
-    const q = fold(query.trim());
-    let filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
+    let filtered = rows;
     if (domain) filtered = filtered.filter((r) => rowValue(r, metric ?? "people", domain) > 0);
-    return sortRoster(filtered, sort, domain);
+    const sorted = sortRoster(filtered, sort, domain);
+    if (!personLevel || !query.trim()) return sorted;
+    // Searching: forgiving matches, best first; equal fits keep the panel's order.
+    return sorted
+      .map((r, i) => ({ r, i, score: fuzzyScore(query, r.label) }))
+      .filter((m): m is { r: RosterRow; i: number; score: number } => m.score != null)
+      .sort((a, b) => b.score - a.score || a.i - b.i)
+      .map((m) => m.r);
   }, [rows, sort, query, personLevel, domain, metric]);
   // Geo's pie heads the panel with its own line (what is compared, and the total).
   const showCount = state.mapMode !== "geo";
@@ -363,11 +378,45 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
           </div>
         </AnimatedRosterList>
         {personLevel && (
-          <label className="scope-search">
-            <span className="visually-hidden">Search researchers</span>
-            <i className="ph-light ph-magnifying-glass" aria-hidden="true" />
-            <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
+          <div className="scope-panel-footer" data-search-open={searchOpen || undefined}>
+            <div className="scope-search-line">
+              <input
+                ref={searchInputRef}
+                id="scope-search"
+                type="search"
+                aria-label="Search researchers"
+                placeholder="Search researchers"
+                disabled={!searchOpen}
+                aria-hidden={!searchOpen}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    closeSearch();
+                  }
+                }}
+              />
+            </div>
+            <button
+              ref={searchButtonRef}
+              type="button"
+              className="scope-search-toggle"
+              aria-label={searchOpen ? "Close search" : "Search researchers"}
+              aria-expanded={searchOpen}
+              aria-controls="scope-search"
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                {searchOpen ? <path d="M6 6l12 12M18 6 6 18" /> : (
+                  <>
+                    <circle cx="10.5" cy="10.5" r="6.5" />
+                    <path d="m15.5 15.5 5 5" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
         )}
       </div>
     </aside>

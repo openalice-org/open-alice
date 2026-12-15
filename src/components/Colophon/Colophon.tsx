@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
 import {
+  COUNTRY_ORDER,
   NORDICS_SCOPE,
   countryOfScope,
   isGeoScope,
@@ -11,9 +12,10 @@ import {
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
 import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
-import { isScatterMode } from "../../lib/representation";
-import { patentSummary } from "../../lib/patents";
+import { drawnPeople, isScatterMode } from "../../lib/representation";
+import { isPatentHolder, patentSummary } from "../../lib/patents";
 import CountryFlag from "../GeoView/CountryFlag";
+import { useScopeHover } from "../../state/scopeHoverContext";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -29,15 +31,28 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
 
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
 
-  // The path only leads up, one level: from a university to its country, from
-  // a country to the New Nordics. Going down (or across) happens in the map and
-  // the scope panel.
-  const ancestors = useMemo(() => {
-    if (state.scope === NORDICS_SCOPE) return [];
-    if (state.scope.startsWith("country:")) return [NORDICS_SCOPE];
+  // The place picker, as in the sketch: from the New Nordics, any country;
+  // from a country, up to the New Nordics or across to another country; from
+  // a university, up to its country. Universities are reached in the views.
+  const countries = useMemo(() => {
+    const present = new Set(uniCountry.values());
+    return COUNTRY_ORDER.filter((cc) => present.has(cc)).sort((a, b) =>
+      labelForScope("country:" + a).localeCompare(labelForScope("country:" + b), "en"),
+    );
+  }, [uniCountry]);
+  const choices = useMemo((): { scope: string; up: boolean }[] => {
+    if (state.scope === NORDICS_SCOPE) return countries.map((cc) => ({ scope: "country:" + cc, up: false }));
+    if (state.scope.startsWith("country:")) {
+      return [
+        { scope: NORDICS_SCOPE, up: true },
+        ...countries.filter((cc) => state.scope !== "country:" + cc).map((cc) => ({ scope: "country:" + cc, up: false })),
+      ];
+    }
     const cc = uniCountry.get(state.scope);
-    return [cc ? "country:" + cc : NORDICS_SCOPE];
-  }, [state.scope, uniCountry]);
+    return [{ scope: cc ? "country:" + cc : NORDICS_SCOPE, up: true }];
+  }, [state.scope, countries, uniCountry]);
+  // Pointing at a country in the list lights it in the view, as a panel row does.
+  const { setHover } = useScopeHover();
 
   useEffect(() => {
     function onDocClick() {
@@ -56,6 +71,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
   }, []);
 
   function pick(scope: string) {
+    setHover(null, "panel");
     dispatch({ type: "SET_SCOPE", scope });
     setOpen(false);
   }
@@ -104,54 +120,69 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
     return scopedPeople.reduce((sum, p) => sum + (p.quantum_papers || 0), 0);
   }, [scopedPeople, paperCounts, state.scope, state.timeWindow]);
 
-  // Axes and Domains with the patent filter on count what is drawn: holders and their patents.
-  const patents = useMemo(
-    () => (state.patentHolders && isScatterMode(state.mapMode) ? patentSummary(scopedPeople) : null),
-    [state.patentHolders, state.mapMode, scopedPeople],
+  // The footer counts what the view draws, like the panel: holders and their
+  // patents with the patent filter on, and in Domains only people the
+  // triangle can place. Those it cannot are named, so Axes and Domains
+  // disagreeing by a few has a visible reason.
+  const filtering = state.patentHolders && isScatterMode(state.mapMode);
+  const drawn = useMemo(
+    () => drawnPeople(scopedPeople, state.mapMode, state.patentHolders),
+    [scopedPeople, state.mapMode, state.patentHolders],
   );
+  const patents = useMemo(() => (filtering ? patentSummary(drawn) : null), [filtering, drawn]);
+  const unplaced = useMemo(() => {
+    if (state.mapMode !== "domains") return 0;
+    const considered = filtering ? scopedPeople.filter(isPatentHolder) : scopedPeople;
+    return considered.length - drawn.length;
+  }, [state.mapMode, filtering, scopedPeople, drawn]);
 
   return (
     <div className="colophon" ref={rootRef}>
         <div className="brand">
           Quantum <span>/</span>{" "}
-          {ancestors.length > 0 ? (
-            <span
-              className={"inst-pick" + (open ? " open" : "")}
-              tabIndex={0}
-              role="button"
-              aria-haspopup="listbox"
-              aria-expanded={open}
-              aria-label={`${labelForScope(state.scope)}: go up to ${labelForScope(ancestors[0])}`}
-              onClick={(e) => {
+          <span
+            className={"inst-pick" + (open ? " open" : "")}
+            tabIndex={0}
+            role="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={`${labelForScope(state.scope)}: change place`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setTimeOpen(false);
+              setOpen(!open);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
                 e.stopPropagation();
                 setTimeOpen(false);
                 setOpen(!open);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setTimeOpen(false);
-                  setOpen(!open);
-                }
-              }}
-            >
-              <span>{labelForScope(state.scope)}</span>
-            </span>
-          ) : (
-            <span className="inst-here">{labelForScope(state.scope)}</span>
-          )}
+              }
+            }}
+          >
+            <span>{labelForScope(state.scope)}</span>
+          </span>
           {open && (
-            <div className="inst-menu glass-panel" role="listbox" aria-label="Go up to" onClick={(e) => e.stopPropagation()}>
-              {ancestors.map((scope) => {
+            <div
+              className="inst-menu glass-panel"
+              role="listbox"
+              aria-label="Change place"
+              onClick={(e) => e.stopPropagation()}
+              onMouseLeave={() => setHover(null, "panel")}
+            >
+              {choices.map(({ scope, up }) => {
                 const cc = countryOfScope(scope);
                 return (
                   <div
                     key={scope}
-                    className="inst-opt inst-up"
+                    className={"inst-opt inst-up" + (up ? " is-up" : "")}
                     role="option"
                     aria-selected={false}
                     tabIndex={0}
+                    onMouseEnter={() => cc && setHover(scope, "panel")}
+                    onFocus={() => cc && setHover(scope, "panel")}
+                    onBlur={() => setHover(null, "panel")}
                     onClick={() => pick(scope)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -160,7 +191,11 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                       }
                     }}
                   >
-                    {cc ? <CountryFlag country={cc} /> : <i className="ph-light ph-globe-hemisphere-east inst-up-icon" aria-hidden="true" />}
+                    {up && !cc ? (
+                      <span className="inst-up-icon" aria-hidden="true">↑</span>
+                    ) : (
+                      cc && <CountryFlag country={cc} />
+                    )}
                     {labelForScope(scope)}
                   </div>
                 );
@@ -204,14 +239,46 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
           {patents ? (
             <>
               <span><AnimatedNumber value={patents.holders} /> patent {patents.holders === 1 ? "holder" : "holders"}</span> ·{" "}
-              <span title={patents.distinct ? undefined : "Summed per holder: a patent shared by two holders counts twice."}>
+              <span>
                 <AnimatedNumber value={patents.patents} /> {patents.patents === 1 ? "patent" : "patents"}
               </span>
+              {/* Said on the line, not only on hover: the sum can count a shared
+                  patent twice, and the period does not filter patents. */}
+              {!patents.distinct &&
+                (patents.unrecorded === patents.patents ? (
+                  <span className="nums-note" title="Each holder's own patent count, added up: a patent shared by two holders counts twice.">
+                    {" "}
+                    · counted per holder
+                  </span>
+                ) : (
+                  <span
+                    className="nums-note"
+                    title="Patents with a record are counted once, even when shared. These come from the counts of holders with no records, and a shared one may count twice."
+                  >
+                    {" "}
+                    · {patents.unrecorded} without record
+                  </span>
+                ))}
+              {state.timeWindow !== "all" && (
+                <span className="nums-note" title="The period selects researchers active in it; their patents are counted from any year.">
+                  {" "}
+                  · any year
+                </span>
+              )}
             </>
           ) : (
             <>
-              <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+              <span><AnimatedNumber value={drawn.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
             </>
+          )}
+          {unplaced > 0 && (
+            <span
+              className="nums-note"
+              title={`${unplaced === 1 ? "This researcher has" : "These researchers have"} no domain mix in the data, so the triangle cannot place ${unplaced === 1 ? "them" : "them"}. Axes includes them.`}
+            >
+              {" "}
+              · {unplaced} without domain data
+            </span>
           )}
         </div>
     </div>

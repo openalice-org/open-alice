@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAppState } from "../../state/AppState";
+import { useAppState, type PersonSort, type PlaceSort } from "../../state/AppState";
+import { isGeoScope } from "../../lib/institutions";
 import type { Person } from "../../types";
 import { DOMAIN_LABELS } from "../../lib/geoAggregate";
 import { matchesPersonSearch } from "../../lib/people";
@@ -42,6 +43,25 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 
 const PAGE_SIZE = 100;
+
+// The List carries the scope panel's order over, and hands a matching column
+// sort back. Three panel orders have a column: A–Z is Name, Papers is Papers
+// in corpus, Citations is Corpus h-index (the panel's all-period citation
+// measure). Places sorted by People have no person column, so the List keeps
+// its own default.
+type ListSort = { key: SortKey; dir: "asc" | "desc" };
+function listSortFor(sort: PersonSort | PlaceSort): ListSort | null {
+  if (sort === "name") return { key: "name", dir: "asc" };
+  if (sort === "papers") return { key: "quantum_papers", dir: "desc" };
+  if (sort === "citations") return { key: "quantum_h_index", dir: "desc" };
+  return null;
+}
+function panelSortFor({ key, dir }: ListSort): "name" | "papers" | "citations" | null {
+  if (key === "name" && dir === "asc") return "name";
+  if (key === "quantum_papers" && dir === "desc") return "papers";
+  if (key === "quantum_h_index" && dir === "desc") return "citations";
+  return null;
+}
 
 function shareOf(p: Person, k: DomainKey): number {
   return (k === "sensing" ? p.sensing_share : k === "communication" ? p.communication_share : p.computing_share) ?? 0;
@@ -315,8 +335,15 @@ export default function TableView({ people }: TableViewProps) {
   // Put back by the browser's Back/Forward: start from the list as it was left.
   const [restored] = useState(() => takePendingUi("list"));
   const [search, setSearch] = useState(restored?.search ?? "");
-  const [sortKey, setSortKey] = useState<SortKey>((restored?.sortKey as SortKey | undefined) ?? "quantum_papers");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">((restored?.sortDir as "asc" | "desc" | undefined) ?? "desc");
+  // Back/Forward restores the list as it was left; otherwise it opens in the panel's order.
+  const personLevel = !isGeoScope(state.scope);
+  const [initialSort] = useState<ListSort>(() =>
+    restored?.sortKey
+      ? { key: restored.sortKey as SortKey, dir: (restored.sortDir as "asc" | "desc" | undefined) ?? "desc" }
+      : (listSortFor(personLevel ? state.personSort : state.placeSort) ?? { key: "quantum_papers", dir: "desc" }),
+  );
+  const [sortKey, setSortKey] = useState<SortKey>(initialSort.key);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(initialSort.dir);
   const [page, setPage] = useState(restored?.page ?? 0);
   useEffect(
     () =>
@@ -407,13 +434,17 @@ export default function TableView({ people }: TableViewProps) {
   }, [state.pinnedPersonId, pinnedVisible]);
 
   function toggleSort(key: SortKey) {
-    if (key === sortKey) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir("desc");
-    }
+    // A new column starts the way the panel reads it (names A–Z, figures highest first).
+    const next: ListSort =
+      key === sortKey ? { key, dir: sortDir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" };
+    setSortKey(next.key);
+    setSortDir(next.dir);
     setPage(0);
+    const panelSort = panelSortFor(next);
+    if (panelSort) {
+      if (personLevel) dispatch({ type: "SET_PERSON_SORT", sort: panelSort });
+      else dispatch({ type: "SET_PLACE_SORT", sort: panelSort });
+    }
   }
 
   return (

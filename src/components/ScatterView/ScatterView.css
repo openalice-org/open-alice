@@ -244,7 +244,10 @@
    bottom-left corner — no background/border/shadow, just text on the page. */
 .domain-legend {
   position: absolute;
-  right: 24px;
+  /* The view slides right while the scope panel is folded; the legend keeps
+     to the screen's edge instead of sliding past it. */
+  right: calc(24px + var(--scope-view-shift, 0px));
+  transition: right 300ms cubic-bezier(0.4, 0, 0.2, 1);
   bottom: 24px;
   z-index: 20;
   max-width: 460px;
@@ -389,4 +392,36 @@
   .agg-patents[data-retracting] .pat {
     transition: none;
   }
+}
+
+/* A patent that is only part of a holder's count: a ring, so it does not read
+   as an identifiable record. Not a link either. */
+.pat.counted {
+  fill: var(--paper);
+  fill-opacity: 1;
+  stroke: var(--builder);
+  stroke-opacity: 1;
+  cursor: default;
+}
+
+.patent-swatch {
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.patent-swatch.record {
+  background: var(--builder);
+  border: 1px solid var(--ink);
+}
+
+.patent-swatch.counted {
+  background: var(--paper);
+  border: 1.2px solid var(--builder);
+}
+
+.patent-key-note {
+  margin-top: 4px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  color: var(--ink-faint);
 }
