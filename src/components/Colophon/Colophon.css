@@ -109,3 +109,9 @@
   font-size: 11px;
   color: var(--ink-faint);
 }
+
+/* Domains only: how many people the triangle cannot place (no domain mix). */
+.nums-note {
+  color: var(--ink-faint);
+  cursor: help;
+}

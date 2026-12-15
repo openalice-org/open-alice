@@ -4,9 +4,7 @@ import { useScopeHover } from "../../state/scopeHoverContext";
 import type { PaperCounts, Person } from "../../types";
 import { NORDICS_SCOPE, countryOfScope, isGeoScope, labelForScope } from "../../lib/institutions";
 import { taxScopeAllowed } from "../../lib/taxonomy";
-import { isScatterMode } from "../../lib/representation";
-import { isPatentHolder } from "../../lib/patents";
-import { hasShares } from "../../lib/ternary";
+import { drawnPeople, isScatterMode } from "../../lib/representation";
 import { PERSON_SORT_LABELS, PLACE_SORT_LABELS, rosterRows, rowValue, sortRoster, type RosterMetric, type RosterRow } from "../../lib/scopeRoster";
 import { AnimatedNumber } from "../AnimatedNumber";
 import CountryFlag from "../GeoView/CountryFlag";
@@ -83,14 +81,12 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const scatter = isScatterMode(state.mapMode);
   const filterHolders = scatter && state.patentHolders;
 
-  // The panel lists what the view behind it draws: with the patent filter on,
-  // only holders; in Domains, only people with a domain mix to place.
-  const population = useMemo(() => {
-    let out = people;
-    if (filterHolders) out = out.filter(isPatentHolder);
-    if (state.mapMode === "domains" && personLevel) out = out.filter(hasShares);
-    return out;
-  }, [people, filterHolders, state.mapMode, personLevel]);
+  // The panel lists what the view behind it draws, at every level, so its
+  // counts agree with the canvas and the footer.
+  const population = useMemo(
+    () => drawnPeople(people, state.mapMode, state.patentHolders),
+    [people, state.mapMode, state.patentHolders],
+  );
 
   const rows = useMemo(() => {
     let all = rosterRows(population, scope, universityCountries, paperCounts, state.timeWindow, !filterHolders);

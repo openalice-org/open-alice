@@ -11,8 +11,8 @@ import {
 } from "../../lib/institutions";
 import { AnimatedNumber } from "../AnimatedNumber";
 import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
-import { isScatterMode } from "../../lib/representation";
-import { patentSummary } from "../../lib/patents";
+import { drawnPeople, isScatterMode } from "../../lib/representation";
+import { isPatentHolder, patentSummary } from "../../lib/patents";
 import CountryFlag from "../GeoView/CountryFlag";
 import "./Colophon.css";
 
@@ -104,11 +104,21 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
     return scopedPeople.reduce((sum, p) => sum + (p.quantum_papers || 0), 0);
   }, [scopedPeople, paperCounts, state.scope, state.timeWindow]);
 
-  // Axes and Domains with the patent filter on count what is drawn: holders and their patents.
-  const patents = useMemo(
-    () => (state.patentHolders && isScatterMode(state.mapMode) ? patentSummary(scopedPeople) : null),
-    [state.patentHolders, state.mapMode, scopedPeople],
+  // The footer counts what the view draws, like the panel: holders and their
+  // patents with the patent filter on, and in Domains only people the
+  // triangle can place. Those it cannot are named, so Axes and Domains
+  // disagreeing by a few has a visible reason.
+  const filtering = state.patentHolders && isScatterMode(state.mapMode);
+  const drawn = useMemo(
+    () => drawnPeople(scopedPeople, state.mapMode, state.patentHolders),
+    [scopedPeople, state.mapMode, state.patentHolders],
   );
+  const patents = useMemo(() => (filtering ? patentSummary(drawn) : null), [filtering, drawn]);
+  const unplaced = useMemo(() => {
+    if (state.mapMode !== "domains") return 0;
+    const considered = filtering ? scopedPeople.filter(isPatentHolder) : scopedPeople;
+    return considered.length - drawn.length;
+  }, [state.mapMode, filtering, scopedPeople, drawn]);
 
   return (
     <div className="colophon" ref={rootRef}>
@@ -210,8 +220,17 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
             </>
           ) : (
             <>
-              <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
+              <span><AnimatedNumber value={drawn.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
             </>
+          )}
+          {unplaced > 0 && (
+            <span
+              className="nums-note"
+              title={`${unplaced === 1 ? "This researcher has" : "These researchers have"} no domain mix in the data, so the triangle cannot place ${unplaced === 1 ? "them" : "them"}. Axes includes them.`}
+            >
+              {" "}
+              · {unplaced} without domain data
+            </span>
           )}
         </div>
     </div>
