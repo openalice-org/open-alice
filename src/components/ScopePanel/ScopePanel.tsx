@@ -14,6 +14,7 @@ import { usePanelSlotTarget } from "./panelSlotContext";
 import { rememberPanelRect } from "./panelBridge";
 import { PANEL_FOLDED_TOP, PANEL_RIGHT, PANEL_WIDTH, panelReserve } from "./layout";
 import "./ScopePanel.css";
+import { fuzzyScore } from "../../lib/fuzzy";
 
 interface ScopePanelProps {
   /** Everyone in the time window, across every scope. */
@@ -25,7 +26,6 @@ interface ScopePanelProps {
 const TITLE_SWAP_MS = 380;
 
 /** Case- and accent-insensitive form, so "lofgren" finds "Löfgren". */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /**
  * The scope's name. When navigation changes the scope, the new name pushes the
@@ -116,10 +116,16 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   const metric: RosterMetric | null = sort === "name" ? null : (sort as RosterMetric);
 
   const shownRows = useMemo(() => {
-    const q = fold(query.trim());
-    let filtered = personLevel && q ? rows.filter((r) => fold(r.label).includes(q)) : rows;
+    let filtered = rows;
     if (domain) filtered = filtered.filter((r) => rowValue(r, metric ?? "people", domain) > 0);
-    return sortRoster(filtered, sort, domain);
+    const sorted = sortRoster(filtered, sort, domain);
+    if (!personLevel || !query.trim()) return sorted;
+    // Searching: forgiving matches, best first; equal fits keep the panel's order.
+    return sorted
+      .map((r, i) => ({ r, i, score: fuzzyScore(query, r.label) }))
+      .filter((m): m is { r: RosterRow; i: number; score: number } => m.score != null)
+      .sort((a, b) => b.score - a.score || a.i - b.i)
+      .map((m) => m.r);
   }, [rows, sort, query, personLevel, domain, metric]);
   // Geo's pie heads the panel with its own line (what is compared, and the total).
   const showCount = state.mapMode !== "geo";
