@@ -254,30 +254,100 @@
   box-sizing: border-box;
 }
 
-.scope-search {
+/* The researcher search lives in the panel's footer: a magnifier that opens
+   a line to type on (it draws in from the right) and closes it again. */
+.scope-panel-footer {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line-soft);
-  color: var(--ink-faint);
+  gap: 8px;
+  margin: 0 -14px -14px;
+  padding: 8px 14px;
+  border-radius: 0 0 12px 12px;
+  background: rgb(65 68 61 / 3%);
 }
 
-.scope-search:focus-within {
-  border-color: var(--ink-faint);
-}
-
-.scope-search input {
+.scope-search-line {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.scope-search-line::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: #92958e;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 650ms cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.scope-panel-footer[data-search-open] .scope-search-line::after {
+  transform: scaleX(1);
+}
+
+.scope-search-line input {
+  width: 100%;
+  min-width: 0;
+  appearance: none;
   border: 0;
+  border-radius: 0;
   background: transparent;
+  padding: 4px 0;
   outline: none;
   font-family: var(--sans);
   font-size: 12.5px;
   color: var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease,
+    visibility 0s 180ms;
+}
+
+.scope-search-line input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.scope-panel-footer[data-search-open] .scope-search-line input {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 240ms ease 80ms,
+    visibility 0s;
+}
+
+.scope-search-toggle {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.scope-search-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.scope-search-toggle:hover {
+  color: var(--ink);
+}
+
+.scope-search-toggle:focus-visible {
+  outline: 2px solid var(--thinker);
+  outline-offset: 3px;
 }
 
 /* Something in front of the panel (a person card, a hover card) softens it. */
@@ -300,7 +370,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scope-panel,
-  .scope-panel-rest {
+  .scope-panel-rest,
+  .scope-search-line::after,
+  .scope-search-line input {
     transition: none;
   }
   .scope-title-name.arriving,

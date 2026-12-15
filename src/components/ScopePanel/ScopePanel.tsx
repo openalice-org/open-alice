@@ -72,10 +72,23 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
   // Searching is for researchers, and a search belongs to the scope it was typed in.
   // Leaving the scope clears it (adjusted during render, so the new scope's
   // first frame already shows the unfiltered list).
-  const [search, setSearch] = useState({ scope, text: "" });
-  if (search.scope !== scope) setSearch({ scope, text: "" });
+  // It stays out of sight until the magnifier in the panel's footer opens it.
+  const [search, setSearch] = useState({ scope, text: "", open: false });
+  if (search.scope !== scope) setSearch({ scope, text: "", open: false });
   const query = search.scope === scope ? search.text : "";
-  const setQuery = useCallback((text: string) => setSearch({ scope, text }), [scope]);
+  const searchOpen = search.scope === scope && (search.open || search.text !== "");
+  const setQuery = useCallback((text: string) => setSearch((old) => ({ scope, text, open: old.open || text !== "" })), [scope]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const openSearch = () => {
+    setSearch({ scope, text: query, open: true });
+    // The input is disabled until it opens; focus it once it is enabled.
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  };
+  const closeSearch = () => {
+    setSearch({ scope, text: "", open: false });
+    searchButtonRef.current?.focus();
+  };
   const folded = state.panelMinimized;
   const personLevel = !isGeoScope(scope);
   const scatter = isScatterMode(state.mapMode);
@@ -359,11 +372,45 @@ export default function ScopePanel({ people, paperCounts, universityCountries }:
           </div>
         </AnimatedRosterList>
         {personLevel && (
-          <label className="scope-search">
-            <span className="visually-hidden">Search researchers</span>
-            <i className="ph-light ph-magnifying-glass" aria-hidden="true" />
-            <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
+          <div className="scope-panel-footer" data-search-open={searchOpen || undefined}>
+            <div className="scope-search-line">
+              <input
+                ref={searchInputRef}
+                id="scope-search"
+                type="search"
+                aria-label="Search researchers"
+                placeholder="Search researchers"
+                disabled={!searchOpen}
+                aria-hidden={!searchOpen}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    closeSearch();
+                  }
+                }}
+              />
+            </div>
+            <button
+              ref={searchButtonRef}
+              type="button"
+              className="scope-search-toggle"
+              aria-label={searchOpen ? "Close search" : "Search researchers"}
+              aria-expanded={searchOpen}
+              aria-controls="scope-search"
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                {searchOpen ? <path d="M6 6l12 12M18 6 6 18" /> : (
+                  <>
+                    <circle cx="10.5" cy="10.5" r="6.5" />
+                    <path d="m15.5 15.5 5 5" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
         )}
       </div>
     </aside>
