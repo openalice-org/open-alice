@@ -746,6 +746,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     <div className="scatter-view" ref={containerRef} data-representation={representation}>
       <svg
         ref={svgRef}
+        className="scatter-svg"
         width={size.width}
         height={size.height}
         onClick={() => {
