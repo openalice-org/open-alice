@@ -911,7 +911,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
                 // A record says what it is; a counted dot says it is only a count.
                 const text = pn.record
                   ? (pn.title || "Patent record (no title in this export)")
-                  : `${pn.tally!.of === 1 ? "The one patent" : `${pn.tally!.index} of ${pn.tally!.of} patents`} counted for ${ownerName}. No record in this export, so no title, number or date.`;
+                  : `${ownerName} · ${pn.tally!.of === 1 ? "1 patent" : `patent ${pn.tally!.index} of ${pn.tally!.of}`} (count only)`;
                 return (
                   <circle
                     key={pn.id}
