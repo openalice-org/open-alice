@@ -48,11 +48,6 @@
   padding: 6px;
 }
 
-/* At the New Nordics there is nowhere further up: the name is plain text. */
-.inst-here {
-  color: var(--ink-dim);
-}
-
 .inst-up {
   cursor: pointer;
 }
@@ -63,8 +58,12 @@
   outline-offset: 2px;
 }
 
+/* "Up to the New Nordics": an arrow in the flags' column. */
 .inst-up-icon {
-  font-size: 14px;
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
   color: var(--ink-faint);
 }
 

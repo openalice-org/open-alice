@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts, TimeWindow } from "../../types";
 import {
+  COUNTRY_ORDER,
   NORDICS_SCOPE,
   countryOfScope,
   isGeoScope,
@@ -14,6 +15,7 @@ import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../.
 import { drawnPeople, isScatterMode } from "../../lib/representation";
 import { isPatentHolder, patentSummary } from "../../lib/patents";
 import CountryFlag from "../GeoView/CountryFlag";
+import { useScopeHover } from "../../state/scopeHoverContext";
 import "./Colophon.css";
 
 interface ColophonProps {
@@ -29,15 +31,28 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
 
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
 
-  // The path only leads up, one level: from a university to its country, from
-  // a country to the New Nordics. Going down (or across) happens in the map and
-  // the scope panel.
-  const ancestors = useMemo(() => {
-    if (state.scope === NORDICS_SCOPE) return [];
-    if (state.scope.startsWith("country:")) return [NORDICS_SCOPE];
+  // The place picker, as in the sketch: from the New Nordics, any country;
+  // from a country, up to the New Nordics or across to another country; from
+  // a university, up to its country. Universities are reached in the views.
+  const countries = useMemo(() => {
+    const present = new Set(uniCountry.values());
+    return COUNTRY_ORDER.filter((cc) => present.has(cc)).sort((a, b) =>
+      labelForScope("country:" + a).localeCompare(labelForScope("country:" + b), "en"),
+    );
+  }, [uniCountry]);
+  const choices = useMemo((): { scope: string; up: boolean }[] => {
+    if (state.scope === NORDICS_SCOPE) return countries.map((cc) => ({ scope: "country:" + cc, up: false }));
+    if (state.scope.startsWith("country:")) {
+      return [
+        { scope: NORDICS_SCOPE, up: true },
+        ...countries.filter((cc) => state.scope !== "country:" + cc).map((cc) => ({ scope: "country:" + cc, up: false })),
+      ];
+    }
     const cc = uniCountry.get(state.scope);
-    return [cc ? "country:" + cc : NORDICS_SCOPE];
-  }, [state.scope, uniCountry]);
+    return [{ scope: cc ? "country:" + cc : NORDICS_SCOPE, up: true }];
+  }, [state.scope, countries, uniCountry]);
+  // Pointing at a country in the list lights it in the view, as a panel row does.
+  const { setHover } = useScopeHover();
 
   useEffect(() => {
     function onDocClick() {
@@ -56,6 +71,7 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
   }, []);
 
   function pick(scope: string) {
+    setHover(null, "panel");
     dispatch({ type: "SET_SCOPE", scope });
     setOpen(false);
   }
@@ -124,44 +140,49 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
     <div className="colophon" ref={rootRef}>
         <div className="brand">
           Quantum <span>/</span>{" "}
-          {ancestors.length > 0 ? (
-            <span
-              className={"inst-pick" + (open ? " open" : "")}
-              tabIndex={0}
-              role="button"
-              aria-haspopup="listbox"
-              aria-expanded={open}
-              aria-label={`${labelForScope(state.scope)}: go up to ${labelForScope(ancestors[0])}`}
-              onClick={(e) => {
+          <span
+            className={"inst-pick" + (open ? " open" : "")}
+            tabIndex={0}
+            role="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={`${labelForScope(state.scope)}: change place`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setTimeOpen(false);
+              setOpen(!open);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
                 e.stopPropagation();
                 setTimeOpen(false);
                 setOpen(!open);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setTimeOpen(false);
-                  setOpen(!open);
-                }
-              }}
-            >
-              <span>{labelForScope(state.scope)}</span>
-            </span>
-          ) : (
-            <span className="inst-here">{labelForScope(state.scope)}</span>
-          )}
+              }
+            }}
+          >
+            <span>{labelForScope(state.scope)}</span>
+          </span>
           {open && (
-            <div className="inst-menu glass-panel" role="listbox" aria-label="Go up to" onClick={(e) => e.stopPropagation()}>
-              {ancestors.map((scope) => {
+            <div
+              className="inst-menu glass-panel"
+              role="listbox"
+              aria-label="Change place"
+              onClick={(e) => e.stopPropagation()}
+              onMouseLeave={() => setHover(null, "panel")}
+            >
+              {choices.map(({ scope, up }) => {
                 const cc = countryOfScope(scope);
                 return (
                   <div
                     key={scope}
-                    className="inst-opt inst-up"
+                    className={"inst-opt inst-up" + (up ? " is-up" : "")}
                     role="option"
                     aria-selected={false}
                     tabIndex={0}
+                    onMouseEnter={() => cc && setHover(scope, "panel")}
+                    onFocus={() => cc && setHover(scope, "panel")}
+                    onBlur={() => setHover(null, "panel")}
                     onClick={() => pick(scope)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -170,7 +191,11 @@ export default function Colophon({ people, paperCounts }: ColophonProps) {
                       }
                     }}
                   >
-                    {cc ? <CountryFlag country={cc} /> : <i className="ph-light ph-globe-hemisphere-east inst-up-icon" aria-hidden="true" />}
+                    {up && !cc ? (
+                      <span className="inst-up-icon" aria-hidden="true">↑</span>
+                    ) : (
+                      cc && <CountryFlag country={cc} />
+                    )}
                     {labelForScope(scope)}
                   </div>
                 );
