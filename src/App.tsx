@@ -10,6 +10,9 @@ import GeoView from "./components/GeoView/GeoView";
 import TaxonomyView from "./components/TaxonomyView/TaxonomyView";
 import TableView, { PersonDetail } from "./components/TableView/TableView";
 import { DetailContext } from "./components/TableView/DetailContext";
+import ScopePanel from "./components/ScopePanel/ScopePanel";
+import { PanelSlotProvider } from "./components/ScopePanel/PanelSlot";
+import { ScopeHoverProvider } from "./state/ScopeHover";
 import "./App.css";
 import { useWindowedShares } from "./hooks/useWindowedShares";
 import type { Person } from "./types";
@@ -76,6 +79,9 @@ function AppInner() {
   return (
     <DetailContext.Provider value={detailData}>
     <div className="app-root">
+      {/* The views share one stage, which slides to recentre them as the scope
+          panel folds or opens (ScopePanel times the slide to its own stages). */}
+      <div className="view-stage">
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
           paperCounts={windowedPaperCounts}
@@ -95,6 +101,12 @@ function AppInner() {
           collaborations={collaborations}
           knownPersonIds={knownPersonIds}
         />
+      )}
+      </div>
+
+      {/* One panel for every graphical view; the List is its expanded form. */}
+      {state.mapMode !== "list" && (
+        <ScopePanel people={timeFilteredPeople} paperCounts={windowedPaperCounts} universityCountries={universityCountries} />
       )}
 
       <Rail people={dataset.people} />
@@ -122,7 +134,11 @@ function AppInner() {
 export default function App() {
   return (
     <AppStateProvider>
-      <AppInner />
+      <ScopeHoverProvider>
+        <PanelSlotProvider>
+          <AppInner />
+        </PanelSlotProvider>
+      </ScopeHoverProvider>
     </AppStateProvider>
   );
 }

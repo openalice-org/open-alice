@@ -112,12 +112,10 @@ export interface PaperCounts {
   last5?: PaperCountsWindow;
   last10?: PaperCountsWindow;
 }
-
-export type GlassesMode = "constant" | "quantum_h_index" | "global_h_index";
 export type MapMode = "cartesian" | "domains" | "taxonomy" | "geo" | "list";
-export type AggMode = "none" | "boxplot" | "hexdensity" | "clusters" | "patents" | "universities";
+
 export type BoxOrient = "h" | "v";
-// Geo's own config: which magnitude drives a node's resting circle size.
+// Which magnitude sizes a Geo node; it follows the scope panel's sort.
 export type GeoSizeMetric = "papers" | "people" | "citations";
 // Global time-window filter: narrows people by first_year/last_year across every view.
 export type TimeWindow = "all" | "last5" | "last10";

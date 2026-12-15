@@ -25,3 +25,33 @@
 .panel {
   position: fixed;
 }
+
+/* Holds the current view. Views keep their size whether the scope panel is
+   open or folded (no reflow); with the panel folded, the stage slides right by
+   half the panel's reserve so the view sits centred on the whole screen. It
+   moves with left/right, not a transform, so fixed-position cards and
+   tooltips inside the views stay placed against the viewport. */
+.view-stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--scope-view-shift, 0px);
+  right: calc(-1 * var(--scope-view-shift, 0px));
+  transition:
+    left 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    right 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* An SVG clips what it draws to its own box. Slid right, the stage's left
+   edge sits inside the window, and anything drawn left of it (a zoomed plot,
+   the wide hex field) would be cut off there instead of at the window edge.
+   .app-root still clips at the window. */
+.view-stage :is(.scatter-svg, .tax-svg, .geo-svg) {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-stage {
+    transition: none;
+  }
+}

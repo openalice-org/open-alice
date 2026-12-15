@@ -3,6 +3,8 @@ import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
 import { useAppState } from "../../state/AppState";
 import { studyInstitutionName } from "../../lib/studyInstitutionName";
+import { placeCard } from "../../lib/cardPlacement";
+import { scopePanelRef, setPanelObscured } from "../ScopePanel/panelBridge";
 import openAlexLogo from "../../assets/openalex-logo.png";
 import epoLogo from "../../assets/epo-logo.png";
 import "./Tooltip.css";
@@ -75,6 +77,47 @@ export default function Tooltip({
     return () => observer.disconnect();
   }, [onMeasure]);
   const { dispatch } = useAppState();
+
+  // Unless the parent plans the position, the card sits beside its point and
+  // keeps off the scope panel: on the right when there is room, otherwise on
+  // the left. If it cannot avoid the panel, the panel softens underneath.
+  // This writes the position straight onto the card before it paints, so a
+  // card that follows the pointer does not re-render to move.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (placement || !card) return;
+    let covering = false;
+    const place = () => {
+      const panel = scopePanelRef.current;
+      const panelRect = panel?.getBoundingClientRect();
+      const obstacles = panelRect && panelRect.width > 0 ? [panelRect] : [];
+      const spot = placeCard({
+        x,
+        y,
+        width: card.offsetWidth,
+        height: card.offsetHeight,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        obstacles,
+      });
+      card.style.left = `${spot.x}px`;
+      card.style.top = `${spot.y}px`;
+      if (spot.covers !== covering) {
+        covering = spot.covers;
+        setPanelObscured(covering);
+      }
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(card);
+    if (scopePanelRef.current) observer.observe(scopePanelRef.current);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      if (covering) setPanelObscured(false);
+    };
+  }, [x, y, placement]);
   const [patentsOpen, setPatentsOpen] = useState(false);
   const right = Math.min(window.innerWidth - 8, rightBoundary ?? window.innerWidth - 8);
   const width = rightBoundary == null ? 280 : Math.min(280, Math.max(1, right - 8));
@@ -222,6 +265,7 @@ export default function Tooltip({
           onClose={() => setPatentsOpen(false)}
           patentLinks={patentLinks}
           knownPersonIds={knownPersonIds}
+          onPinPerson={onPinPerson}
         />
       )}
     </div>
