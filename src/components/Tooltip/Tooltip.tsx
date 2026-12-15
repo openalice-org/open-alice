@@ -265,6 +265,7 @@ export default function Tooltip({
           onClose={() => setPatentsOpen(false)}
           patentLinks={patentLinks}
           knownPersonIds={knownPersonIds}
+          onPinPerson={onPinPerson}
         />
       )}
     </div>

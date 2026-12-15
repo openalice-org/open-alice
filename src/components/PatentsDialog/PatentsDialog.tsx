@@ -9,6 +9,9 @@ interface PatentsDialogProps {
   onClose: () => void;
   patentLinks?: PatentLinks | null;
   knownPersonIds?: Set<string>;
+  /** The view's own jump to a person (scope change, zoom, title swap), the same
+   * one the card's collaborator chips use. Without it the dialog only pins. */
+  onPinPerson?: (id: string) => void;
 }
 
 /** Dedupes a list of {id, name} entries by name (case-sensitive exact
@@ -33,7 +36,7 @@ function dedupeByName<T extends { name: string }>(items: T[]): T[] {
  * Portaled to document.body (same reasoning as Rail's Popout: a nested
  * backdrop-filter under an ancestor that already has one samples the
  * ancestor's blurred output instead of the real page). */
-export default function PatentsDialog({ person, onClose, patentLinks, knownPersonIds }: PatentsDialogProps) {
+export default function PatentsDialog({ person, onClose, patentLinks, knownPersonIds, onPinPerson }: PatentsDialogProps) {
   const { dispatch } = useAppState();
 
   useEffect(() => {
@@ -47,8 +50,9 @@ export default function PatentsDialog({ person, onClose, patentLinks, knownPerso
   const patents = person.patents ?? [];
 
   function goToPerson(id: string) {
-    dispatch({ type: "SET_PINNED", id });
     onClose();
+    if (onPinPerson) onPinPerson(id);
+    else dispatch({ type: "SET_PINNED", id });
   }
 
   return createPortal(
