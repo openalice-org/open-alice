@@ -6,22 +6,24 @@ export function isPatentHolder(p: Person): boolean {
 
 export interface PatentSummary {
   holders: number;
-  patents: number;
   /**
-   * True when every holder carries patent records, so a patent shared by two
-   * holders is counted once. Otherwise `patents` sums each holder's own count
-   * and can count a shared patent twice (the current export has counts only).
+   * Patent records counted once each (a patent shared by two holders is one),
+   * plus the own count of every holder who has no records.
    */
+  patents: number;
+  /** True when every holder carries records, so `patents` is exact. */
   distinct: boolean;
+  /** The part of `patents` that only comes from counts (no record behind it). */
+  unrecorded: number;
 }
 
 export function patentSummary(people: Person[]): PatentSummary {
   const holders = people.filter(isPatentHolder);
-  const distinct = holders.length > 0 && holders.every((p) => (p.patents?.length ?? 0) > 0);
-  if (distinct) {
-    const ids = new Set<string>();
-    holders.forEach((p) => p.patents!.forEach((pt) => ids.add(pt.epo_id)));
-    return { holders: holders.length, patents: ids.size, distinct };
-  }
-  return { holders: holders.length, patents: holders.reduce((sum, p) => sum + (p.total_patents || 0), 0), distinct };
+  const ids = new Set<string>();
+  let unrecorded = 0;
+  holders.forEach((p) => {
+    if (p.patents?.length) p.patents.forEach((pt) => ids.add(pt.epo_id));
+    else unrecorded += p.total_patents || 0;
+  });
+  return { holders: holders.length, patents: ids.size + unrecorded, distinct: holders.length > 0 && unrecorded === 0, unrecorded };
 }
