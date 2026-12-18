@@ -39,7 +39,7 @@ export default function ScatterPanel({ people, universityCountries, hoveredId, r
   return <PanelSlot viewKey={state.mapMode} className="scatter-panel glass-panel" ariaLabel="Scope panel" contentSelector=".scatter-panel-list"
     populationKey={String(state.patentsOnly)} enabled={!minimized} scope={state.scope} depth={state.scope === NORDICS_SCOPE ? 0 : broad ? 1 : 2}>
     <div className="scatter-panel-heading"><h2><PanelTitle label={labelForScope(state.scope)} /></h2></div>
-    <div className="scatter-panel-sort"><select aria-label="Sort panel" value={sort} onChange={event => setSort(event.target.value as PanelSort)}><option value="name">A–Z</option>{broad && <option value="people">People</option>}<option value="papers">Papers</option><option value="citations">Citations</option></select></div>
+    <div className="scatter-panel-sort"><select aria-label="Sort panel" value={sort} onChange={event => setSort(event.target.value as PanelSort)}><option value="name">A–Z</option>{broad && <option value="people">People</option>}<option value="papers">Papers</option><option value="citations">Citations</option><option value="patents">Patents</option></select></div>
     <div className="scatter-panel-list" ref={listRef}><HoverRowReveal listRef={listRef} rowId={revealRowId} enabled={!minimized} orderKey={`${state.scope}:${state.timeWindow}:${sort}`} />{ordered.map(row => <button key={row.id} data-row-id={row.id}
       className={`scatter-panel-row${(broad ? hoveredScope === row.id : hoveredId === row.id) ? " inspecting" : ""}${state.pinnedPersonId === row.id ? " active" : ""}`}
       onMouseEnter={() => broad ? hoverScope(row.id,"view") : onHoverPerson(row.id)}

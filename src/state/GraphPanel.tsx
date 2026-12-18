@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, useState, type Dispatch, type React
 import { useAppState } from "./AppState";
 import { isGeoScope } from "../lib/institutions";
 
-export type PanelSort = "name" | "papers" | "people" | "citations";
+export type PanelSort = "name" | "papers" | "people" | "citations" | "patents";
 type LabelsControl = { visible: boolean; available: boolean; toggle: () => void };
 const GraphPanelContext = createContext<{
   minimized: boolean;

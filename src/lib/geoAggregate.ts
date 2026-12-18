@@ -1,4 +1,5 @@
 import type { DomainShares, Person, TimeWindow } from "../types";
+import { patentSummary } from "./patentFilter";
 import { timeWindowCutoff } from "./people";
 import { dominantDomainOf } from "./ternary";
 
@@ -19,6 +20,8 @@ export const DOMAIN_SHADES: Record<keyof DomainShares, string> = {
 
 export interface GeoAggregate {
   people: number;
+  /** Patent records deduplicated by ID when available; otherwise person-count fallback. */
+  patents: number;
   papers: number;
   /** true when `papers` came from the precomputed distinct-paper file rather
    *  than a person-summed fallback (which double-counts co-authored work). */
@@ -104,6 +107,7 @@ export function aggregateGeo(
   const papersDistinct = distinctPapers != null;
   return {
     people: members.length,
+    patents: patentSummary(members).patents,
     papers: papersDistinct ? distinctPapers! : summedPapers,
     papersDistinct,
     citations: summedCitations,

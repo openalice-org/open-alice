@@ -1,7 +1,11 @@
 import type { MapMode, Person } from "../types";
 import { hasShares } from "./ternary";
 
-export function patentHolders(people: Person[], view: MapMode): Person[] {
+export function supportsPatentFilter(view: MapMode): boolean {
+  return view === "cartesian" || view === "domains" || view === "geo" || view === "list" || view === "taxonomy";
+}
+
+export function patentHolders<T extends Person>(people: T[], view: MapMode): T[] {
   return people.filter(person => (person.total_patents || 0) > 0 && (view !== "domains" || hasShares(person)));
 }
 

@@ -1,3 +1,4 @@
+import { patentSummary } from "../../lib/patentFilter";
 import PanelTitle from "../GraphPanel/PanelTitle";
 import PanelSlot from "../GraphPanel/PanelSlot";
 import { useGraphPanel, usePanelSort, type PanelSort } from "../../state/GraphPanel";
@@ -432,6 +433,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   const { sort: geoPanelSort, setSort: setGeoPanelSort, comparisonMetric: geoPanelMetric } = usePanelSort();
   const {hoveredScope,hoverScope,clearHover}=useScopeHover();
   const [hover, setHover] = useState<HoverCard | null>(null);
+  useEffect(() => setHover(null), [people]);
   // Hovering a domain SECTION in the aid panel only — the panel's overview
   // pie never changes size and never swaps to a specific institution's own
   // mix (map hover stays fully separate, driving only its usual tooltip via
@@ -725,6 +727,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   const nordicsAgg = useMemo(
     (): GeoAggregate => ({
       people: sum(countryNodes, (c) => c.agg.people),
+      patents: patentSummary(people).patents,
       papers: paperCounts?.total ?? sum(countryNodes, (c) => c.agg.papers),
       papersDistinct: paperCounts != null,
       citations: sum(countryNodes, (c) => c.agg.citations),
@@ -745,7 +748,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
         sensing: sum(countryNodes, (c) => c.agg.peopleSlices.sensing),
       },
     }),
-    [countryNodes, paperCounts],
+    [countryNodes, paperCounts, people],
   );
 
   const panelAgg = countryScope ? countryAgg : nordicsAgg;
@@ -772,9 +775,17 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   // Map sizing and panel comparison are independent controls.
   const sizeByCitations = false;
   const sizeByPeople = true;
+  const comparingPatents = geoPanelMetric === "patents";
+  // Patent records have no domain classification; do not imply a paper-domain split.
+  const comparisonDomain = comparingPatents ? null : selectedDomain;
+  useEffect(() => {
+    if (comparingPatents) setHoveredPanelDomain(null);
+  }, [comparingPatents]);
   const panelSlicesKey = geoPanelMetric === "citations" ? "citationSlices" : geoPanelMetric === "people" ? "peopleSlices" : "slices";
   const panelUnit = geoPanelMetric;
-  const panelNote = geoPanelMetric === "citations"
+  const panelNote = comparingPatents
+    ? "Patent records are deduplicated when IDs are available; otherwise counts are summed per researcher. The period selects researchers, not patent dates."
+    : geoPanelMetric === "citations"
     ? "Citations summed per author, so a co-authored work can count once for each co-author."
     : geoPanelMetric === "people"
       ? "Each author is counted once, under their dominant domain, so the domains add up to the total."
@@ -782,10 +793,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
   const panelRanking = useMemo(() => panelRows.map(row => ({
     name: row.name,
     label: countryScope ? studyInstitutionName(row.name) : row.name,
-    value: selectedDomain && selectedDomain !== "all"
-      ? row.agg[panelSlicesKey][selectedDomain] : row.agg[geoPanelMetric],
+    value: comparisonDomain && comparisonDomain !== "all"
+      ? row.agg[panelSlicesKey][comparisonDomain] : row.agg[geoPanelMetric],
   })).sort((a, b) => (geoPanelSort === "name" ? 0 : b.value - a.value) || a.label.localeCompare(b.label)),
-  [panelRows, countryScope, selectedDomain, panelSlicesKey, geoPanelMetric, geoPanelSort]);
+  [panelRows, countryScope, comparisonDomain, panelSlicesKey, geoPanelMetric, geoPanelSort]);
 
   const domainsRef = useRef<HTMLDivElement>(null);
   useFlip(domainsRef);
@@ -838,7 +849,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
 
         {!countryScope ? (
           <>
-            {countryNodes.map((c) => {
+            {countryNodes.filter(c => c.agg.people > 0).map((c) => {
               const label = COUNTRY_LABELS[c.cc] ?? c.cc;
               const showPie = hover?.title === label || introOn.has(c.cc);
               const displayR = hoveredPanelDomain && hoverDomainScale ? hoverDomainScale(c.agg.peopleSlices[hoveredPanelDomain]) : c.r;
@@ -1008,7 +1019,7 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
       </svg>
 
       {panelAgg && (
-        <PanelSlot viewKey={state.mapMode}
+        <PanelSlot viewKey={state.mapMode} populationKey={String(state.patentsOnly)}
           panelRef={studyPanelRef}
           className="geo-aid-panel glass-panel"
           contentSelector=".aid-domains" bodySelector=".aid-panel-body"
@@ -1020,10 +1031,10 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
             <div ref={panelBodyRef} className="aid-panel-body">
               <div className="aid-heading"><h2 className="aid-head"><PanelTitle label={labelForScope(state.scope)} /></h2></div>
               <div className="aid-comparison" title={panelNote}>
-                <span>{selectedDomain && selectedDomain !== "all" ? DOMAIN_LABELS[selectedDomain] : "All domains"}</span>
-                <span><AnimatedNumber value={selectedDomain && selectedDomain !== "all" ? panelAgg[panelSlicesKey][selectedDomain] : panelAgg[geoPanelMetric]} /> {panelUnit}</span>
+                <span>{comparisonDomain && comparisonDomain !== "all" ? DOMAIN_LABELS[comparisonDomain] : "All domains"}</span>
+                <span><AnimatedNumber value={comparisonDomain && comparisonDomain !== "all" ? panelAgg[panelSlicesKey][comparisonDomain] : panelAgg[geoPanelMetric]} /> {panelUnit}</span>
               </div>
-              <div className="aid-overview aid-overview-simple">
+              {!comparingPatents && <div className="aid-overview aid-overview-simple">
                 <svg width={320} height={124} viewBox="0 0 320 124" className="aid-pie-svg">
                   <g transform="translate(160,60)">
                     <PieGlyph
@@ -1065,11 +1076,11 @@ export default function GeoView({ people, paperCounts }: GeoViewProps) {
                   </g>
                 </svg>
 
-              </div>
+              </div>}
               <div className="scatter-panel-sort aid-sort"><select aria-label="Sort panel" value={geoPanelSort} onChange={event => {
                 const sort = event.target.value as PanelSort;
                 setGeoPanelSort(sort);
-              }}><option value="name">A–Z</option><option value="papers">Papers</option><option value="people">People</option><option value="citations">Citations</option></select></div>
+              }}><option value="name">A–Z</option><option value="papers">Papers</option><option value="people">People</option><option value="citations">Citations</option><option value="patents">Patents</option></select></div>
               <div className="aid-domains" ref={domainsRef}>
                 {panelRanking.map((row) => {
                     const cc = countryScope ? undefined : COUNTRY_ORDER.find((c) => (COUNTRY_LABELS[c] ?? c) === row.name);

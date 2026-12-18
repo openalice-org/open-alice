@@ -356,16 +356,16 @@ export default function TableView({ people, collaborations, navigation, footer }
   const rangeStart = filtered.length === 0 ? 0 : clampedPage * PAGE_SIZE + 1;
   const rangeEnd = Math.min(filtered.length, clampedPage * PAGE_SIZE + PAGE_SIZE);
 
-  const previousScopePeriod = useRef(`${state.scope}:${state.timeWindow}`);
+  const previousScopePeriod = useRef(`${state.scope}:${state.timeWindow}:${state.patentsOnly}`);
   useLayoutEffect(() => {
-    const key = `${state.scope}:${state.timeWindow}`;
+    const key = `${state.scope}:${state.timeWindow}:${state.patentsOnly}`;
     if (previousScopePeriod.current === key) return;
     previousScopePeriod.current = key;
     setPage(0);
     returnScroll.current = null;
     scrollAnchor.current = null;
     if (scrollPanel.current) scrollPanel.current.scrollTop = 0;
-  }, [state.scope, state.timeWindow]);
+  }, [state.scope, state.timeWindow, state.patentsOnly]);
 
   useEffect(() => {
     const panel = scrollPanel.current;

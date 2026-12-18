@@ -1,5 +1,5 @@
 import { studyInstitutionName } from "../../../lib/studyInstitutionName";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Person } from "../../../types";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../../lib/personPapers";
 import { topicFrame } from "../../../lib/researcherStudy/topicLayout";
@@ -32,6 +32,23 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function PersonExplorer({ person, detail, onClose, inline = false, introAllowed = true, footer }: PersonExplorerProps) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (inline) return;
+    const prior = document.activeElement as HTMLElement | null;
+    modalRef.current?.querySelector<HTMLButtonElement>(".study-pe-close")?.focus({preventScroll:true});
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const nodes = [...(modalRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input,select,[tabindex="0"]') ?? [])]
+        .filter(node => !node.closest('[inert]') && node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
+      const first=nodes[0], last=nodes[nodes.length-1];
+      if (!first) return;
+      if (event.shiftKey && (document.activeElement===first || !modalRef.current?.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement===last || !modalRef.current?.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown",trap);
+    return () => { document.removeEventListener("keydown",trap); if(prior?.isConnected) prior.focus({preventScroll:true}); };
+  },[inline]);
   const [papers, setPapers] = useState<PersonPaper[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<CubeMode>("papers");
@@ -108,7 +125,7 @@ export default function PersonExplorer({ person, detail, onClose, inline = false
       // Canvas picking handles blank space, the same paper, and switching papers.
       if (!target.closest(".study-pe-card, .study-pe-stage canvas")) { setSelected(null); setBranch(null); }
     }}>
-      <div className="study-pe-modal" role={inline ? "region" : "dialog"} aria-modal={inline ? undefined : true} aria-label={`Details for ${displayPersonName(person.name)}`}>
+      <div className="study-pe-modal" ref={modalRef} role={inline ? "region" : "dialog"} aria-modal={inline ? undefined : true} aria-label={`Details for ${displayPersonName(person.name)}`}>
         {!inline && <button type="button" className="study-pe-close rail-btn glass-panel" onClick={onClose} aria-label="Close" title="Close (Esc)">
           <i className="ph-light ph-x" />
         </button>}

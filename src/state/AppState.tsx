@@ -10,7 +10,7 @@ export interface AppState {
   glassesMode: GlassesMode;
   mapMode: MapMode;
   aggMode: AggMode; // positional overlay shared by the Glasses (boxplot/hexdensity) and Aggregations (clusters) lenses
-  patentsOnly: boolean; // independent researcher filter in Axes and Domains
+  patentsOnly: boolean; // researcher filter shared by every view
   boxOrient: BoxOrient;
   timeWindow: TimeWindow; // global time-window filter: narrows people by first_year/last_year across every view
   search: string;
@@ -231,7 +231,7 @@ function reducer(state: AppState, action: Action): AppState {
         aggMode,
         glassesMode: saved?.glassesMode ?? state.glassesMode,
         boxOrient: saved?.boxOrient ?? state.boxOrient,
-        patentsOnly: action.mode === "domains" ? false : state.patentsOnly,
+        patentsOnly: state.patentsOnly,
         scope,
         pinnedPersonId: null,
       };

@@ -1,3 +1,4 @@
+import "./components/ViewControls/ViewControls.css";
 import { PanelMetricsProvider } from "./state/PanelMetrics";
 import PanelSlot, { PanelSlotProvider, GraphPanelHost } from "./components/GraphPanel/PanelSlot";
 import { GraphPanelProvider, useGraphPanel } from "./state/GraphPanel";
@@ -6,7 +7,7 @@ import { Suspense, lazy, useLayoutEffect, useMemo } from "react";
 import { AppStateProvider, useAppState } from "./state/AppState";
 import { useDataset } from "./hooks/useDataset";
 import { peopleForScope, universityCountryMap } from "./lib/institutions";
-import { patentHolders, patentSummary } from "./lib/patentFilter";
+import { patentHolders, patentSummary, supportsPatentFilter } from "./lib/patentFilter";
 import { filterByTimeWindow, paperCountsForWindow } from "./lib/people";
 import Rail from "./components/Rail/Rail";
 import Colophon from "./components/Colophon/Colophon";
@@ -35,6 +36,7 @@ function AppInner() {
   const { minimized } = useGraphPanel();
   const { dataset, paperCounts, patentLinks, collaborations, loading, error } = useDataset();
   const { state, dispatch, restoreSeq } = useAppState();
+  const explorerPerson = dataset?.people.find(person => person.id === state.explorerPersonId);
   useLayoutEffect(() => {
     const update = () => document.documentElement.style.setProperty("--geographic-panel-top", `${geographicPanelTop(window.innerWidth, window.innerHeight)}px`);
     update();
@@ -53,17 +55,17 @@ function AppInner() {
   }, [dataset, windowedPeople, state.scope, universityCountries]);
 
   const visiblePeople = useMemo(() => filterByTimeWindow(scopedPeople, state.timeWindow), [scopedPeople, state.timeWindow]);
-  const shownPatents = useMemo(() => state.patentsOnly
-    && (state.mapMode === "cartesian" || state.mapMode === "domains")
-      ? patentSummary(patentHolders(visiblePeople,state.mapMode)) : null,
-    [visiblePeople,state.patentsOnly,state.mapMode]);
+  const patentFilterActive = state.patentsOnly && supportsPatentFilter(state.mapMode);
+  const selectedPeople = useMemo(() => patentFilterActive ? patentHolders(visiblePeople, state.mapMode) : visiblePeople,
+    [visiblePeople, patentFilterActive, state.mapMode]);
+  const shownPatents = useMemo(() => patentFilterActive ? patentSummary(selectedPeople) : null,
+    [selectedPeople, patentFilterActive]);
 
   const timeFilteredPeople = useMemo(
     () => (dataset ? filterByTimeWindow(windowedPeople, state.timeWindow) : []),
     [dataset, windowedPeople, state.timeWindow],
   );
 
-  const patentFilterActive = state.patentsOnly && (state.mapMode === "cartesian" || state.mapMode === "domains");
   const metricPeople = useMemo(() => patentFilterActive ? patentHolders(timeFilteredPeople,state.mapMode) : timeFilteredPeople,
     [timeFilteredPeople,patentFilterActive,state.mapMode]);
 
@@ -105,20 +107,21 @@ function AppInner() {
     <DetailContext.Provider value={detailData}>
     <AlicePeopleContext.Provider value={knownPersonIds}>
     <BeforeAliceNavigation.Provider value={() => saveListHistory({ app: state })}>
-    <div className="app-root" data-panel-minimized={minimized} data-view={state.mapMode}>
+    <div className="app-root" data-panel-minimized={minimized} data-view={state.mapMode} data-detail-open={!!explorerPerson}>
+      <div className="base-surface" inert={!!explorerPerson} aria-hidden={explorerPerson ? true : undefined}>
       {state.mapMode === "taxonomy" ? (
         <TaxonomyView
-          paperCounts={windowedPaperCounts}
+          paperCounts={patentFilterActive ? null : windowedPaperCounts}
           patentLinks={patentLinks}
           collaborations={collaborations}
           knownPersonIds={knownPersonIds}
         />
       ) : state.mapMode === "geo" ? (
-        <GeoView people={timeFilteredPeople} paperCounts={windowedPaperCounts} />
+        <GeoView people={metricPeople} paperCounts={patentFilterActive ? null : windowedPaperCounts} />
       ) : state.mapMode === "list" ? (
         <PanelSlot viewKey="list" className="graph-list-panel glass-panel researcher-study" ariaLabel="Researcher list"
           contentSelector=".study-table-overlay" enabled={false} scope={state.scope} depth={0}>
-          <TableView key={restoreSeq} people={visiblePeople} collaborations={collaborations} />
+          <TableView key={restoreSeq} people={selectedPeople} collaborations={collaborations} />
         </PanelSlot>
       ) : (
         <ScatterView
@@ -135,6 +138,7 @@ function AppInner() {
       <Rail people={dataset.people} />
       <Colophon people={dataset.people} paperCounts={paperCounts} shownPatents={shownPatents} />
 
+      </div>
       {state.explorerPersonId &&
         (() => {
           const person = dataset.people.find((p) => p.id === state.explorerPersonId);

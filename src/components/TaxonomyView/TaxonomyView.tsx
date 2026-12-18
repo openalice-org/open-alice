@@ -19,6 +19,7 @@ import { useTaxonomyDataset } from "../../hooks/useTaxonomyDataset";
 import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../types";
 import { fmtInt } from "../../lib/format";
 import { filterByTimeWindow } from "../../lib/people";
+import { patentHolders } from "../../lib/patentFilter";
 import { countryOfScope, labelForScope, NORDICS_SCOPE } from "../../lib/institutions";
 import { studyInstitutionName } from "../../lib/studyInstitutionName";
 import {
@@ -209,7 +210,11 @@ export default function TaxonomyView({
     setLayoutMoving(duration > 0);
     const timer = window.setTimeout(() => setLayoutMoving(false), duration);
     return () => window.clearTimeout(timer);
-  }, [state.scope, state.timeWindow]);
+  }, [state.scope, state.timeWindow, state.patentsOnly]);
+  useLayoutEffect(() => {
+    setAreaPin(null);
+    stopReading();
+  }, [state.patentsOnly]);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -334,10 +339,10 @@ export default function TaxonomyView({
         ? data.people.filter((p) => TAX_UNIS.has(p.university))
         : data.people.filter((p) => p.university === state.scope);
   }, [data, wheelCountry, state.scope]);
-  // Those active in the selected period.
+  // Apply the same researcher selection as the other views, then the period.
   const scopedPeople = useMemo<TaxPerson[]>(
-    () => filterByTimeWindow(basePeople, state.timeWindow) as TaxPerson[],
-    [basePeople, state.timeWindow],
+    () => filterByTimeWindow(state.patentsOnly ? patentHolders(basePeople, "taxonomy") : basePeople, state.timeWindow) as TaxPerson[],
+    [basePeople, state.timeWindow, state.patentsOnly],
   );
   const activeIds = useMemo(() => new Set(scopedPeople.map((p) => p.id)), [scopedPeople]);
   // Left to right: a column for the name cards, the wheel, a small gap and the
@@ -791,7 +796,8 @@ export default function TaxonomyView({
         [...uniTotals.keys()].map((uni) => TAX_UNI_COUNTRY.get(uni)).filter((cc): cc is string => !!cc),
       );
       return [...countries].map((cc) => {
-        const papers = paperCounts?.by_country?.[cc] ?? null;
+        const papers = paperCounts?.by_country?.[cc] ?? [...uniTotals.entries()]
+          .reduce((total, [uni, counts]) => total + (TAX_UNI_COUNTRY.get(uni) === cc ? counts.papers : 0), 0);
         return {
           id: `country:${cc}`,
           label: labelForScope(`country:${cc}`),
@@ -1052,7 +1058,7 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <PanelSlot viewKey={state.mapMode} className="tax-roster glass-panel" contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
+        <PanelSlot viewKey={state.mapMode} populationKey={String(state.patentsOnly)} className="tax-roster glass-panel" contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
           style={{ width: PANEL_WIDTH }}>
           <div className="tax-roster-body">
             <div className="tax-roster-context">
@@ -1074,7 +1080,7 @@ export default function TaxonomyView({
                 <option value="name">A–Z</option>
                 {isCountryWheel && <option value="people">People</option>}
                 <option value="papers">Papers</option>
-                <option value="citations">Citations</option>
+                <option value="citations">Citations</option><option value="patents">Patents</option>
               </select>
             </div>
             <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>

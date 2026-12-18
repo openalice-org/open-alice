@@ -252,7 +252,9 @@ export default class AnimatedScopePanel extends Component<Props, Record<string, 
     return <div ref={node => { this.panel.current = node; if (this.props.panelRef) this.props.panelRef.current = node; }}
       className={this.props.className} style={this.props.style} aria-label={this.props.ariaLabel}
       role={this.props.ariaLabel ? "complementary" : undefined}
-      aria-busy={this.props.waiting || undefined} inert={this.props.waiting || undefined}
+      aria-busy={this.props.waiting || undefined}
+      aria-hidden={this.props.viewKey !== "list" && !this.props.enabled ? true : undefined}
+      inert={this.props.waiting || (this.props.viewKey !== "list" && !this.props.enabled) || undefined}
       data-simple={this.props.simple ? "" : undefined}
       data-country-panel={this.props.scope.startsWith("country:") || undefined}
       data-panel-open={this.props.enabled || undefined}
