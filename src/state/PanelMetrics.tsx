@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { aggregateGeo } from "../lib/geoAggregate";
 import type { PaperCounts, Person, TimeWindow } from "../types";
 
-type Metrics = { people: number; papers: number; citations: number };
+type Metrics = { people: number; papers: number; citations: number; patents: number };
 const PanelMetricsContext = createContext(new Map<string, Metrics>());
 
 /** Every graphical roster reads the same windowed population and metric definitions. */

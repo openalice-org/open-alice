@@ -1,3 +1,4 @@
+import { ControlIcon } from "../../ViewControls/ControlIcon";
 import { useEffect, useRef, useState } from "react";
 import type { CubeMode } from "../PaperCube/PaperCube";
 import "./ExplorerControls.css";
@@ -34,7 +35,7 @@ export default function ExplorerControls(p: Props) {
       setOpen(false); button.current?.focus();
     }
   }}>
-    <button ref={button} className="study-pe-settings-button rail-btn glass-panel" aria-label="View settings" aria-expanded={open} aria-controls="study-pe-settings-panel" onClick={() => setOpen(!open)}><i className="ph-light ph-gear" /></button>
+    <button ref={button} className="study-pe-settings-button rail-btn" aria-label="View settings" aria-expanded={open} aria-controls="study-pe-settings-panel" onClick={() => setOpen(!open)}><ControlIcon level="detail" /></button>
     <div id="study-pe-settings-panel" className={`study-pe-settings-panel${open ? " is-open" : ""}`} inert={!open}>
       <label className="study-pe-settings-check"><input type="checkbox" aria-describedby={p.colourByDomain ? "pe-domain-legend" : undefined} checked={p.colourByDomain} onChange={e => p.onColourByDomain(e.target.checked)} />Colour by domain</label>
       <div className="study-pe-trajectory-setting">

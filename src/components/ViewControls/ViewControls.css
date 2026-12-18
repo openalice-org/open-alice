@@ -1,0 +1,84 @@
+.context-control-icon {display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:22px;line-height:1;}
+.context-control {border:0;background:transparent;padding:0;cursor:pointer;}
+.context-control:focus-visible {outline:2px solid var(--thinker);outline-offset:3px;}
+.app-root[data-panel-minimized="true"] :is(.tax-roster,.geo-aid-panel,.scatter-panel) {visibility:hidden;opacity:0;pointer-events:none;}
+.app-root[data-detail-open="true"] :is(.rail-right,.rail-left-stack) {visibility:hidden;pointer-events:none;}
+.app-root .base-surface {display:contents;}
+/* Separate caption and axis-label rows at short window heights. */
+.app-root .scatter-view .pole-bottom {bottom:94px;}
+@media (max-width:760px) {
+  .app-root :is(.tax-roster,.geo-aid-panel,.scatter-panel) {right:20px;max-width:calc(100vw - 40px);}
+  .app-root .config-popover {max-width:calc(100vw - 100px);}
+}
+
+/* A soft clearing lets data marks fade beneath the controls without a hard cutout. */
+.app-root .panel-rail.rail-right.glass-panel {
+  /* Align the visible glyph with the left control's top at 24px. */
+  top:6px;
+  background:transparent;border-color:transparent;box-shadow:none;isolation:isolate;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.app-root .rail-right::before {
+  content:"";position:absolute;inset:-18px;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at center,
+    var(--paper) 0%, var(--paper) 24%,
+    color-mix(in srgb,var(--paper) 90%,transparent) 38%,
+    color-mix(in srgb,var(--paper) 45%,transparent) 60%,
+    transparent 75%);
+}
+.app-root .rail-right:has(> .panel-return-eye)::before {bottom:-22px;}
+.app-root .context-control:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background:transparent;color:var(--ink);
+}
+
+/* Separate changes to the population from changes to the view's furniture. */
+.config-buttons.config-popover:has(.config-section) {
+  flex-direction:column;align-items:stretch;gap:4px;padding:6px 10px;
+}
+.config-buttons.config-popover:has(.config-section)::after {
+  content:"";position:absolute;right:-4px;top:20px;width:9px;height:9px;
+  transform:translateY(-50%) rotate(45deg);background:var(--glass);
+  border-top:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
+  pointer-events:none;
+}
+.config-popover .config-section {border:0;margin:0;padding:0;min-width:0;}
+.config-popover .config-section + .config-section {
+  margin:0;padding:6px 0 0;border-top:1px solid var(--line-soft);
+}
+.config-popover .config-selection {font-family:var(--serif);font-size:15px;}
+/* A direct return for a hidden panel, aligned beneath the view control. */
+.app-root .panel-return-eye {
+  position:absolute;top:calc(100% - 20px);left:50%;transform:translateX(-50%);
+  width:40px;height:24px;
+  --eye-duration:360ms;
+  border:0;background:transparent;padding:0;cursor:pointer;font-size:20px;
+}
+.app-root .panel-return-eye:is(:hover,:focus-visible) {color:var(--ink);background:transparent;}
+.panel-return-eye > i {
+  position:absolute;display:block;line-height:1;
+  transform-origin:50% 60%;
+  transition:transform var(--eye-duration) cubic-bezier(.4,0,.2,1),
+    opacity var(--eye-duration) cubic-bezier(.4,0,.2,1);
+}
+.panel-return-eye > .ph-eye {opacity:0;transform:scaleY(.08);}
+.panel-return-eye > .ph-eye-closed {opacity:1;transform:scaleY(1);}
+.panel-return-eye:is(:hover,:focus-visible) > .ph-eye-closed {opacity:0;transform:scaleY(.08);}
+.panel-return-eye:is(:hover,:focus-visible) > .ph-eye {opacity:1;transform:scaleY(1);}
+.app-root .panel-return-eye:focus-visible {outline:2px solid var(--thinker);outline-offset:2px;}
+
+.app-root .rail-right .context-control-icon {
+  transition:opacity 360ms cubic-bezier(.4,0,.2,1),transform 240ms cubic-bezier(.4,0,.2,1);
+}
+.app-root .context-control:not(:disabled):is(:hover,:focus-visible) .context-control-icon {
+  transform:rotate(25deg);
+}
+.app-root .rail-right:has(> .panel-return-eye:is(:hover,:focus-visible)) .context-control-icon {
+  opacity:.22;
+}
+@media (prefers-reduced-motion:reduce) {
+  .app-root .rail-right .context-control-icon,
+  .panel-return-eye > i {transition:none;}
+  .app-root .context-control:not(:disabled):is(:hover,:focus-visible) .context-control-icon {transform:none;}
+}
+
+.app-root .context-control:disabled {color:var(--ink-faint);cursor:default;}

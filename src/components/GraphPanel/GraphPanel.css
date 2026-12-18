@@ -2,18 +2,6 @@
 .graph-panel-toggle svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;}
 .graph-panel-toggle:is(:hover,:focus-visible) {background:var(--line-soft);color:var(--ink-dim);}
 .graph-panel-toggle:focus-visible {outline:2px solid var(--thinker);outline-offset:3px;}
-/* Keep the original panel and heading; fold only its contents. */
-.app-root[data-panel-minimized="true"] :is(.tax-roster,.geo-aid-panel,.scatter-panel) {height:auto;min-height:0;}
-.app-root[data-panel-minimized="true"] .tax-roster-body > :not(.tax-roster-context),
-.app-root[data-panel-minimized="true"] .graph-panel-outgoing,
-.app-root[data-panel-minimized="true"] .tax-roster-parent,
-.app-root[data-panel-minimized="true"] .aid-panel-body > :not(.aid-heading),
-.app-root[data-panel-minimized="true"] .aid-heading .aid-sub,
-.app-root[data-panel-minimized="true"] .scatter-panel > :not(.scatter-panel-heading):not(.graph-panel-toggle) {display:none;}
-.app-root[data-panel-minimized="true"] :is(.tax-roster-context,.scatter-panel-heading) {border-bottom:0;padding-bottom:0;}
-.app-root[data-panel-minimized="true"] .aid-panel-body {gap:0;padding:14px;}
-.app-root[data-panel-minimized="true"] .aid-head {font:500 24px/1.1 var(--serif);margin:0;}
-.app-root[data-panel-minimized="true"] .aid-period {display:none;}
 .scatter-panel {position:fixed;right:64px;top:var(--geographic-panel-top,106px);width:260px;max-height:calc(100dvh - var(--geographic-panel-top,106px) - 100px);border-radius:12px;padding:14px;display:flex;flex-direction:column;z-index:20;box-sizing:border-box;}
 .scatter-panel-parent {height:24px;flex:none;}
 .scatter-panel-parent button {border:0;background:none;color:var(--ink-faint);padding:0;font:inherit;font-size:11px;cursor:pointer;}
@@ -31,12 +19,9 @@
 
 .aid-heading > div {min-width:0;flex:1;}
 
-/* Dock the folded title directly below the contextual settings control. */
-.app-root[data-panel-minimized="true"] :is(.tax-roster,.geo-aid-panel,.scatter-panel) {top:88px;transform:translateX(40px);max-width:calc(100vw - 48px);}
 
 /* Reserve the corner for panel chrome, including long folded headings. */
 :is(.tax-roster-parent,.scatter-panel-parent,.aid-parent) {padding-right:22px;}
-.app-root[data-panel-minimized="true"] :is(.tax-roster-heading,.scatter-panel-heading,.aid-heading) {padding-right:20px;}
 @media (prefers-reduced-motion:reduce) {.graph-panel-toggle {transition:none;}}
 
 :is(.tax-roster-back,.aid-back,.scatter-panel-parent button):is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px;}
@@ -85,7 +70,6 @@
 .app-root .aid-rank-row .value {font:inherit;color:var(--ink-faint);}
 .app-root .aid-rank-row:is(:hover,:focus-visible,.inspecting) {background:var(--line-soft);}
 .app-root .aid-rank-row:is(:hover,:focus-visible) .tax-row-enter {opacity:1;transform:none;}
-.app-root[data-panel-minimized="true"] .aid-heading {border:0;padding-bottom:0;}
 
 .app-root .geo-aid-panel .aid-pie-svg {height:94px;}
 
@@ -95,7 +79,6 @@
 .app-root :is(.scatter-panel-heading h2,.aid-heading h2) {width:100%;min-width:0;}
 /* Parent navigation lives in the scope picker. Keep only the corner control's clearance. */
 .app-root :is(.tax-roster-context,.scatter-panel-heading,.aid-heading) {padding-top:18px;}
-.app-root[data-panel-minimized="true"] :is(.tax-roster-context,.scatter-panel-heading,.aid-heading) {padding-top:0;}
 
 .app-root [data-folding] {overflow:hidden;max-height:none !important;}
 .app-root .panel-fold-ghost {display:block !important;overflow:hidden;}

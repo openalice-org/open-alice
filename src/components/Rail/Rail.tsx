@@ -1,3 +1,5 @@
+import { supportsPatentFilter } from "../../lib/patentFilter";
+import { ControlIcon } from "../ViewControls/ControlIcon";
 import { useGraphPanel } from "../../state/GraphPanel";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -65,7 +67,8 @@ interface RailProps {
 
 export default function Rail({ people }: RailProps) {
   const { state, dispatch } = useAppState();
-  const { labels } = useGraphPanel();
+  const { labels, minimized, setMinimized } = useGraphPanel();
+  const detailOpen = people.some(person => person.id === state.explorerPersonId);
   const [openMenu, setOpenMenu] = useState<"view" | "config" | null>(null);
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
 
@@ -90,9 +93,17 @@ export default function Rail({ people }: RailProps) {
     return () => document.removeEventListener("click", onDocClick);
   }, []);
 
+  const menuContext = `${state.mapMode}:${state.scope}:${state.explorerPersonId ?? ""}`;
+  const [previousMenuContext, setPreviousMenuContext] = useState(menuContext);
+  if (menuContext !== previousMenuContext) {
+    setPreviousMenuContext(menuContext);
+    setOpenMenu(null);
+  }
+
   // Disciplines has its own contextual label toggle.
-  const onScatterView = state.mapMode === "cartesian" || state.mapMode === "domains";
-  const configLocked = !onScatterView && state.mapMode !== "taxonomy";
+  const hasPatentFilter = supportsPatentFilter(state.mapMode);
+  const displayOptions = (state.mapMode === "taxonomy" && labels?.available) || (state.mapMode === "domains" && !isGeoScope(state.scope));
+  const hasConfigOptions = hasPatentFilter || displayOptions;
 
   const viewLabel = VIEWS.find((v) => v.key === state.mapMode)?.label ?? "";
 
@@ -100,7 +111,7 @@ export default function Rail({ people }: RailProps) {
     <>
       <div className="rail-left-stack">
       <div className="panel panel-rail rail-left glass-panel" ref={rootRef}>
-        <div className="rail-row lens" title="View" ref={viewRowRef}>
+        <div className="rail-row lens" ref={viewRowRef}>
           <span className="mode">{viewLabel}</span>
           <div
             className="rail-btn"
@@ -111,7 +122,7 @@ export default function Rail({ people }: RailProps) {
           >
             <i className="ph-light ph-eyeglasses" />
           </div>
-          {openMenu === "view" && (
+          {openMenu === "view" && !detailOpen && (
             <Popout anchorRef={viewRowRef} side="right" align="top" className="menu view-icon-menu">
               {VIEWS.map((v) => {
                 const allowed = viewAllowed(v.key, state.scope);
@@ -141,40 +152,48 @@ export default function Rail({ people }: RailProps) {
       </div>
 
       <div className="panel panel-rail rail-right glass-panel">
-        <div className={"rail-row config" + (configLocked ? " locked" : "")} title="Config" ref={configRowRef}>
-          {openMenu === "config" && !configLocked && (
-            <Popout anchorRef={configRowRef} side="left" align={onScatterView ? "top" : "center"} className={"config-buttons" + (onScatterView ? " config-popover" : "")}>
-              {state.mapMode === "taxonomy" && <button type="button"
-                className={"config-btn" + (labels?.visible ? " active" : "")}
-                disabled={!labels?.available} aria-pressed={labels?.visible ?? false}
-                onClick={() => labels?.toggle()}>
-                {labels?.visible ? "Hide labels" : "Show labels"}
-              </button>}
-
-              {state.mapMode === "domains" && !isGeoScope(state.scope) && (
-                <label className="config-filter">
-                  <input type="checkbox" checked={state.aggMode === "clusters"}
-                    onChange={event => dispatch({type:"SET_AGG",mode:event.target.checked ? "clusters" : "none"})} />
-                  <span>Group by primary domain</span>
+        <div className="rail-row config" ref={configRowRef}>
+          {openMenu === "config" && hasConfigOptions && !detailOpen && (
+            <Popout anchorRef={configRowRef} side="left" align="top" className="config-buttons config-popover">
+              {hasPatentFilter && <fieldset className="config-section" aria-label="Selection">
+                <label className="config-filter config-selection">
+                  <input type="checkbox" checked={!!state.patentsOnly}
+                    onChange={event => dispatch({type:"SET_PATENTS_ONLY",enabled:event.target.checked})} />
+                  <span>Patent holders</span>
                 </label>
-              )}
-              {onScatterView && <label className="config-filter">
-                <input type="checkbox" checked={!!state.patentsOnly}
-                  onChange={event => dispatch({type:"SET_PATENTS_ONLY",enabled:event.target.checked})} />
-                <span>Patent holders</span>
-              </label>}
+              </fieldset>}
+              {displayOptions && <fieldset className="config-section" aria-label="Display">
+                {state.mapMode === "taxonomy" && labels?.available &&
+                  <label className="config-filter">
+                    <input type="checkbox" checked={labels.visible}
+                      onChange={() => labels.toggle()} />
+                    <span>Labels</span>
+                  </label>}
+                {state.mapMode === "domains" && !isGeoScope(state.scope) && (
+                  <label className="config-filter">
+                    <input type="checkbox" checked={state.aggMode === "clusters"}
+                      onChange={event => dispatch({type:"SET_AGG",mode:event.target.checked ? "clusters" : "none"})} />
+                    <span>Group by primary domain</span>
+                  </label>
+                )}
+              </fieldset>}
             </Popout>
           )}
-          <div
-            className="rail-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenMenu(openMenu === "config" ? null : "config");
-            }}
-          >
-            <i className="ph-light ph-gear" />
-          </div>
+          <button type="button" className="rail-btn context-control" aria-label="View options" disabled={!hasConfigOptions}
+            aria-expanded={!!hasConfigOptions && openMenu === "config"} onKeyDown={event => { if (event.key === "Escape") setOpenMenu(null); }}
+            onClick={(event) => { event.stopPropagation(); setOpenMenu(openMenu === "config" ? null : "config"); }}>
+            <ControlIcon level="base" />
+          </button>
         </div>
+        {minimized && state.mapMode !== "list" && !detailOpen && <button type="button"
+          className="rail-btn panel-return-eye" aria-label="Show information panel"
+          onClick={() => {
+            setMinimized(false);
+            requestAnimationFrame(() => configRowRef.current?.querySelector<HTMLButtonElement>(".context-control")?.focus({preventScroll:true}));
+          }}>
+          <i className="ph-light ph-eye-closed" aria-hidden="true" />
+          <i className="ph-light ph-eye" aria-hidden="true" />
+        </button>}
       </div>
     </>
   );

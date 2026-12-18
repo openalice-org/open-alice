@@ -1,22 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import { useAppState } from "./AppState";
 import { isGeoScope } from "../lib/institutions";
-
 const selector = ".app-root :is(.tax-roster,.geo-aid-panel,.scatter-panel)";
 export function usePanelMinimization() {
   const {state} = useAppState();
   const [minimized,setValue] = useState(false);
   const current = useRef(minimized);
-  const before = useRef<{rect:DOMRect;ghost:HTMLElement | null} | null>(null);
-  const running = useRef<Animation[]>([]);
-  const ghostNode = useRef<HTMLElement | null>(null);
+  const changed = useRef(false);
+  const running = useRef<Animation | null>(null);
+  const lastTarget = useRef<DOMRect | null>(null);
   const setMinimized = useCallback((action:SetStateAction<boolean>) => {
     const next = typeof action === "function" ? action(current.current) : action;
     if (next === current.current) return;
-    const panel = document.querySelector<HTMLElement>(selector);
-    before.current = panel ? {rect:panel.getBoundingClientRect(),ghost:next ? panel.cloneNode(true) as HTMLElement : null} : null;
-    running.current.forEach(animation=>animation.cancel());
-    ghostNode.current?.remove();
+    running.current?.cancel();
+    changed.current = true;
     current.current = next;
     setValue(next);
   },[]);
@@ -28,42 +25,35 @@ export function usePanelMinimization() {
     previousEntry.current = foldOnEntry;
   },[foldOnEntry,setMinimized]);
   useLayoutEffect(() => {
-    const from = before.current;
-    before.current = null;
+    if (!changed.current) return;
+    changed.current = false;
     const panel = document.querySelector<HTMLElement>(selector);
-    if (!panel || !from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // A view change may still be animating the same frame. Capture was
-    // taken before cancellation; measure the actual folded destination now.
-    panel.getAnimations().forEach(animation=>animation.cancel());
-    panel.style.height="";
-    const to = panel.getBoundingClientRect();
-    panel.dataset.folding = "true";
-    const animation = panel.animate([
-      {translate:`${from.rect.left-to.left}px ${from.rect.top-to.top}px`,height:`${from.rect.height}px`},
-      {translate:"0 0",height:`${to.height}px`},
-    ],{duration:520,easing:"cubic-bezier(.4,0,.2,1)"});
-    running.current = [animation];
-    if (from.ghost) {
-      const ghost = from.ghost;
-      ghost.className = "panel-fold-ghost";
-      ghost.inert = true;
-      ghost.setAttribute("aria-hidden","true");
-      ghost.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
-      // Only carry the outgoing body; the real heading remains crisp while moving.
-      ghost.querySelectorAll(".scatter-panel-heading,.tax-roster-context,.aid-heading,.graph-panel-toggle").forEach(node=>(node as HTMLElement).style.visibility="hidden");
-      Object.assign(ghost.style,{position:"absolute",inset:"0 auto auto 0",width:`${from.rect.width}px`,height:`${from.rect.height}px`,padding:"14px",boxSizing:"border-box",pointerEvents:"none"});
-      panel.appendChild(ghost);
-      ghostNode.current = ghost;
-      running.current.push(ghost.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"}));
-    }
-    void animation.finished.then(() => {
-      if (!running.current.includes(animation)) return;
-      running.current.forEach(item=>item.cancel());
-      running.current=[];
-      ghostNode.current?.remove(); ghostNode.current=null;
-      delete panel.dataset.folding;
-    }).catch(()=>{});
+    const control = document.querySelector<HTMLElement>(".context-control, .panel-return-eye");
+    const target = control?.getBoundingClientRect() ?? lastTarget.current;
+    if (!panel || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    lastTarget.current = target;
+    const rect=panel.getBoundingClientRect();
+    const dx=target.x+target.width/2-(rect.x+rect.width/2);
+    const dy=target.y+target.height/2-(rect.y+rect.height/2);
+    const base = getComputedStyle(panel).transform;
+    const transform = (x:number,y:number,sx:number,sy:number) =>
+      `${base === "none" ? "" : base} translate(${x}px,${y}px) scale(${sx},${sy})`;
+    // First draw the top of the panel into a neck, then pull the body into it.
+    // Keep the content visible until it reaches the control rather than fading early.
+    const closing: Keyframe[] = [
+      {offset:0,transform:transform(0,0,1,1),clipPath:"polygon(0% 0%,100% 0%,100% 100%,0% 100%)",opacity:1},
+      {offset:.32,transform:transform(dx*.22,dy*.22,.78,.96),clipPath:"polygon(34% 0%,66% 0%,100% 100%,0% 100%)",opacity:1},
+      {offset:.68,transform:transform(dx*.72,dy*.65,.22,.62),clipPath:"polygon(36% 0%,64% 0%,94% 100%,6% 100%)",opacity:1},
+      {offset:.9,transform:transform(dx*.97,dy*.93,.055,.18),clipPath:"polygon(25% 0%,75% 0%,90% 100%,10% 100%)",opacity:.95},
+      {offset:1,transform:transform(dx,dy,.012,.012),clipPath:"polygon(0% 0%,100% 0%,100% 100%,0% 100%)",opacity:0},
+    ];
+    const frames = minimized ? closing : [...closing].reverse().map(frame => ({...frame,offset:1-Number(frame.offset)}));
+    const animation=panel.animate(frames.map(frame => ({...frame,visibility:"visible"})),{
+      duration:minimized ? 580 : 640,easing:"cubic-bezier(.4,0,.2,1)",
+    });
+    running.current=animation;
+    void animation.finished.then(()=>{if(running.current===animation) {animation.cancel();running.current=null;}}).catch(()=>{});
   },[minimized]);
-  useEffect(()=>()=>{running.current.forEach(animation=>animation.cancel());ghostNode.current?.remove();},[]);
+  useEffect(()=>()=>{running.current?.cancel();},[]);
   return {minimized,setMinimized};
 }
