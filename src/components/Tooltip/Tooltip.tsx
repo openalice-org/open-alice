@@ -1,3 +1,5 @@
+import { shardNames } from "../../fields/mockShards";
+import { SharedLink, DomainBreakdown } from "../../state/Shards";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Collaborations, Person, PatentLinks } from "../../types";
 import PatentsDialog from "../PatentsDialog/PatentsDialog";
@@ -144,6 +146,13 @@ export default function Tooltip({
           </button>
         )}
       </div>
+      {pinned && <SharedLink person={person}/>}
+      {person.shardProfile ? <>
+        <div className="shard-context">{shardNames[person.shardProfile.shard]}</div>
+        <DomainBreakdown person={person}/>
+        <div className="row"><span>Papers in corpus</span><b>{person.quantum_papers}</b></div>
+        <div className="row"><span>Corpus h-index</span><b>{hIndex}</b></div>
+      </> : <>
       {researchProfile}
       {researchProfile && (
         <div className="row">
@@ -205,6 +214,7 @@ export default function Tooltip({
           )}
         </div>
       )}
+      </>}
       <button
         className="tip-details-btn"
         type="button"
@@ -212,7 +222,7 @@ export default function Tooltip({
       >
         See details
       </button>
-      <div className="tip-sources">
+      {!person.shardProfile && <div className="tip-sources">
         {person.id && (
           <a
             className="tip-source"
@@ -236,7 +246,7 @@ export default function Tooltip({
             <img src={epoLogo} alt="" />
           </button>
         )}
-      </div>
+      </div>}
       {patentsOpen && (
         <PatentsDialog
           person={person}

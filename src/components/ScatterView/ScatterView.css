@@ -135,6 +135,15 @@
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
+.cluster-captions {
+  fill: var(--ink-faint);
+  font-family: var(--serif);
+  letter-spacing: .08em;
+  pointer-events: none;
+  transition: opacity 450ms ease;
+}
+[data-domain-grouped="true"] .cluster-captions {opacity:0;}
+.cluster-dots-exit .point {pointer-events:none !important;}
 
 /* ---------- Boxplot aggregation (Cartesian) ---------- */
 /* box anatomy: Q1-Q3 rect, median line, 1.5xIQR whiskers + caps, outlier
@@ -309,5 +318,5 @@
 .pole-tri {transition:left 450ms cubic-bezier(.4,0,.2,1),top 450ms cubic-bezier(.4,0,.2,1);}
 .pole-group {color:var(--ink-dim);background:var(--paper);padding:3px 7px;border-radius:3px;}
 @media (prefers-reduced-motion:reduce) {
-  .domain-triangle,.pole-tri {transition:none;}
+  .domain-triangle,.pole-tri,.cluster-captions {transition:none;}
 }

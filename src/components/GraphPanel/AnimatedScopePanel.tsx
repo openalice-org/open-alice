@@ -32,22 +32,24 @@ export default class AnimatedScopePanel extends Component<Props, Record<string, 
   private viewScroll: number | null = null;
   private viewFrom: DOMRect | null = null;
   private viewAnimations: Animation[] = [];
-  private contextGhosts: HTMLElement[] = [];
-  private graphFrom: { rect: DOMRect; listTop: number; sortTop: number; extras: { node: HTMLElement; rect: DOMRect }[] } | null = null;
+  private graphFrom: { rect: DOMRect; listTop: number; sortTop: number } | null = null;
 
   private fitCountryPanel = () => {
     const panel = this.panel.current;
     if (!panel) return;
     panel.removeAttribute("data-country-overflow");
-    if (!this.props.enabled || !this.props.scope.startsWith("country:")) {
+    const fitGeo = this.props.viewKey === "geo";
+    if (!this.props.enabled || (!fitGeo && !this.props.scope.startsWith("country:"))) {
       panel.style.top = "";
       return;
     }
     // Keep every university visible where the viewport allows it. Lift a tall
     // country panel before falling back to scrolling on genuinely short screens.
-    if (panel.offsetHeight > window.innerHeight - 112) panel.dataset.countryOverflow = "true";
-    const anchor = parseFloat(getComputedStyle(panel).getPropertyValue("--geographic-panel-top")) || 106;
-    panel.style.top = `${Math.max(88, Math.min(anchor, window.innerHeight - panel.offsetHeight - 24))}px`;
+    const style = getComputedStyle(panel);
+    const bottom = parseFloat(style.getPropertyValue("--panel-bottom-space")) || 24;
+    if (panel.offsetHeight > window.innerHeight - 88 - bottom) panel.dataset.countryOverflow = "true";
+    const anchor = parseFloat(style.getPropertyValue("--geographic-panel-top")) || 106;
+    panel.style.top = `${Math.max(88, Math.min(anchor, window.innerHeight - panel.offsetHeight - bottom))}px`;
   };
 
   componentDidMount() {
@@ -58,8 +60,6 @@ export default class AnimatedScopePanel extends Component<Props, Record<string, 
   private stopViewMotion() {
     this.viewAnimations.forEach(animation => animation.cancel());
     this.viewAnimations = [];
-    this.contextGhosts.forEach(node => node.remove());
-    this.contextGhosts = [];
     if (this.panel.current) delete this.panel.current.dataset.viewTransition;
   }
 
@@ -104,19 +104,6 @@ export default class AnimatedScopePanel extends Component<Props, Record<string, 
     for (const [node, delta] of [[list, listDelta], [sort, sort ? from.sortTop - (sort.getBoundingClientRect().top - to.top) : 0]] as const) {
       if (node) this.viewAnimations.push(node.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], options));
     }
-    for (const extra of from.extras) {
-      const ghost = extra.node;
-      ghost.classList.add("graph-panel-context-exit");
-      ghost.inert = true;
-      ghost.setAttribute("aria-hidden", "true");
-      Object.assign(ghost.style, { position: "absolute", left: `${extra.rect.left - from.rect.left - 1}px`, top: `${extra.rect.top - from.rect.top - 1}px`, width: `${extra.rect.width}px`, height: `${extra.rect.height}px`, boxSizing: "border-box", pointerEvents: "none" });
-      panel.appendChild(ghost);
-      this.contextGhosts.push(ghost);
-      this.viewAnimations.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: "forwards" }));
-    }
-    for (const extra of panel.querySelectorAll<HTMLElement>(".aid-panel-body > .aid-comparison,.aid-panel-body > .aid-overview")) {
-      this.viewAnimations.push(extra.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 180, fill: "backwards" }));
-    }
     void frame.finished.then(() => {
       if (this.viewAnimations.includes(frame)) { this.stopViewMotion(); this.fitCountryPanel(); }
     }).catch(() => {});
@@ -132,7 +119,6 @@ export default class AnimatedScopePanel extends Component<Props, Record<string, 
           rect,
           listTop: (panel.querySelector(previous.contentSelector)?.getBoundingClientRect().top ?? rect.top) - rect.top,
           sortTop: (panel.querySelector(".aid-sort,.tax-roster-sort,.scatter-panel-sort")?.getBoundingClientRect().top ?? rect.top) - rect.top,
-          extras: [...panel.querySelectorAll<HTMLElement>(".aid-panel-body > .aid-comparison,.aid-panel-body > .aid-overview")].map(node => ({ node: node.cloneNode(true) as HTMLElement, rect: node.getBoundingClientRect() })),
         };
       }
       this.viewScroll = previous.scope === this.props.scope

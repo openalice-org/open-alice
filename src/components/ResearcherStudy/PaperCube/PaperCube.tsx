@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { simulatedDomains } from "../../../fields/mockShards";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { hasUmap, type PersonPaper } from "../../../lib/personPapers";
@@ -1497,7 +1498,8 @@ export default function PaperCube({
         icons.w[i] = r * ICON_HEIGHT * ICON_ASPECT;
         m4.makeScale(r * 1.1, 1, r * 1.1).setPosition(x, 0.015, z);
         shadow.setMatrixAt(i, m4);
-        col.setRGB(
+        if (p.mockDomain) col.set(simulatedDomains.find(d=>d.id===p.mockDomain)!.colour);
+        else col.setRGB(
           cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
           cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
           cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,
@@ -1650,7 +1652,8 @@ export default function PaperCube({
         icons.pos.set(pts[i], 3 * i);
         icons.h[i] = r * ICON_HEIGHT;
         icons.w[i] = r * ICON_HEIGHT * ICON_ASPECT;
-        col.setRGB(
+        if (p.mockDomain) col.set(simulatedDomains.find(d=>d.id===p.mockDomain)!.colour);
+        else col.setRGB(
           cA.r * p.sensing + cB.r * p.communication + cC.r * p.computing,
           cA.g * p.sensing + cB.g * p.communication + cC.g * p.computing,
           cA.b * p.sensing + cB.b * p.communication + cC.b * p.computing,

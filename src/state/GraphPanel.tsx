@@ -8,8 +8,8 @@ type LabelsControl = { visible: boolean; available: boolean; toggle: () => void 
 const GraphPanelContext = createContext<{
   minimized: boolean;
   setMinimized: Dispatch<SetStateAction<boolean>>;
-  groupSort: PanelSort;
-  setGroupSort: Dispatch<SetStateAction<PanelSort>>;
+  groupSort: PanelSort | null;
+  setGroupSort: Dispatch<SetStateAction<PanelSort | null>>;
   researcherSort: PanelSort;
   setResearcherSort: Dispatch<SetStateAction<PanelSort>>;
   comparisonMetric: Exclude<PanelSort, "name">;
@@ -21,7 +21,8 @@ const GraphPanelContext = createContext<{
 /** Panel preferences belong to the hierarchy, independently of the graphical lens. */
 export function GraphPanelProvider({ children }: { children: ReactNode }) {
   const {minimized,setMinimized} = usePanelMinimization();
-  const [groupSort, setGroupSort] = useState<PanelSort>("people");
+  // A fresh ranking counts people, but the menu has no explicit choice yet.
+  const [groupSort, setGroupSort] = useState<PanelSort | null>(null);
   const [researcherSort, setResearcherSort] = useState<PanelSort>("name");
   const [comparisonMetric, setComparisonMetric] = useState<Exclude<PanelSort, "name">>("people");
   const [labels, setLabels] = useState<LabelsControl | null>(null);
@@ -37,7 +38,8 @@ export function usePanelSort() {
   const { state } = useAppState();
   const panel = useGraphPanel();
   const grouped = isGeoScope(state.scope);
-  const sort = grouped ? panel.groupSort : panel.researcherSort;
+  const choice = grouped ? panel.groupSort : panel.researcherSort;
+  const sort = choice ?? "people";
   function setSort(next: PanelSort) {
     if (!grouped && next === "people") return;
     if (grouped) {
@@ -45,5 +47,5 @@ export function usePanelSort() {
       if (next !== "name") panel.setComparisonMetric(next);
     } else panel.setResearcherSort(next);
   }
-  return { sort, setSort, comparisonMetric: panel.comparisonMetric };
+  return { sort, choice, setSort, comparisonMetric: panel.comparisonMetric };
 }

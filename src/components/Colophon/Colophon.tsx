@@ -1,7 +1,9 @@
+import { shardIds, shardNames, type Shard } from "../../fields/mockShards";
 import { useScopeHover } from "../../state/ScopeHover";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppState } from "../../state/AppState";
-import type { Person, PaperCounts, TimeWindow } from "../../types";
+import type { Person, PaperCounts } from "../../types";
+import { TimeMenu, timeLabel, type CorpusYears } from "./TimeMenu";
 import {
   COUNTRY_LABELS,
   COUNTRY_ORDER,
@@ -9,26 +11,76 @@ import {
   institutionsByCountry,
   isGeoScope,
   labelForScope,
-  peopleForScope,
   universityCountryMap,
 } from "../../lib/institutions";
+import { metricUnit } from "../../lib/format";
 import { AnimatedNumber } from "../AnimatedNumber";
+import { ResearchPicker } from "./ResearchPath";
 import CountryFlag from "../GeoView/CountryFlag";
-import { filterByTimeWindow, paperCountsForWindow, timeWindowCutoff } from "../../lib/people";
+import { isYearRange, personPaperCountForWindow } from "../../lib/people";
 import "./Colophon.css";
 import ScopeLabel from "./ScopeLabel";
+import { LayerPicker, LayerReading } from "./LayerPicker";
+
+const OVERLAP_COLLAPSE_MS = 1000;
 
 interface ColophonProps {
+  overlapClearedOnEntry: boolean;
+  years: CorpusYears;
+  switchShard: (shard: Shard) => void;
   people: Person[];
-  paperCounts: PaperCounts | null;
-  shownPatents?: {people:number;patents:number} | null;
+  totals: ReactNode;
 }
 
-export default function Colophon({ people, paperCounts, shownPatents }: ColophonProps) {
+interface SelectionTotalsProps {
+  people: Person[];
+  counts: PaperCounts | null;
+  shownPatents: { people: number; patents: number } | null;
+}
+
+/** Comparing patents keeps all people. The patent holder filter narrows the population. */
+export function SelectionTotals({ people, counts, shownPatents }: SelectionTotalsProps) {
+  const { state: { scope, timeWindow, shard, patentsOnly } } = useAppState();
+  const paperCount = useMemo(() => {
+    if (shownPatents) return 0;
+    if (counts && isGeoScope(scope)) {
+      const distinct = scope === NORDICS_SCOPE ? counts.total : counts.by_country[scope.slice("country:".length)];
+      if (distinct != null) return distinct;
+    }
+    return people.reduce((sum, p) => sum + (personPaperCountForWindow(p, timeWindow) ?? 0), 0);
+  }, [people, counts, scope, timeWindow, shownPatents]);
+  const unit = shard === "quantum" && (!counts || !isGeoScope(scope)) ? "authorships" : "papers";
+  const duration = isYearRange(timeWindow) ? 180 : undefined;
+  return <div className="nums">
+    {shownPatents ? <>
+      <span title={patentsOnly ? "People with at least one patent recorded in Alice" : undefined}>
+        <AnimatedNumber duration={duration} value={shownPatents.people} /> {metricUnit(patentsOnly ? "patent holders" : "people", shownPatents.people)}
+      </span> · <span title="Patents across all years for the researchers in this selection. Shared patents may count more than once.">
+        <AnimatedNumber duration={duration} value={shownPatents.patents} /> {metricUnit("patents", shownPatents.patents)}
+      </span>
+    </> : <>
+      <span><AnimatedNumber duration={duration} value={people.length} /> {metricUnit("people", people.length)}</span> · <span><AnimatedNumber duration={duration} value={paperCount} /> {metricUnit(unit, paperCount)}</span>
+    </>}
+  </div>;
+}
+
+export default function Colophon({
+  people, totals, years, switchShard, overlapClearedOnEntry,
+}: ColophonProps) {
   const { state, dispatch } = useAppState();
   const { hoveredScope, hoverScope, clearHover } = useScopeHover();
-  const [open, setOpen] = useState(false);
-  const [timeOpen, setTimeOpen] = useState(false);
+  const [picker, setPicker] = useState<"shard" | "scope" | "time" | "layers" | "comparison" | "overlaps" | "overlaps-cleared" | null>(
+    overlapClearedOnEntry ? "overlaps-cleared" : null,
+  );
+  const open = picker === "scope";
+  const timeOpen = picker === "time";
+  const overlapsOpen = picker === "overlaps";
+  const overlapButton = useRef<HTMLButtonElement>(null);
+  const overlapTimer = useRef<number | undefined>(undefined);
+  const overlapEdited = useRef(false);
+  const otherShards = shardIds.filter(id => id !== state.shard);
+  const sharedNames = otherShards.filter(id => state.sharedWith.includes(id)).map(id => shardNames[id]);
+  const overlapLine = sharedNames.length ? `Also in ${sharedNames.join(" & ")}` : "";
   const rootRef = useRef<HTMLDivElement>(null);
 
   const byCountry = useMemo(() => institutionsByCountry(people), [people]);
@@ -46,73 +98,85 @@ export default function Colophon({ people, paperCounts, shownPatents }: Colophon
 
   useEffect(() => {
     function onDocClick() {
-      setOpen(false);
-      setTimeOpen(false);
+      setPicker(current => current === "overlaps-cleared" ? current : null);
       clearHover("picker");
     }
-    document.addEventListener("click", onDocClick);
-    return () => document.removeEventListener("click", onDocClick);
+    const outside = (e: Event) => {
+      // A click can still be bubbling from the previous shard's unmounted menu.
+      if (e.target instanceof Node && e.target.isConnected && !rootRef.current?.contains(e.target)) onDocClick();
+    };
+    document.addEventListener("pointerdown",outside,true);
+    const onKey = (e:KeyboardEvent) => {if (e.key==="Escape") onDocClick();};
+    document.addEventListener("keydown",onKey);
+    document.addEventListener("click", outside);
+    return () => { document.removeEventListener("pointerdown",outside,true); document.removeEventListener("keydown",onKey); document.removeEventListener("click", outside); };
   }, [clearHover]);
 
-  function openMenu() {
-    setTimeOpen(false);
-    setOpen(true);
+  useEffect(() => {
+    overlapEdited.current = false;
+    return () => window.clearTimeout(overlapTimer.current);
+  }, [overlapsOpen]);
+
+  // Only slide the tools if the overlap choices need more room than the caption.
+  const overflow = useRef(0);
+  useLayoutEffect(() => {
+    const tools = overlapButton.current?.parentElement;
+    const row = tools?.parentElement;
+    if (!tools || !row) return;
+    const extra = Math.max(0, tools.getBoundingClientRect().width - row.getBoundingClientRect().width);
+    const dx = overflow.current - extra;
+    overflow.current = extra;
+    if (!dx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const motions = Array.from(tools.querySelectorAll(".selection-tool"), tool => tool.animate([
+      { transform: `translateX(${dx}px)` }, { transform: "translateX(0)" },
+    ], { duration: 210, easing: "cubic-bezier(.4,0,.2,1)" }));
+    return () => motions.forEach(motion => motion.cancel());
+  }, [overlapsOpen, !!overlapLine]);
+
+  function changeOverlap(shard: Shard, enabled: boolean) {
+    window.clearTimeout(overlapTimer.current);
+    overlapEdited.current = true;
+    dispatch({ type: "SET_SHARED_ONLY", shard, enabled });
+  }
+
+  function clearOverlaps() {
+    for (const id of state.sharedWith) changeOverlap(id, false);
+    overlapButton.current?.focus({ preventScroll:true });
+    setPicker("overlaps-cleared");
+  }
+
+  function closeOverlaps() {
+    setPicker(current => current === "overlaps" && overlapEdited.current && !state.sharedWith.length
+      ? "overlaps-cleared" : null);
+  }
+
+  // Crossing from one checkbox to the other should never start a countdown.
+  function leaveOverlaps() {
+    if (!overlapsOpen || !overlapEdited.current) return;
+    window.clearTimeout(overlapTimer.current);
+    overlapTimer.current = window.setTimeout(() => {
+      const trigger = overlapButton.current;
+      if (trigger?.parentElement?.querySelector(":focus-visible")) return;
+      if (trigger?.parentElement?.contains(document.activeElement)) trigger.focus({ preventScroll:true });
+      closeOverlaps();
+    }, OVERLAP_COLLAPSE_MS);
   }
 
   function pick(scope: string) {
     clearHover("picker");
     dispatch({ type: "SET_SCOPE", scope });
-    setOpen(false);
+    setPicker(null);
   }
-
-  function openTimeMenu() {
-    setOpen(false);
-    setTimeOpen(true);
-  }
-
-  function pickTime(window: TimeWindow) {
-    dispatch({ type: "SET_TIME_WINDOW", window });
-    setTimeOpen(false);
-  }
-
-  // "All corpus" reads as "Since <oldest year>" — the earliest first_year
-  // across the WHOLE dataset (people is unscoped, the full corpus App.tsx
-  // passes in), not just the current scope, so the label doesn't shift as
-  // you change university/country. last5/last10 reuse the exact cutoff
-  // year filterByTimeWindow itself filters on, so the label never drifts
-  // out of sync with what's actually included.
-  const timeWindowLabels = useMemo<Record<TimeWindow, string>>(() => {
-    let oldestYear: number | null = null;
-    for (const p of people) {
-      if (p.first_year != null && (oldestYear == null || p.first_year < oldestYear)) oldestYear = p.first_year;
-    }
-    return {
-      all: oldestYear != null ? `Since ${oldestYear}` : "All corpus",
-      last5: `Since ${timeWindowCutoff("last5")}`,
-      last10: `Since ${timeWindowCutoff("last10")}`,
-    };
-  }, [people]);
-
-  const scopedPeople = useMemo(() => {
-    return filterByTimeWindow(peopleForScope(people, state.scope, uniCountry), state.timeWindow);
-  }, [people, state.scope, uniCountry, state.timeWindow]);
-
-  const paperCount = useMemo(() => {
-    // the distinct counts have to follow the time window too, or the papers figure stays at the all-time value
-    const counts = paperCountsForWindow(paperCounts, state.timeWindow);
-    if (isGeoScope(state.scope) && counts) {
-      if (state.scope === NORDICS_SCOPE) return counts.total;
-      const cc = state.scope.slice("country:".length);
-      const distinct = counts.by_country[cc];
-      if (distinct != null) return distinct;
-    }
-    return scopedPeople.reduce((sum, p) => sum + (p.quantum_papers || 0), 0);
-  }, [scopedPeople, paperCounts, state.scope, state.timeWindow]);
 
   return (
     <div className="colophon" ref={rootRef}>
         <div className="brand">
-          Quantum <span>/</span>{" "}
+          <ResearchPicker open={picker === "shard"} switchShard={switchShard} onOpen={show => {
+            setPicker(current => show ? "shard" : current === "shard" ? null : current);
+            clearHover("picker");
+          }} />
+          <div className="place-period">
+          <span aria-hidden="true">/</span>
           <div className="picker-anchor">
           <span
             className={"inst-pick" + (open ? " open" : "")}
@@ -125,8 +189,7 @@ export default function Colophon({ people, paperCounts, shownPatents }: Colophon
             onKeyDown={e => { if(e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => {
               e.stopPropagation();
-              if (open) setOpen(false);
-              else openMenu();
+              setPicker(open ? null : "scope");
             }}
           >
             <ScopeLabel label={labelForScope(state.scope)} />
@@ -134,7 +197,7 @@ export default function Colophon({ people, paperCounts, shownPatents }: Colophon
           {open && (
             <div className="inst-menu glass-panel scope-menu" role="navigation" aria-label="Choose scope"
               onClick={e=>e.stopPropagation()} onMouseLeave={()=>clearHover("picker")}
-              onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);clearHover("picker");}}}>
+              onKeyDown={e=>{if(e.key==="Escape"){setPicker(null);clearHover("picker");}}}>
               {state.scope.startsWith("country:") && (
                 <button type="button" className="inst-opt scope-option" onClick={()=>pick(NORDICS_SCOPE)}>
                   <span className="scope-parent-icon" aria-hidden="true">↑</span>
@@ -152,48 +215,83 @@ export default function Colophon({ people, paperCounts, shownPatents }: Colophon
             </div>
           )}
           </div>
-          <span> / </span>
+          <span aria-hidden="true">/</span>
           <div className="picker-anchor">
-          <span
-            className={"inst-pick" + (timeOpen ? " open" : "")}
-            tabIndex={0}
-            role="button"
-            aria-haspopup="listbox"
-            aria-expanded={timeOpen}
-            title="Change time window"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (timeOpen) setTimeOpen(false);
-              else openTimeMenu();
-            }}
-          >
-            <span>{timeWindowLabels[state.timeWindow]}</span>
-          </span>
-          {timeOpen && (
-            <div className="inst-menu glass-panel time-menu" role="listbox" onClick={(e) => e.stopPropagation()}>
-              {(["all", "last10", "last5"] as TimeWindow[]).map((w) => (
-                <button
-                  type="button"
-                  key={w}
-                  className={"inst-opt scope-option" + (state.timeWindow === w ? " active" : "")}
-                  role="option"
-                  aria-selected={state.timeWindow === w}
-                  onClick={() => pickTime(w)}
-                >
-                  {timeWindowLabels[w]}
-                </button>
-              ))}
-            </div>
-          )}
+            <button type="button" className={"inst-pick time-trigger" + (timeOpen ? " open" : "")}
+              aria-haspopup="dialog" aria-expanded={timeOpen} title="Change time window"
+              onClick={() => setPicker(timeOpen ? null : "time")}>
+              {timeLabel(state.timeWindow, years)}
+            </button>
+            <TimeMenu years={years} open={timeOpen} />
+          </div>
           </div>
         </div>
-        <div className="nums">
-          {shownPatents ? <>
-            <span><AnimatedNumber value={shownPatents.people} /> patent holders</span> · <span><AnimatedNumber value={shownPatents.patents} /> patents</span>
-          </> : <>
-            <span><AnimatedNumber value={scopedPeople.length} /> people</span> · <span><AnimatedNumber value={paperCount} /> papers</span>
-          </>}
+        <div className="colophon-filters"
+          onPointerEnter={() => window.clearTimeout(overlapTimer.current)}
+          onPointerLeave={leaveOverlaps}
+          onBlur={event => {
+            if (overlapsOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeOverlaps();
+          }}
+          onKeyDown={event => {
+            window.clearTimeout(overlapTimer.current);
+            if (event.key === "Escape" && overlapsOpen) overlapButton.current?.focus();
+          }}>
+          {totals}
+          <div className="selection-tools">
+            <button type="button" className="overlap-trigger selection-tool" ref={overlapButton}
+              aria-label="Filters" aria-description={overlapLine || "No filter"}
+              title={overlapsOpen || overlapLine ? undefined : "Filters"}
+              aria-expanded={overlapsOpen} data-active={sharedNames.length > 0}
+              onClick={() => {
+                clearHover("picker");
+                if (overlapsOpen) closeOverlaps();
+                else setPicker("overlaps");
+              }}>
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none"
+                stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M1.5 3h13L9.6 8.6V13L6.4 14V8.6Z"/>
+              </svg>
+            </button>
+            {overlapsOpen && overlapLine && (
+              <button type="button" className="overlap-clear" title="Clear overlap filters"
+                aria-label="Clear all Also in filters" onClick={clearOverlaps}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none"
+                  stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
+                  <path d="M3 3l6 6M9 3l-6 6"/>
+                </svg>
+              </button>
+            )}
+            <LayerPicker open={picker === "layers"}
+              onOpen={show => { clearHover("picker"); setPicker(show ? "layers" : null); }} />
+            {overlapLine && (
+              <span className="overlap-preview" aria-hidden="true">{overlapLine}</span>
+            )}
+            <div className="overlap-options" role="group" aria-label="Also in" inert={!overlapsOpen}
+              onPointerDown={() => window.clearTimeout(overlapTimer.current)}>
+              <span aria-hidden="true">Also in</span>
+              {otherShards.map(id => <label key={id} className="config-filter">
+                <input type="checkbox" checked={state.sharedWith.includes(id)}
+                  aria-label={`Also in ${shardNames[id]}`}
+                  onChange={event => changeOverlap(id, event.target.checked)} />
+                {shardNames[id]}
+              </label>)}
+            </div>
+            {picker === "overlaps-cleared" && (
+              <span className="overlap-cleared" role="status"
+                onAnimationEnd={() => setPicker(current => current === "overlaps-cleared" ? null : current)}>
+                no filter
+              </span>
+            )}
+          </div>
         </div>
+        {(state.shard !== "quantum" || state.sensingArea || sharedNames.length > 0 || overlapsOpen) && (
+          <div className="demo-caption" role="note">
+            {state.shard !== "quantum" ? "Simulated field data" :
+              state.sensingArea ? "Simulated Sensing subdomains" : "Simulated field overlaps"}
+          </div>
+        )}
+        <LayerReading comparing={picker === "comparison"}
+          onCompare={show => { clearHover("picker"); setPicker(show ? "comparison" : null); }} />
     </div>
   );
 }

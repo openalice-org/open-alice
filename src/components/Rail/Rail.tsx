@@ -10,13 +10,36 @@ import { taxScopeAllowed } from "../../lib/taxonomy";
 import "./Rail.css";
 
 // The unified view picker — every way of looking at the data, in one menu.
-const VIEWS: { key: MapMode; label: string; icon: string; badge: string }[] = [
-  { key: "geo", label: "Geo", icon: "ph-map-trifold", badge: "" },
-  { key: "taxonomy", label: "Disciplines", icon: "ph-tree-structure", badge: "44 unis" },
-  { key: "cartesian", label: "Axes", icon: "ph-crosshair", badge: "" },
-  { key: "domains", label: "Domains", icon: "ph-triangle", badge: "" },
-  { key: "list", label: "List", icon: "ph-list", badge: "" },
+const VIEWS: { key: MapMode; label: string }[] = [
+  { key: "geo", label: "Geo" },
+  { key: "taxonomy", label: "Disciplines" },
+  { key: "cartesian", label: "Axes" },
+  { key: "domains", label: "Clusters" },
+  { key: "list", label: "List" },
 ];
+
+function ViewIcon({ mode }: { mode: MapMode }) {
+  if (mode === "geo" || mode === "list") {
+    return <i className={mode === "geo" ? "ph-light ph-map-trifold" : "ph-light ph-list"} aria-hidden="true" />;
+  }
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+    strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {mode === "taxonomy" && <>
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 2.5V7M16.33 14.5l3.9 2.25M8.46 15.54l-3.18 3.18M7 12H2.5M15.54 8.46l3.18-3.18" />
+    </>}
+    {mode === "cartesian" && <>
+      <path d="M2 12h20M12 2v20" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="6" cy="7.5" r="1.4" /><circle cx="17" cy="5" r="1.4" />
+        <circle cx="20" cy="8.5" r="1.4" /><circle cx="8" cy="18.5" r="1.4" />
+        <circle cx="17.5" cy="16" r="1.4" />
+      </g>
+    </>}
+    {mode === "domains" && <path d="M12 2.25l5 2.88v5.77l5 2.89v5.77l-5 2.89-5-2.89-5 2.89-5-2.89v-5.77l5-2.89V5.13zM7 10.9l5 2.89 5-2.89M12 13.79v5.77" />}
+  </svg>;
+}
 
 function viewAllowed(key: MapMode, scope: string): boolean {
   if (key === "taxonomy") return taxScopeAllowed(scope);
@@ -25,8 +48,8 @@ function viewAllowed(key: MapMode, scope: string): boolean {
 
 interface PopoutProps {
   anchorRef: RefObject<HTMLElement | null>;
-  side: "right" | "left"; // which side of the anchor row this sits on
-  align: "top" | "center"; // top-aligned (dropdown menus) or centered (the config pill)
+  side: "right" | "left" | "bottom";
+  align?: "top" | "center";
   className: string;
   children: ReactNode;
 }
@@ -45,6 +68,13 @@ export function Popout({ anchorRef, side, align, className, children }: PopoutPr
   useLayoutEffect(() => {
     if (!anchorRef.current) return;
     const r = anchorRef.current.getBoundingClientRect();
+    if (side === "bottom") {
+      setStyle({
+        position: "fixed", left: r.left + r.width / 2, top: r.bottom + 8,
+        transform: "translateX(-50%)",
+      });
+      return;
+    }
     setStyle({
       position: "fixed",
       ...(side === "right" ? { left: r.right + 12 } : { right: window.innerWidth - r.left + 12 }),
@@ -82,7 +112,6 @@ export default function Rail({ people }: RailProps) {
     return cc ? "country:" + cc : undefined;
   }
   const rootRef = useRef<HTMLDivElement>(null);
-  const viewRowRef = useRef<HTMLDivElement>(null);
   const configRowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -93,7 +122,7 @@ export default function Rail({ people }: RailProps) {
     return () => document.removeEventListener("click", onDocClick);
   }, []);
 
-  const menuContext = `${state.mapMode}:${state.scope}:${state.explorerPersonId ?? ""}`;
+  const menuContext = `${state.shard}:${state.mapMode}:${state.scope}:${state.explorerPersonId ?? ""}`;
   const [previousMenuContext, setPreviousMenuContext] = useState(menuContext);
   if (menuContext !== previousMenuContext) {
     setPreviousMenuContext(menuContext);
@@ -102,7 +131,7 @@ export default function Rail({ people }: RailProps) {
 
   // Disciplines has its own contextual label toggle.
   const hasPatentFilter = supportsPatentFilter(state.mapMode);
-  const displayOptions = (state.mapMode === "taxonomy" && labels?.available) || (state.mapMode === "domains" && !isGeoScope(state.scope));
+  const displayOptions = (state.mapMode === "taxonomy" && labels?.available) || (state.shard === "quantum" && state.mapMode === "domains" && !isGeoScope(state.scope));
   const hasConfigOptions = hasPatentFilter || displayOptions;
 
   const viewLabel = VIEWS.find((v) => v.key === state.mapMode)?.label ?? "";
@@ -111,19 +140,21 @@ export default function Rail({ people }: RailProps) {
     <>
       <div className="rail-left-stack">
       <div className="panel panel-rail rail-left glass-panel" ref={rootRef}>
-        <div className="rail-row lens" ref={viewRowRef}>
+        <div className="rail-row lens" onKeyDown={event => {
+          if (event.key === "Escape") { setOpenMenu(null); rootRef.current?.querySelector("button")?.focus(); }
+        }}>
           <span className="mode">{viewLabel}</span>
-          <div
-            className="rail-btn"
+          <button type="button" className="rail-btn" aria-label="Change view"
+            aria-expanded={openMenu === "view"}
             onClick={(e) => {
               e.stopPropagation();
               setOpenMenu(openMenu === "view" ? null : "view");
             }}
           >
             <i className="ph-light ph-eyeglasses" />
-          </div>
+          </button>
           {openMenu === "view" && !detailOpen && (
-            <Popout anchorRef={viewRowRef} side="right" align="top" className="menu view-icon-menu">
+            <Popout anchorRef={rootRef} side="bottom" className="menu view-icon-menu">
               {VIEWS.map((v) => {
                 const allowed = viewAllowed(v.key, state.scope);
                 return (
@@ -140,7 +171,7 @@ export default function Rail({ people }: RailProps) {
                       setOpenMenu(null);
                     }}
                   >
-                    <i className={"ph-light " + v.icon} aria-hidden="true" />
+                    <ViewIcon mode={v.key} />
                   </button>
                 );
               })}
@@ -157,8 +188,8 @@ export default function Rail({ people }: RailProps) {
             <Popout anchorRef={configRowRef} side="left" align="top" className="config-buttons config-popover">
               {hasPatentFilter && <fieldset className="config-section" aria-label="Selection">
                 <label className="config-filter config-selection">
-                  <input type="checkbox" checked={!!state.patentsOnly}
-                    onChange={event => dispatch({type:"SET_PATENTS_ONLY",enabled:event.target.checked})} />
+                  <input type="checkbox" checked={state.patentsOnly}
+                    onChange={event => dispatch({type:"SET_PATENTS_ONLY", enabled:event.target.checked})} />
                   <span>Patent holders</span>
                 </label>
               </fieldset>}
@@ -169,7 +200,7 @@ export default function Rail({ people }: RailProps) {
                       onChange={() => labels.toggle()} />
                     <span>Labels</span>
                   </label>}
-                {state.mapMode === "domains" && !isGeoScope(state.scope) && (
+                {state.shard === "quantum" && state.mapMode === "domains" && !isGeoScope(state.scope) && (
                   <label className="config-filter">
                     <input type="checkbox" checked={state.aggMode === "clusters"}
                       onChange={event => dispatch({type:"SET_AGG",mode:event.target.checked ? "clusters" : "none"})} />

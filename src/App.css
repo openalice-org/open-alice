@@ -1,5 +1,6 @@
 .app-root {
-  --footer-content-top: calc(100dvh - 70px);
+  /* Opening the overlap controls must not move the footer. */
+  --footer-content-top: calc(100dvh - 86px);
   position: relative;
   overflow: hidden;
 }
@@ -28,4 +29,9 @@
 }
 
 /* Leave a permanent, unobstructed strip for the shared scope and period picker. */
-.app-root[data-view="list"] .study-table-overlay {bottom:90px;}
+.app-root[data-view="list"] {
+  --list-gap: clamp(20px, 3.5dvh, 30px);
+  --list-path-height: 0px;
+}
+.app-root[data-view="list"]:has(.path-domain) { --list-path-height: 20px; }
+.app-root[data-view="list"]:has(.path-area) { --list-path-height: 40px; }

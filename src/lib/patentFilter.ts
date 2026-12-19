@@ -6,7 +6,7 @@ export function supportsPatentFilter(view: MapMode): boolean {
 }
 
 export function patentHolders<T extends Person>(people: T[], view: MapMode): T[] {
-  return people.filter(person => (person.total_patents || 0) > 0 && (view !== "domains" || hasShares(person)));
+  return people.filter(person => (person.total_patents || 0) > 0 && (view !== "domains" || person.shardProfile || hasShares(person)));
 }
 
 /** Use the same distinct record IDs and unmatched-record fallback as the patent graph. */

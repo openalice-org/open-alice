@@ -26,12 +26,13 @@ function loadTaxonomy() {
  * user actually reaches the Disciplines view, so the fetch never happens at
  * app boot. Mirrors useDataset.ts's loading/error shape.
  */
-export function useTaxonomyDataset(): UseTaxonomyDatasetResult {
+export function useTaxonomyDataset(override?: TaxonomyDataset): UseTaxonomyDatasetResult {
   const [data, setData] = useState<TaxonomyDataset | null>(cached);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (override) return;
     let cancelled = false;
 
     async function boot() {
@@ -51,7 +52,7 @@ export function useTaxonomyDataset(): UseTaxonomyDatasetResult {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [override]);
 
-  return { data, loading, error };
+  return override ? {data:override,loading:false,error:null} : { data, loading, error };
 }

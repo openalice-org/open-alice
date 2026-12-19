@@ -1,4 +1,4 @@
-import PanelTitle from "../GraphPanel/PanelTitle";
+import { useSubjectPanel } from "../GraphPanel/useSubjectPanel";
 import { usePanelMetrics } from "../../state/PanelMetrics";
 import { buildFieldScene, sceneMosaic, type FieldScene } from "../../lib/dynamicFields";
 import { paintFieldScene } from "../../lib/paintFieldScene";
@@ -6,7 +6,7 @@ import { disciplineSelection } from "../../lib/disciplineSelection";
 import { useFieldMotion } from "../../hooks/useFieldMotion";
 import { useWheelArrival } from "../../hooks/useWheelArrival";
 import SplinterOverlay from "./SplinterOverlay";
-import { useGraphPanel, usePanelSort, type PanelSort } from "../../state/GraphPanel";
+import { useGraphPanel } from "../../state/GraphPanel";
 import { useScopeHover } from "../../state/ScopeHover";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
@@ -15,6 +15,7 @@ import "d3-transition"; // augments Selection with .transition() used below
 import { scaleSqrt } from "d3-scale";
 import { max } from "d3-array";
 import { useAppState } from "../../state/AppState";
+import { useShards } from "../../state/ShardContext";
 import { useTaxonomyDataset } from "../../hooks/useTaxonomyDataset";
 import type { Collaborations, PaperCounts, PatentLinks, TaxPerson } from "../../types";
 import { fmtInt } from "../../lib/format";
@@ -139,6 +140,7 @@ function UniversityCard({
 }
 
 interface TaxonomyViewProps {
+  includedIds?: ReadonlySet<string> | null;
   /** Distinct-paper counts (see PaperCounts' doc) — used to show a
    * university's real paper total on the country/Nordics wheel's roster
    * instead of summing each person's own quantum_papers, which double-
@@ -152,6 +154,7 @@ interface TaxonomyViewProps {
 }
 
 export default function TaxonomyView({
+  includedIds,
   paperCounts,
   patentLinks,
   collaborations,
@@ -159,10 +162,14 @@ export default function TaxonomyView({
 }: TaxonomyViewProps = {}) {
   const { state, dispatch } = useAppState();
   const { setLabels, minimized } = useGraphPanel();
-  const { sort: rosterSort, setSort: setRosterSort } = usePanelSort();
+  const { header, subject, sort: rosterSort } = useSubjectPanel();
   const panelMetrics = usePanelMetrics();
   const {hoveredScope,hoverScope,clearHover:clearScopeHover}=useScopeHover();
-  const { data, loading, error } = useTaxonomyDataset();
+  const { taxonomy, layer } = useShards();
+  const { data: original, loading, error } = useTaxonomyDataset(taxonomy);
+  const data = useMemo(() => original && includedIds ?
+    {...original, people:original.people.filter(p=>includedIds.has(p.id))} : original,
+    [original,includedIds]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -328,7 +335,6 @@ export default function TaxonomyView({
   const wheelCountry = countryOfScope(state.scope);
   // On the Nordics wheel the side panel lists countries, not universities.
   const isRegionRoster = state.scope === NORDICS_SCOPE;
-  const rosterNoun = isRegionRoster ? "countries" : isCountryWheel ? "universities" : "researchers";
 
   // Everyone in the scope, whatever the period: they all keep a place on the wheel.
   const basePeople = useMemo<TaxPerson[]>(() => {
@@ -365,8 +371,8 @@ export default function TaxonomyView({
   }, [size.width, size.height]);
 
   const targetScene = useMemo(() => data
-    ? buildFieldScene(data.taxonomy, data.people, scopedPeople, state.timeWindow, isCountryWheel) : null,
-    [data, scopedPeople, state.timeWindow, isCountryWheel]);
+    ? buildFieldScene(data.taxonomy, data.people, scopedPeople, state.timeWindow, isCountryWheel, layer?.works) : null,
+    [data, scopedPeople, state.timeWindow, isCountryWheel, layer?.works]);
   const motionCanvas = useRef<HTMLCanvasElement>(null);
   const paintMotion = useCallback((scene: FieldScene) => {
     if (motionCanvas.current) paintFieldScene(motionCanvas.current, scene, rings, size, transform, state.pinnedPersonId ? null : pinnedPath);
@@ -505,7 +511,7 @@ export default function TaxonomyView({
   // university being hovered, and otherwise the current scope.
   const captionKey =
     inspectedId?.startsWith("uni::") ? inspectedId.slice(5) : inspectedId?.startsWith("country:") ? inspectedId : state.scope;
-  const caption = PROFILE_CAPTIONS[captionKey] ?? PROFILE_CAPTIONS[state.scope] ?? null;
+  const caption = taxonomy || includedIds ? null : PROFILE_CAPTIONS[captionKey] ?? PROFILE_CAPTIONS[state.scope] ?? null;
 
   const dotById = useMemo(() => new Map(dots.map((d) => [d.person.id, d])), [dots]);
   const peopleById = useMemo(() => new Map(scopedPeople.map((p) => [p.id, p])), [scopedPeople]);
@@ -590,6 +596,8 @@ export default function TaxonomyView({
   // The blocks are drawn as one shape per colour (see lib/tileLayers). When something is highlighted the
   // whole set dims, and the highlighted owner's blocks are drawn again over it at full strength.
   const baseLayers = useMemo(() => mergeTiles(mosaic.tiles), [mosaic]);
+  const layerTiles = useMemo(() => layer
+    ? mergeTiles(mosaic.tiles.filter(tile => tile.opacity === 1)) : [], [layer, mosaic]);
   const tilesByOwner = useMemo(() => {
     const byOwner = new Map<string, MosaicTile[]>();
     for (const tile of mosaic.tiles) {
@@ -672,13 +680,14 @@ export default function TaxonomyView({
     const id = state.pinnedPersonId;
     if (!id) return;
     let current = true;
-    fetchPersonPapers(id)
+    const local = peopleById.get(id)?.shardProfile;
+    (local ? Promise.resolve(local.papers) : fetchPersonPapers(id))
       .then((papers) => current && setPinnedPapers({ id, papers }))
       .catch(() => current && setPinnedPapers(null));
     return () => {
       current = false;
     };
-  }, [state.pinnedPersonId]);
+  }, [state.pinnedPersonId,peopleById]);
 
   function clearHover() {
     cancelInspection();
@@ -926,11 +935,14 @@ export default function TaxonomyView({
                 </defs>
               )}
               <g filter={wheelDesaturated ? `url(#${monochromeFilterId})` : undefined}>
-                <g className={"tax-tiles-base" + (wheelDesaturated ? " dim" : "")}>
+                <g style={{ opacity: layer && !state.pinnedPersonId ? .14 : undefined }} className={"tax-tiles-base" + (wheelDesaturated ? " dim" : "")}>
                   {baseLayers.map((layer) => (
                     <path key={layer.fill} data-morph-layer={layer.fill} className="tax-tile-layer" fill={layer.fill} d={layer.d} />
                   ))}
                 </g>
+                {layer && !state.pinnedPersonId && <g className="tax-tiles-highlight" pointerEvents="none">
+                  {layerTiles.map(tile => <path key={tile.fill} className="tax-tile-layer" fill={tile.fill} d={tile.d} />)}
+                </g>}
                 {state.pinnedPersonId && <g className="tax-tiles-highlight">
                   {[...highlightLayers.related, ...highlightLayers.primary].map(layer => <path key={layer.fill} className="tax-tile-layer" fill={layer.fill} d={layer.d} />)}
                 </g>}
@@ -1010,8 +1022,8 @@ export default function TaxonomyView({
         </g>
       </svg>}
 
-      {caption && (
-        <p className="tax-caption" data-hidden={!!highlightedId && !highlightedId.startsWith("uni::") && !highlightedId.startsWith("country:")} aria-hidden={!!highlightedId && !highlightedId.startsWith("uni::") && !highlightedId.startsWith("country:")}>
+      {caption && !layer && (
+        <p className="view-caption tax-caption" data-hidden={!!highlightedId && !highlightedId.startsWith("uni::") && !highlightedId.startsWith("country:")} aria-hidden={!!highlightedId && !highlightedId.startsWith("uni::") && !highlightedId.startsWith("country:")}>
           {caption}
         </p>
       )}
@@ -1058,31 +1070,10 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <PanelSlot viewKey={state.mapMode} populationKey={String(state.patentsOnly)} className="tax-roster glass-panel" contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
+        <PanelSlot viewKey={state.mapMode} populationKey={[state.shard,state.domainFilter,state.sensingArea,...state.sharedWith,state.patentsOnly].join("/")} className="tax-roster glass-panel" ariaLabel={subject + ", " + labelForScope(state.scope)} contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
           style={{ width: PANEL_WIDTH }}>
           <div className="tax-roster-body">
-            <div className="tax-roster-context">
-              <div className="tax-roster-heading">
-                <div className="tax-roster-title">
-                  <h2><PanelTitle label={labelForScope(state.scope)} /></h2>
-                </div>
-
-
-              </div>
-            </div>
-            <div className="tax-roster-sort">
-              <select
-                aria-label={`Sort ${rosterNoun}`}
-                title="Change sorting"
-                value={rosterSort}
-                onChange={(e) => setRosterSort(e.target.value as PanelSort)}
-              >
-                <option value="name">A–Z</option>
-                {isCountryWheel && <option value="people">People</option>}
-                <option value="papers">Papers</option>
-                <option value="citations">Citations</option><option value="patents">Patents</option>
-              </select>
-            </div>
+            {header}
             <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
               {filteredRows.map((row) => {
                 const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
@@ -1095,6 +1086,7 @@ export default function TaxonomyView({
                   <div
                     key={row.id}
                     data-roster-id={row.id}
+                    data-layer-muted={!!layer && !layer.counts.has(row.id) && !layer.works.has(row.id) || undefined}
                     ref={(el) => {
                       if (el) rowRefs.current.set(row.id, el);
                       else rowRefs.current.delete(row.id);
@@ -1164,7 +1156,8 @@ export default function TaxonomyView({
                       </svg>
                     )}
                     {rosterSort !== "name" && (
-                      <span className="sub">{<AnimatedNumber value={panelMetrics.get(row.id)?.[rosterSort] ?? 0} />}</span>
+                      <span className="sub">{layer && isCountryWheel && rosterSort === "people" && <span className="layer-fraction"><AnimatedNumber value={layer.counts.get(row.id) ?? 0} duration={180} /> / </span>}
+                        <AnimatedNumber value={panelMetrics.get(row.id)?.[rosterSort] ?? 0} duration={layer ? 180 : undefined} /></span>
                     )}
                   </div>
                 );

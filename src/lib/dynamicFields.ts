@@ -1,3 +1,4 @@
+import { domains } from "../fields/mockShards";
 import { hierarchy, partition } from "d3-hierarchy";
 import type { TaxNode, TaxPerson, TimeWindow } from "../types";
 import { assignedDepth, cellPath, contentRingIn, taxNodePath, type TaxHierarchyNode, type TaxRings, mixHex } from "./taxonomy";
@@ -14,13 +15,15 @@ export interface FieldBlock {
   shares: number[]; opacity?: number;
 }
 export interface FieldScene {
+  fills: string[];
   root: TaxHierarchyNode; arcs: TaxHierarchyNode[];
   blocks: Map<string, FieldBlock>; aggregation: boolean;
   classified: number; missingWeights: number;
   resolveBlock?: (id:string) => FieldBlock | undefined;
 }
-interface Entry { owner: MosaicOwner; weight: number; shares: number[] }
+interface Entry { owner: MosaicOwner; weight: number; shares: number[]; opacity?: number }
 function sharesOf(owner: MosaicOwner): number[] {
+  if ("shardProfile" in owner && owner.shardProfile) return owner.shardProfile.shares;
   const probs = domainProbsOf(owner);
   const values = PROFILE_KEYS.map(k => Math.max(0, probs?.[k] ?? 0));
   const total = values.reduce((a,b) => a+b, 0);
@@ -70,7 +73,7 @@ function boxes(entries: Entry[], path: string, out: Map<string, FieldBlock>,
 }
 
 export function buildFieldScene(tree: TaxNode, corpus: TaxPerson[], people: TaxPerson[],
-  window: TimeWindow, aggregation: boolean): FieldScene {
+  window: TimeWindow, aggregation: boolean, matches?: ReadonlyMap<string, unknown>): FieldScene {
   const layout = fieldLayout(tree, people);
   const active = new Map(people.map(p => [p.id, p]));
   let missingWeights = 0;
@@ -83,7 +86,8 @@ export function buildFieldScene(tree: TaxNode, corpus: TaxPerson[], people: TaxP
     for (let d=1; d<=depth; d++) {
       const key = path.slice(0,d).join("›");
       const group = groups.get(key) ?? [];
-      group.push({ owner: person, weight, shares: sharesOf(person) }); groups.set(key,group);
+      const opacity = matches ? (matches.has(person.id) ? 1 : .15) : undefined;
+      group.push({ owner: person, weight, shares: sharesOf(person), opacity }); groups.set(key,group);
     }
   }
   const blocks = new Map<string, FieldBlock>();
@@ -94,19 +98,23 @@ export function buildFieldScene(tree: TaxNode, corpus: TaxPerson[], people: TaxP
       for (const e of group) { const g = unis.get(e.owner.university) ?? []; g.push(e); unis.set(e.owner.university,g); }
       entries = [...unis].map(([uni, group]) => {
         const weight = group.reduce((s,e) => s+e.weight,0);
-        const shares = PROFILE_KEYS.map((_,i) => weight ? group.reduce((s,e) => s+e.shares[i]*e.weight,0)/weight : i===3 ? 1 : 0);
+        const shares = group[0].shares.map((_,i) => weight ? group.reduce((s,e) => s+e.shares[i]*e.weight,0)/weight : i===3 ? 1 : 0);
         const count = group.filter(e => active.has(e.owner.id)).length;
         const owner: UniAggregateOwner = { isUni:true,id:`uni::${uni}`,name:uni,university:uni,
           people:count,quantum_papers:weight,totalPeople:count,totalPapers:weight,arcName:path.split("›").at(-1)!,arcDepth:path.split("›").length,
           domain_probs_specter:{ computing:shares[0],communication:shares[1],sensing:shares[2],other:shares[3] },
           domain_top_specter:"unknown",domain_confidence_specter:0 };
-        return { owner,weight,shares };
+        // Each branch has its own set of members. A hit at one university
+        // lights its block in this branch only. The geometry stays intact.
+        const opacity = matches ? (group.some(e => e.weight > 0 && e.opacity === 1) ? 1 : .15) : undefined;
+        return { owner, weight, shares, opacity };
       });
     }
     entries.sort((a,b) => a.owner.id < b.owner.id ? -1 : a.owner.id > b.owner.id ? 1 : 0);
     boxes(entries,path,blocks);
   }
-  return { ...layout, blocks, aggregation, classified:layout.root.value ?? 0, missingWeights };
+  const fills = corpus[0]?.shardProfile ? domains[corpus[0].shardProfile.shard].map(d=>mixHex(d.colour,"#ffffff",.55)) : PROFILE_FILLS;
+  return { ...layout, blocks, fills, aggregation, classified:layout.root.value ?? 0, missingWeights };
 }
 
 const lerp = (a:number,b:number,t:number) => a+(b-a)*t;
@@ -118,7 +126,7 @@ function blockAt(scene:FieldScene,id:string) {
 function blendBlock(a:FieldBlock|undefined,b:FieldBlock|undefined,t:number):FieldBlock|undefined {
   if (!b) return a ? {...a,opacity:(a.opacity ?? 1)*(1-t)} : undefined;
   return { ...b,
-    weight:lerp(a?.weight ?? 0,b.weight,t),opacity:lerp(a ? a.opacity ?? 1 : 0,1,t),
+    weight:lerp(a?.weight ?? 0,b.weight,t),opacity:lerp(a ? a.opacity ?? 1 : 0,b.opacity ?? 1,t),
     u0:lerp(a?.u0 ?? b.u0,b.u0,t),u1:lerp(a?.u1 ?? b.u1,b.u1,t),
     v0:lerp(a?.v0 ?? b.v0,b.v0,t),v1:lerp(a?.v1 ?? b.v1,b.v1,t),
     shares:b.shares.map((v,i)=>lerp(a?.shares[i] ?? v,v,t)) };
@@ -176,10 +184,11 @@ export function sceneMosaic(scene:FieldScene,rings:TaxRings):MosaicResult {
     const d=cellPath(a0,a1,r0,r1) ?? "";
     result.islands.push({id:b.id,ownerId:b.owner.id,owner:b.owner,d,opacity:b.opacity,cell:{a0,a1,r0,r1},bounds:islandBounds(a0,a1,r0,r1)});
     let start=a0;
-    PROFILE_KEYS.forEach((key,i)=>{
+    scene.fills.forEach((_,i)=>{
+      const key = PROFILE_KEYS[i] ?? String(i);
       const end=start+(a1-a0)*b.shares[i];
       if(end>start) result.tiles.push({id:`${b.id}::${key}`,islandId:b.id,ownerId:b.owner.id,owner:b.owner,
-        key:`${b.id}::${key}`,arc:b.path,cell:{a0:start,a1:end,r0,r1},d:cellPath(start,end,r0,r1) ?? "",opacity:b.opacity,fill:PROFILE_FILLS[i]});
+        key:`${b.id}::${key}`,arc:b.path,cell:{a0:start,a1:end,r0,r1},d:cellPath(start,end,r0,r1) ?? "",opacity:b.opacity,fill:scene.fills[i]});
       start=end;
     });
   });

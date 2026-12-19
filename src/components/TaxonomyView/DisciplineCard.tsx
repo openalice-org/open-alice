@@ -45,7 +45,7 @@ function Leading({ title, leaders }: { title: string; leaders: Leaders }): React
         <>
           <h3>{leaders.names.join(" · ")}</h3>
           <span>
-            {fmtInt(leaders.count)} researcher{leaders.count === 1 ? "" : "s"}
+            <span className="group-count">{fmtInt(leaders.count)}</span> researcher{leaders.count === 1 ? "" : "s"}
             {leaders.names.length > 1 ? " each" : ""}
           </span>
         </>
@@ -121,8 +121,8 @@ export default function DisciplineCard({
           {summary.countries && <Leading title="Country with most researchers in this area" leaders={summary.countries} />}
           {summary.universities && <Leading title="University with most researchers in this area" leaders={summary.universities} />}
           <p className="discipline-card-total">
-            {fmtInt(summary.researchers)} researcher{summary.researchers === 1 ? "" : "s"} across {scopeLabel} ·{" "}
-            {summary.share > 0 && summary.share < 0.01 ? "<1" : Math.round(summary.share * 100)}% of its profile
+            <span className="group-count">{fmtInt(summary.researchers)}</span> researcher{summary.researchers === 1 ? "" : "s"} across {scopeLabel} ·{" "}
+            <span className="group-count">{summary.share > 0 && summary.share < 0.01 ? "<1" : Math.round(summary.share * 100)}%</span> of its profile
           </p>
           </>}
         </div>

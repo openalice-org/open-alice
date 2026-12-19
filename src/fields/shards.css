@@ -1,0 +1,94 @@
+.shared-link {display:block;border:none;background:none;padding:0;margin:6px 0 10px;color:var(--thinker);font:500 12px var(--sans);cursor:pointer;}
+.shared-link:hover,.shared-link:focus-visible {text-decoration:underline;}
+.shard-breakdown {margin:10px 0 12px;min-width:190px;}
+.shard-bar {display:flex;height:5px;border-radius:4px;overflow:hidden;margin-bottom:8px;}
+.shard-row {font:12px var(--sans);display:flex;gap:6px;align-items:center;line-height:1.75;color:var(--ink-dim);}
+.shard-row i {width:6px;height:6px;border-radius:50%;}
+.shard-row span {margin-left:auto;font:11px var(--mono);}
+.shard-context {font:11px var(--mono);color:var(--ink-dim);}
+
+.aid-overview.shard-overview {position:relative;gap:0;min-height:26px;margin:18px 0;}
+.shard-domain {
+  position:relative;
+  flex:0 1 0;
+  min-width:6px;
+  height:26px;
+  padding:0;
+  background:none;
+  border:0;
+  cursor:pointer;
+}
+/* Leave a fine seam between the coloured faces, with continuous hit areas. */
+.shard-domain::before {
+  content:"";
+  display:block;
+  height:12px;
+  margin-inline:1px;
+  border-radius:2px;
+  background:currentColor;
+}
+.shard-domain:first-child::before {margin-left:0;}
+.shard-domain:last-of-type::before {margin-right:0;}
+.shard-domain[data-muted]:not([data-preview])::before {opacity:.28;}
+.shard-domain[data-preview]::before {
+  transform:translateY(-1.5px);
+  box-shadow:0 2px 3px rgba(24,24,22,.14);
+}
+.shard-domain:active::before {transform:none;box-shadow:none;}
+.shard-domain:focus-visible {outline:1px solid var(--ink);outline-offset:1px;}
+@media (prefers-reduced-motion:no-preference) {
+  .shard-domain::before {transition:opacity 150ms ease, transform 125ms ease, box-shadow 125ms ease;}
+  .shard-overview[data-level="subdomain"] .shard-domain {
+    animation:reveal-sensing-slices 340ms ease-out;
+  }
+  [data-panel-open] .shard-overview:not([data-explored]) .shard-domain::before {
+    animation:domain-wave 460ms ease-in-out calc(480ms + var(--wave-index) * 125ms);
+  }
+}
+@keyframes domain-wave {
+  0%, 100% {transform:translateY(0);box-shadow:none;}
+  42% {transform:translateY(-3.5px);box-shadow:0 3px 4px rgba(24,24,22,.15);}
+}
+@keyframes reveal-sensing-slices {from {color:#3b82f6;}}
+.app-root :is(.geo-aid-panel,.scatter-panel,.tax-roster) .aid-sort {
+  flex:none;
+  margin:0;
+  border-top:1px solid var(--line-soft);
+  padding:0;
+  height:27px;
+}
+.shard-domain-name {
+  position:absolute;
+  bottom:calc(100% - 3px);
+  width:max-content;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font:12px/16px Courier,"Courier New",monospace;
+  color:var(--ink-faint);
+  pointer-events:none;
+}
+.aid-sort-menu {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:26px;
+  border-radius:4px;
+  color:var(--ink-faint);
+}
+.aid-sort-menu[data-chosen] {width:auto;}
+.app-root .aid-sort-menu select {width:100%;height:100%;color:inherit;}
+.app-root .aid-sort-menu[data-chosen] select {width:auto;padding:0 24px 0 5px;}
+.aid-sort-menu svg {position:absolute;right:10px;pointer-events:none;}
+.aid-sort-menu:is(:hover,:focus-within) {color:var(--ink);}
+.aid-sort-menu select:focus-visible {outline:1px solid var(--thinker);outline-offset:-1px;border-radius:4px;}
+.shard-links {display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;margin:6px 0 10px;}
+.shard-links .shared-link {margin:0;}
+.app-root .aid-comparison span:last-child {white-space:nowrap;}
+
+.app-root .tax-roster-body {gap:0;}
+.app-root .tax-roster-footer {margin-top:10px;}
+.app-root .shard-overview {flex:none;}
+.app-root[data-view="geo"] {--footer-content-top:calc(100dvh - 63px);}

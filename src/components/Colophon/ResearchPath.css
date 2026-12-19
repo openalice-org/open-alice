@@ -1,0 +1,137 @@
+/* Only the last name occupies the baseline next to place and time. */
+.colophon .brand {
+  display:flex;
+  align-items:flex-end;
+  gap:4px;
+  line-height:19px;
+  white-space:nowrap;
+}
+.colophon .place-period {display:flex;align-items:flex-end;gap:4px;}
+.place-period > [aria-hidden] {padding-bottom:1px;}
+/* The leaf always starts at the same x as the totals. Its parents use the left margin. */
+.colophon {--path-rise:0px;}
+.colophon:has(.path-domain) {--path-rise:20px;}
+.colophon:has(.path-area) {--path-rise:40px;}
+.colophon .topic-picker {
+  --step:15px;
+  margin-top:calc(0px - var(--path-rise));
+  --outdent:0px;
+  margin-left:calc(0px - var(--outdent));
+}
+.colophon .topic-picker:has(.path-domain) {--outdent:var(--step);}
+.colophon .topic-picker:has(.path-area) {--outdent:calc(2 * var(--step));}
+.topic-picker .research-path > span:not(:last-child) {
+  /* A longer parent, e.g. Nanofabrication above Etching, should not
+     introduce a gap between the selected name and the first slash. */
+  position:relative;
+  inline-size:0;
+}
+.research-path {
+  display:flex;
+  align-items:flex-start;
+  flex-direction:column;
+  line-height:19px;
+  --indent:14px;
+}
+.research-path > span {display:flex;align-items:baseline;}
+.topic-picker .path-domain {margin-left:var(--step);}
+.topic-picker .path-area {margin-left:calc(2 * var(--step));}
+.research-turn {
+  flex:0 0 var(--indent, 13px);
+  color:var(--ink-faint);
+  margin-right:4px;
+  align-self:flex-start;
+  margin-top:1px;
+}
+.topic-picker .research-path > span {white-space:nowrap;color:var(--ink);}
+.topic-picker .research-path button {
+  flex-shrink:0;
+  padding:0;
+  font:inherit;
+  letter-spacing:inherit;
+}
+.topic-picker .path-name {
+  color:inherit;
+  border-bottom:1px dashed var(--line);
+}
+.topic-picker .path-name[aria-current] {border-bottom-color:transparent;}
+.topic-picker button.path-name:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  border-color:var(--ink-faint);
+}
+.topic-picker .research-path .path-name:focus-visible {
+  outline:1px solid var(--thinker);
+  outline-offset:2px;
+  border-radius:2px;
+}
+.topic-picker .research-path .research-turn {
+  position:absolute;
+  top:100%;
+  left:0;
+  color:inherit;
+  pointer-events:none;
+}
+
+/* Keep the same ancestor and bend in place across sibling choices. */
+.topic-picker .research-path > span:not(:last-child) {
+  color:#b5b5af;
+}
+.topic-picker .research-path > span:not(:last-child) .path-name:not(:hover,:focus-visible) {
+  border-color:var(--line-soft);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .topic-picker .research-path > span:not(:last-child) {
+    transition:color 650ms ease-in-out 1.4s, opacity 150ms ease-out;
+  }
+}
+/* Keep the bend beside the current name at either depth. Only earlier
+   bends disappear with their labels. Reveal from the nearest parent out. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .topic-picker .research-path > span:not(:last-child) .path-name,
+  .topic-picker .research-path > span:nth-last-child(3) .research-turn {
+    transition:opacity 190ms ease-out;
+  }
+  .topic-picker .research-path > span:nth-last-child(3):not(:focus-within) :is(.path-name, .research-turn) {
+    transition-delay:145ms;
+  }
+  .topic-picker:not(:hover, :has(:focus-visible), [data-menu], [data-descending]) .research-path {
+    & > span:not(:last-child) .path-name,
+    & > span:nth-last-child(3) .research-turn {
+      opacity:0;
+      pointer-events:none;
+      transition:opacity 430ms ease-in-out 1.55s;
+    }
+    & > .path-domain:nth-last-child(2) .path-name {
+      transition-delay:2s;
+    }
+  }
+}
+.topic-picker .research-path .path-name:is(:hover,:focus-visible),
+.topic-picker .research-path .path-name:is(:hover,:focus-visible) + .research-turn {
+  color:var(--ink);
+}
+
+/* Bridge the space between the name and its floating menu. */
+.picker-anchor.topic-picker[data-menu]::before {
+  content:"";
+  position:absolute;
+  bottom:100%;
+  height:7px;
+  inset-inline:-15px;
+}
+.picker-anchor.topic-picker[data-menu]::after {left:calc(var(--outdent) + 24px);}
+.topic-picker .inst-menu.research-menu {
+  left:calc(var(--outdent) - 15px);
+  width:max-content;
+  max-width:calc(100vw - 120px);
+  max-height:calc(100dvh - 174px);
+  padding:6px;
+}
+.research-menu .branch-name {
+  font:13px/1.3 var(--sans);
+  letter-spacing:normal;
+  padding:7px 8px;
+  justify-content:flex-start;
+  white-space:nowrap;
+  gap:7px;
+}
+.research-menu .branch-name:is(:hover,:focus-visible) {background:rgba(24,24,22,.045);}

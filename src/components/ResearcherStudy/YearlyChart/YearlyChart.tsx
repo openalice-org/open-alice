@@ -92,7 +92,7 @@ export default function YearlyChart({ yearly }: { yearly: Yearly }) {
   const left = (y: number) => `${((y - first) / n) * 100}%`;
 
   return (
-    <div className="study-yc" aria-label={win ? "Papers per year in the quantum corpus" : undefined}>
+    <div className="study-yc" aria-label={win ? "Papers per year in this corpus" : undefined}>
       <div className="study-yc-head">
         {!win && <select
           className="study-yc-select"
@@ -124,7 +124,7 @@ export default function YearlyChart({ yearly }: { yearly: Yearly }) {
           )}
         </span>
       </div>
-      <div className="study-yc-bars" title={win ? "Papers per year · Quantum corpus only" : undefined} onMouseLeave={() => { setHover(null); win?.onHoverYear?.(null); }}>
+      <div className="study-yc-bars" title={win ? "Papers per year · This corpus only" : undefined} onMouseLeave={() => { setHover(null); win?.onHoverYear?.(null); }}>
         {years.map((y) => {
           const v = valueOf(y);
           return (
@@ -179,7 +179,7 @@ export default function YearlyChart({ yearly }: { yearly: Yearly }) {
         <span>{win && win.filtered ? wlo : first}</span>
         <span>{win && win.filtered ? whi : last}</span>
       </div>
-      {!win && <div className="study-yc-note">* quantum corpus only</div>}
+      {!win && <div className="study-yc-note">* this corpus only</div>}
     </div>
   );
 }
