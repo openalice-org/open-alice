@@ -3,11 +3,12 @@
    own dropdown (.inst-menu, styled as a glass-panel below) gets a surface. */
 .colophon {
   position: fixed;
-  left: 28px;
+  left: 44px;
   top: var(--footer-content-top);
   z-index: 40;
   padding: 0 16px 10px;
-  max-width: calc(100vw - 184px);
+  width: max-content;
+  max-width: calc(100vw - 76px);
 }
 
 .brand {
@@ -107,18 +108,123 @@
   font-weight: 600;
 }
 
-.nums {
-  margin-top: 2px;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--ink-faint);
-}
-
 /* The scope picker switches places; the view's roster explores their contents. */
 .picker-anchor {position:relative;display:inline-block;vertical-align:baseline;}
 .picker-anchor .inst-menu {margin-bottom:6px;}
-.picker-anchor:has(.inst-menu)::after {content:"";position:absolute;left:min(50%,140px);bottom:calc(100% + 1px);width:10px;height:10px;background:var(--glass);border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);transform:translateX(-50%) rotate(45deg);pointer-events:none;}
-.time-menu {min-width:160px;width:max-content;padding:14px;}
+.picker-anchor:has(.inst-menu:not(.time-menu))::after {content:"";position:absolute;left:min(50%,140px);bottom:calc(100% + 1px);width:10px;height:10px;background:var(--glass);border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);transform:translateX(-50%) rotate(45deg);pointer-events:none;}
+.time-trigger {
+  appearance:none;
+  padding:0;
+  background:none;
+  border:0;
+  border-bottom:1px dashed var(--line);
+  font:inherit;
+  letter-spacing:inherit;
+  font-variant-numeric:tabular-nums;
+}
+.time-menu {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+  width:260px;
+  max-width:calc(100vw - 28px);
+  padding:6px 6px 6px 18px;
+}
+.time-rail {
+  position:relative;
+  flex:1;
+  height:31px;
+  touch-action:none;
+  user-select:none;
+  cursor:ew-resize;
+}
+.time-rail::before, .time-selected, .time-remaining {
+  content:"";
+  position:absolute;
+  inset:calc(50% - 1px) 0 auto;
+  height:2px;
+  background:var(--line-soft);
+  pointer-events:none;
+}
+.time-selected {background:var(--ink-dim);}
+/* The tips mark the exact years, even when both ends meet. */
+.time-selected::before, .time-selected::after {
+  content:"";
+  position:absolute;
+  /* The end grips remain reachable when the playhead sits on a boundary. */
+  z-index:2;
+  pointer-events:auto;
+  top:50%;
+  transform:translateY(-50%);
+  border:solid transparent;
+  border-width:5.5px 0;
+  color:var(--ink-dim);
+}
+.time-selected::before {right:100%;border-left:8px solid currentColor;}
+.time-selected::after {left:100%;border-right:8px solid currentColor;}
+.time-rail:has([data-edge=start]:focus-visible) .time-selected::before,
+.time-rail:has([data-edge=end]:focus-visible) .time-selected::after {
+  outline:2px solid var(--thinker);
+  outline-offset:2px;
+  border-radius:1px;
+}
+.time-remaining {background:var(--glass);opacity:.56;}
+.time-head {
+  position:absolute;
+  top:-4px;
+  z-index:1;
+  width:24px;
+  height:28px;
+  padding-top:5px;
+  transform:translateX(-50%);
+  color:var(--ink);
+  cursor:grab;
+}
+.time-head:active {cursor:grabbing;}
+.time-head:has(:focus-visible)::before {outline:2px solid var(--thinker);outline-offset:2px;}
+.time-head::before {
+  content:"";
+  display:block;
+  width:0;
+  margin:0 auto;
+  border:4px solid transparent;
+  border-top:6px solid currentColor;
+  border-bottom:0;
+}
+.time-head::after {
+  content:"";
+  display:block;
+  margin:-1px auto 0;
+  width:1px;
+  height:13px;
+  background:currentColor;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .time-rail[data-advancing] :is(.time-head,.time-remaining) {transition:left 205ms linear;}
+}
+/* Extend the hit area past both ends without changing the year scale. */
+.time-rail::after {content:"";position:absolute;inset:0 -10px;}
+/* Native sliders provide keyboard and assistive control. */
+.time-rail input {
+  position:absolute;
+  inset:0;
+  margin:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  pointer-events:none;
+}
+.time-play {
+  display:grid;
+  place-items:center;
+  width:31px;
+  height:31px;
+  border-radius:6px;
+  color:var(--ink-dim);
+}
+.time-play:enabled:is(:hover,:focus-visible) {background:var(--line-soft);color:var(--ink);}
+.time-play:disabled {color:var(--line);cursor:default;}
 .scope-menu {min-width:0;width:max-content;padding:14px;max-width:calc(100vw - 64px);margin-bottom:6px;}
 .scope-option {appearance:none;border:0;background:transparent;width:100%;text-align:left;color:var(--ink);font:13px var(--sans);white-space:normal;cursor:pointer;justify-content:space-between;}
 .scope-option:hover,.scope-option:focus-visible,.scope-option.inspecting,.aid-rank-row.inspecting {background:var(--line-soft);}
@@ -127,3 +233,159 @@
 .scope-option .aid-flag {flex-shrink:0;}
 .scope-parent-icon {flex:0 0 18px;text-align:center;color:var(--ink-dim);}
 .scope-menu button:focus-visible {outline:1px solid var(--ink-faint);outline-offset:1px;}
+
+/* Keep the end of the date and the visible edge of the layer glyph aligned.
+   The 24px hit target extends 6px beyond the drawing. */
+.colophon .place-period {flex:auto;justify-content:space-between;}
+.colophon-filters {
+  position:relative;
+  display:flex;
+  align-items:center;
+  height:21px;
+  margin-top:1px;
+  margin-right:-6px;
+  padding-right:51px;
+  color:var(--ink-faint);
+  font:12px/16px Courier,"Courier New",monospace;
+  white-space:nowrap;
+}
+.selection-tools {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  min-width:max-content;
+  pointer-events:none;
+}
+.selection-tools > :is(button, .layer-picker, .overlap-options:not([inert])) {pointer-events:auto;}
+/* Editing overlaps can extend the tools to the right without moving the date. */
+.colophon-filters:has(.overlap-trigger[aria-expanded="true"]) .nums,
+.overlap-options[inert] {
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+.overlap-options[inert] {position:absolute;left:0;}
+.overlap-options {
+  order:-2;
+  margin-right:auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.overlap-options .config-filter {gap:5px;padding:4px 0;color:var(--ink-dim);}
+.overlap-options .config-filter:is(:hover, :focus-within) {color:var(--ink);}
+.overlap-trigger {margin-left:3px;}
+.selection-tool {
+  position:relative;
+  display:grid;
+  width:24px;
+  height:24px;
+  place-items:center;
+  padding:0;
+  color:#a5a59e;
+  border-radius:50%;
+}
+.selection-tool::before {
+  content:"";
+  position:absolute;
+  inset:-5px;
+  border-radius:50%;
+  pointer-events:none;
+  background:radial-gradient(circle, rgba(65,97,142,.17), rgba(65,97,142,.08) 40%, transparent 72%);
+  opacity:0;
+}
+.selection-tool svg {position:relative;fill:none;}
+.selection-tool::after {
+  content:"";
+  position:absolute;
+  top:3px;
+  right:1.5px;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:var(--thinker);
+  pointer-events:none;
+  opacity:0;
+}
+.selection-tool[data-active="true"] {color:var(--ink-dim);}
+.selection-tool[data-active="true"]::after {opacity:1;}
+.selection-tool:is(:hover, :focus-visible, [aria-expanded="true"]) {color:var(--ink);}
+.selection-tool:is(:hover, :focus-visible)::before {opacity:1;}
+.selection-tool:focus-visible {outline:1px solid var(--thinker);}
+.overlap-clear {
+  order:-1;
+  display:grid;
+  place-items:center;
+  width:21px;
+  height:21px;
+  padding:0;
+  color:var(--ink-faint);
+  border-radius:50%;
+}
+.overlap-clear:is(:hover,:focus-visible) {background:var(--line-soft);color:var(--ink);}
+.overlap-preview, .overlap-cleared {
+  position:absolute;
+  left:100%;
+  margin-left:2px;
+  font-style:italic;
+  pointer-events:none;
+}
+.overlap-preview {visibility:hidden;opacity:0;}
+.overlap-trigger[aria-expanded="false"]:is(:hover,:focus-visible) ~ .overlap-preview {
+  visibility:visible;
+  opacity:1;
+}
+.colophon-filters:has(.layer-picker:hover, .layer-trigger[aria-expanded="true"]) .overlap-preview {
+  visibility:hidden;
+  opacity:0;
+}
+.overlap-cleared {animation:fade-overlap-notice 400ms ease-out 1.3s forwards;}
+@keyframes fade-overlap-notice {from {opacity:1;} to {opacity:0;}}
+@media (prefers-reduced-motion:reduce) {
+  .overlap-cleared {animation-duration:1ms;}
+}
+@media (max-width:700px) {
+  .colophon-filters {font-size:11px;}
+  .overlap-options {gap:7px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .colophon-filters .nums, .overlap-options {
+    transition:opacity 150ms ease-out 110ms, visibility 0s 110ms;
+  }
+  .colophon-filters:has(.overlap-trigger[aria-expanded="true"]) .nums,
+  .overlap-options[inert] {
+    transition:opacity 100ms ease-in, visibility 0s 100ms;
+  }
+  .overlap-preview {transition:opacity 130ms ease-out, visibility 130ms;}
+  .selection-tool {transition:color 140ms ease-out;}
+  .selection-tool::before {transition:opacity 180ms ease-out;}
+  .selection-tool::after {transition:opacity 140ms ease-out;}
+}
+
+/* The bottom right carries one reading, shared across views. */
+.view-caption {
+  position: fixed;
+  right: 48px;
+  top: var(--footer-content-top);
+  z-index: 10;
+  width: min(480px, calc(100vw - 96px));
+  margin: 0;
+  text-align: right;
+  text-wrap: pretty;
+  font: 400 11px/1.5 "Courier New", Courier, monospace;
+  color: var(--ink-faint);
+  pointer-events: none;
+  transition: opacity 220ms;
+}
+.view-caption[data-hidden="true"] {opacity:0;}
+@media (prefers-reduced-motion:reduce) {
+  .view-caption {transition:none;}
+}
+
+.colophon .demo-caption {
+  margin-top: 2px;
+  color: var(--ink-dim);
+  font: 11px/1.3 var(--mono);
+}

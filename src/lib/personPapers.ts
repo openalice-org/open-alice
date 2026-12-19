@@ -5,6 +5,7 @@
 export const PERSON_PAPER_SHARDS = 64; // keep in sync with build_person_papers.py
 
 export interface PersonPaper {
+  mockDomain?: import("../fields/mockShards").SimulatedDomain;
   /** OpenAlex work number (W123 -> 123). */
   wid: number;
   year: number;

@@ -1,3 +1,4 @@
+import { useShards } from "../../state/ShardContext";
 import PatentSatellite from "./PatentSatellite";
 import BoxPlotGlyph from "./BoxPlotGlyph";
 import ScatterPanel from "../GraphPanel/ScatterPanel";
@@ -31,6 +32,10 @@ import { isGeoScope, universityCountryMap } from "../../lib/institutions";
 import { scatterScopeGroups } from "../../lib/scatterScopeGroups";
 import { patentHolders } from "../../lib/patentFilter";
 import { useScopeHover } from "../../state/ScopeHover";
+import { useGraphPanel } from "../../state/GraphPanel";
+import { domainPolygon, individualPositions } from "../../fields/domainPolygon";
+import { clusterFrame } from "../../fields/clusterMotion";
+import ClusterField from "./ClusterField";
 import { matchesPersonSearch } from "../../lib/people";
 import type { Collaborations, Dataset, GlassesMode, Person, PatentLinks } from "../../types";
 import {
@@ -44,7 +49,7 @@ import {
   type DomainKey,
 } from "../../lib/ternary";
 import { BOX_ROWS, BOX_COLS, computeBoxBins, boxGeom } from "../../lib/boxplot";
-import { hexRadius, hexbinCells, hexagonPath, hexAlpha, cssRgbToTuple } from "../../lib/hexbin";
+import { hexRadius, hexbinCells, cssRgbToTuple } from "../../lib/hexbin";
 import { aggregateGeo } from "../../lib/geoAggregate";
 import Tooltip from "../Tooltip/Tooltip";
 import "./ScatterView.css";
@@ -214,6 +219,7 @@ const IDLE_ANIM: AnimState = {
 
 export default function ScatterView({ dataset, people, patentLinks, collaborations, knownPersonIds }: ScatterViewProps) {
   const { state, dispatch } = useAppState();
+  const { layer } = useShards();
   const patentFilterOn = !!state.patentsOnly;
   // Filtering preserves the full cohort's axes and point sizes. It also narrows
   // the roster and aggregate presentations, independently of their selected mode.
@@ -241,15 +247,16 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
   // excluded.
   const [windowSwap, setWindowSwap] = useState<{
     people: Person[];
+    shard: typeof state.shard;
     window: string;
     scope: string;
     leaving: Person[];
     entering: Set<string>;
     /** True for the whole staged sequence, even when nobody enters or leaves. */
     active: boolean;
-  }>({ people, window: state.timeWindow, scope: state.scope, leaving: [], entering: new Set(), active: false });
+  }>({ people, shard:state.shard, window: state.timeWindow, scope: state.scope, leaving: [], entering: new Set(), active: false });
   if (windowSwap.people !== people) {
-    const sameScope = windowSwap.scope === state.scope;
+    const sameScope = windowSwap.scope === state.scope && windowSwap.shard === state.shard;
     const animate = sameScope && windowSwap.window !== state.timeWindow;
     // Same window and scope, new people array (e.g. the windowed shares just
     // arrived): carry on with whatever sequence is already running.
@@ -257,7 +264,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     const nextIds = new Set(people.map((p) => p.id));
     const prevIds = new Set(windowSwap.people.map((p) => p.id));
     setWindowSwap({
-      people,
+      people, shard:state.shard,
       window: state.timeWindow,
       scope: state.scope,
       leaving: animate ? windowSwap.people.filter((p) => !nextIds.has(p.id)) : carryOn ? windowSwap.leaving : [],
@@ -270,7 +277,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     });
     // A hovered circle that starts leaving goes pointer-events:none, which
     // browsers don't reliably report as a mouseleave — clear it by hand.
-    if (animate && hoveredId != null && !nextIds.has(hoveredId)) {
+    if (hoveredId != null && (windowSwap.shard !== state.shard || (animate && !nextIds.has(hoveredId)))) {
       setHoveredId(null);
       setHoverScreen(null);
     }
@@ -318,8 +325,19 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
   const triX = useCallback((u: number) => MARGIN + u * (size.width - 2 * MARGIN), [size]);
   const triY = useCallback((v: number) => MARGIN + v * (size.height - 2 * MARGIN), [size]);
 
+  const { minimized } = useGraphPanel();
+  const polygon = useMemo(() => state.mapMode === "domains" && state.shard !== "quantum"
+    ? domainPolygon(state.shard, size.width, size.height, minimized) : null,
+    [state.mapMode, state.shard, size.width, size.height, minimized]);
+  const dots = useMemo(() => polygon && !isGeoScope(state.scope)
+    ? individualPositions(polygon, filteredPeople) : null, [polygon, state.scope, filteredPeople]);
+
   const projectOf = useCallback(
     (p: Person): { cx: number; cy: number } => {
+      if (polygon && p.shardProfile?.shard === state.shard) {
+        const pos = dots?.get(p.id) ?? polygon.project(p);
+        return { cx: polygon.cx + pos.cx, cy: polygon.cy + pos.cy };
+      }
       // people without domain shares stay parked at their cartesian spot
       // and just fade out (below) instead of flying to a shared (0,0)
       // corner — keeps the transition legible instead of a pile-up.
@@ -339,7 +357,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
       }
       return { cx: xScale(p.x), cy: yScale(p.y) };
     },
-    [state.mapMode, xScale, yScale, triX, triY],
+    [state.mapMode, state.shard, polygon, dots, xScale, yScale, triX, triY],
   );
 
   const radiusScale = useMemo(() => {
@@ -379,17 +397,14 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
     return bin ? boxGeom(bin,state.boxOrient === "h",xScale,yScale) : null;
   }) : null,[boxBins,state.boxOrient,xScale,yScale]);
 
-  // ---- Hex density aggregation: Domains-only (see aggModeAllowed). Bins
-  // every person's already-projected screen position (same projectOf used
-  // for normal points), so it follows the ternary projection.
+  // The regional and country views share a honeycomb across all shards.
   const hexActive = state.aggMode === "hexdensity";
   const hexLayer = useMemo(() => {
     if (!hexActive) return null;
     const plotWidthPx = size.width - 2 * MARGIN;
-    const r = hexRadius(plotWidthPx);
-    const items = filteredPeople
-      .filter((p) => state.mapMode !== "domains" || hasShares(p))
-      .map((p) => {
+    const r = polygon?.gridRadius ?? hexRadius(plotWidthPx);
+    const cohort = polygon ? filteredPeople : filteredPeople.filter(p => state.mapMode !== "domains" || hasShares(p));
+    const items = polygon ? cohort.map(polygon.project) : cohort.map((p) => {
         const { cx, cy } = projectOf(p);
         const colorRgb: [number, number, number] =
           state.mapMode === "domains" ? cssRgbToTuple(domainColorOf(p)) : [0, 0, 0];
@@ -397,14 +412,17 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
       });
     const cells = hexbinCells(items, r);
     const maxCount = max(cells, (c) => c.count) ?? 1;
-    return { cells, maxCount, path: hexagonPath(r) };
-  }, [hexActive, state.mapMode, filteredPeople, projectOf, size.width]);
+    // Bin the same projected positions, so the overlay never moves a cell.
+    const hits = layer ? new Map(hexbinCells(items.filter((_, i) => layer.works.has(cohort[i].id)), r)
+      .map(cell => [cell.id, cell.count])) : null;
+    return { cells, maxCount, radius: r, hits };
+  }, [hexActive, state.mapMode, filteredPeople, projectOf, size.width, polygon, layer]);
 
   // ---- Clusters aggregation: Domains-only. Recolors every shared person
   // to their SOLID dominant-domain hue and force-packs them into three
   // loose bubbles centered on the ternary triangle's corners. Guarded
   // defensively against mapMode per the SET_MAP reducer note above.
-  const clustersActive = state.aggMode === "clusters" && state.mapMode === "domains";
+  const clustersActive = state.aggMode === "clusters" && state.mapMode === "domains" && !polygon;
 
   const vennCenters = useMemo<Record<DomainKey, { x: number; y: number }>>(() => {
     return {
@@ -439,6 +457,10 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
       return { label: key.toUpperCase(), x: c.x + (dx / len) * OFFSET, y: c.y + (dy / len) * OFFSET };
     });
   }, [vennCenters, vennCentroid]);
+
+  const field = useMemo(() => state.mapMode === "domains"
+    ? clusterFrame(state.shard, polygon, vennCenters, vennCentroid, domainLabelPos, hexLayer) : null,
+    [state.mapMode, state.shard, polygon, vennCenters, vennCentroid, domainLabelPos, hexLayer]);
 
   // Live-updated every render so the sim-start effect (keyed narrowly on
   // clustersActive/people, see below) can seed from the CURRENT projection
@@ -956,7 +978,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
   // are too many people for the reveal to stay legible, so it's pinned at
   // hexFade=1 (hex fully opaque, points fully hidden — see the opacity math
   // below, NOT 0, which would make the hex layer itself invisible instead).
-  const showPoints = !boxplotActive && !clustersActive && !groupsActive;
+  const showPoints = !boxplotActive && !clustersActive && !groupsActive && !(hexActive && isGeoScope(state.scope));
   // Patents keeps the point layer (unlike Boxplot/Clusters, which replace it
   // outright) but narrows it to holders — everyone else fades out, same as
   // the vanilla app's non-holder fade.
@@ -1032,6 +1054,80 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
 
   const ax = dataset.meta.axes;
 
+  const points = (showPoints || (boxplotActive && layer)) &&
+    pointLayer.map((p) => {
+      if (boxplotActive && !layer?.works.has(p.id)) return null;
+      const leaving = leavingPeople.includes(p);
+      const { cx, cy } = projectOf(p);
+      const exploding = anim.phase === "explode" && anim.burstOrigin != null;
+      // Frame 1 of the burst: every point is stacked on the bubble we
+      // just came from. The double-rAF flip (see the phase driver)
+      // then hands each one its own real position and CSS animates
+      // them outward.
+      const burstCx = exploding && !anim.flipped ? anim.burstOrigin!.cx : cx;
+      const burstCy = exploding && !anim.flipped ? anim.burstOrigin!.cy : cy;
+      const r = (boxplotActive ? 2.7 : polygon ? 4 : radiusScale(p)) * (leaving ? 0.35 : 1);
+      // in domains mode, a person without domain shares has nowhere
+      // meaningful to sit — keep them mounted at their cartesian spot
+      // (see projectOf) but faded out, so switching modes reads as a
+      // flight + fade rather than points vanishing/appearing outright.
+      const hiddenInDomains = state.mapMode === "domains" && (polygon ? !dots?.has(p.id) : !hasShares(p));
+      // Hovering a patent fades every holder NOT linked to it — the
+      // mirror of hovering a holder fading their unrelated patents.
+      const patentHoverDim = patentsActive && hoveredPatent != null && !patentOwners.get(hoveredPatent.id)?.has(p.id);
+      const hoverDim = (hoveredId != null && hoveredId !== p.id) || patentHoverDim;
+      const searchDim = state.search.trim() !== "" && !matchesPersonSearch(p, state.search);
+      let opacity = 0.88;
+      if (hiddenInDomains || leaving) opacity = 0;
+      else if (hoverDim) opacity *= 0.12;
+      else if (searchDim) opacity *= 0.22;
+      if (layer && !layer.works.has(p.id) && hoveredId !== p.id && state.pinnedPersonId !== p.id) opacity *= .11;
+      // hex density owns low zoom; points fade in as you zoom past
+      // HEX_FADE_LO and fully own the view again past HEX_FADE_HI.
+      if (hexActive) opacity *= 1 - hexFade;
+      const fill = boxplotActive ? "var(--thinker)" : dots?.get(p.id)?.fill ?? (state.mapMode === "domains" ? domainColorOf(p) : "var(--point)");
+      const fillOpacity = boxplotActive || state.mapMode === "domains" ? 1 : intensityScale(p);
+      const hexHidden = hexActive && hexFade >= 1;
+      const patentHidden = patentFilterOn && !(p.total_patents && p.total_patents > 0);
+      return (
+        <g key={p.id} className="patent-person" data-patent-hidden={patentHidden || undefined}>
+        <circle
+          data-person-id={p.id}
+          cx={burstCx}
+          cy={burstCy}
+          r={r / transform.k}
+          fill={fill}
+          fillOpacity={fillOpacity}
+          opacity={opacity}
+          style={{
+            pointerEvents: patentHidden || hiddenInDomains || hexHidden || exploding || leaving ? "none" : "auto",
+            ...(exploding ? { transition: EXPLODE_EASE } : null),
+          }}
+          className={
+            "point" +
+            (p.id === state.pinnedPersonId ? " pinned" : "") +
+            (swapActive ? " staged" : "") +
+            (leaving ? " leaving" : "") +
+            (enteringIds.has(p.id) ? " entering" : "")
+          }
+          onMouseEnter={(e) => {
+            setHoveredId(p.id);
+            setHoverScreen({ x: e.clientX, y: e.clientY });
+          }}
+          onMouseMove={(e) => setHoverScreen({ x: e.clientX, y: e.clientY })}
+          onMouseLeave={() => {
+            setHoveredId(null);
+            setHoverScreen(null);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            pinAndZoom(p);
+          }}
+        />
+        </g>
+      );
+    });
+
   return (
     <div className="scatter-view" ref={containerRef} data-patent-filter={patentFilterOn} data-domain-grouped={clustersActive}>
       <svg
@@ -1077,16 +1173,8 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
                 y2={size.height - MARGIN}
               />
             </g>
-          ) : (
-            <g className="chrome domain-triangle" aria-hidden={clustersActive}>
-              <polygon
-                className="tri-edge"
-                points={`${vennCenters.sensing.x},${vennCenters.sensing.y} ${vennCenters.communication.x},${vennCenters.communication.y} ${vennCenters.computing.x},${vennCenters.computing.y}`}
-              />
-              <line className="axis-cross" x1={vennCentroid.x} y1={vennCentroid.y} x2={vennCenters.sensing.x} y2={vennCenters.sensing.y} />
-              <line className="axis-cross" x1={vennCentroid.x} y1={vennCentroid.y} x2={vennCenters.communication.x} y2={vennCenters.communication.y} />
-              <line className="axis-cross" x1={vennCentroid.x} y1={vennCentroid.y} x2={vennCenters.computing.x} y2={vennCenters.computing.y} />
-            </g>
+          ) : field && (
+            <ClusterField target={field} zoom={transform.k} hexFade={hexFade}>{points}</ClusterField>
           )}
 
           {/* Rendered here (before the point layer) rather than alongside
@@ -1116,84 +1204,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
             </g>
           )}
 
-          {/* showPoints is already false for every universities-mode phase
-              (converge/revealUnis/hideUnis all require groupsActive),
-              so the normal point layer is suppressed during those on its own.
-              The "explode" phase DOES run through here — it is the normal
-              per-person rendering, only with each circle's starting position
-              forced to the clicked bubble's centre for one frame. */}
-          {showPoints &&
-            pointLayer.map((p) => {
-              const leaving = leavingPeople.includes(p);
-              const { cx, cy } = projectOf(p);
-              const exploding = anim.phase === "explode" && anim.burstOrigin != null;
-              // Frame 1 of the burst: every point is stacked on the bubble we
-              // just came from. The double-rAF flip (see the phase driver)
-              // then hands each one its own real position and CSS animates
-              // them outward.
-              const burstCx = exploding && !anim.flipped ? anim.burstOrigin!.cx : cx;
-              const burstCy = exploding && !anim.flipped ? anim.burstOrigin!.cy : cy;
-              const r = radiusScale(p) * (leaving ? 0.35 : 1);
-              // in domains mode, a person without domain shares has nowhere
-              // meaningful to sit — keep them mounted at their cartesian spot
-              // (see projectOf) but faded out, so switching modes reads as a
-              // flight + fade rather than points vanishing/appearing outright.
-              const hiddenInDomains = state.mapMode === "domains" && !hasShares(p);
-              // Hovering a patent fades every holder NOT linked to it — the
-              // mirror of hovering a holder fading their unrelated patents.
-              const patentHoverDim = patentsActive && hoveredPatent != null && !patentOwners.get(hoveredPatent.id)?.has(p.id);
-              const hoverDim = (hoveredId != null && hoveredId !== p.id) || patentHoverDim;
-              const searchDim = state.search.trim() !== "" && !matchesPersonSearch(p, state.search);
-              let opacity = 0.88;
-              if (hiddenInDomains || leaving) opacity = 0;
-              else if (hoverDim) opacity *= 0.12;
-              else if (searchDim) opacity *= 0.22;
-              // hex density owns low zoom; points fade in as you zoom past
-              // HEX_FADE_LO and fully own the view again past HEX_FADE_HI.
-              if (hexActive) opacity *= 1 - hexFade;
-              const fill =
-                state.mapMode === "domains" ? domainColorOf(p) : "var(--point)";
-              const fillOpacity = state.mapMode === "domains" ? 1 : intensityScale(p);
-              const hexHidden = hexActive && hexFade >= 1;
-              const patentHidden = patentFilterOn && !(p.total_patents && p.total_patents > 0);
-              return (
-                <g key={p.id} className="patent-person" data-patent-hidden={patentHidden || undefined}>
-                <circle
-                  data-person-id={p.id}
-                  cx={burstCx}
-                  cy={burstCy}
-                  r={r / transform.k}
-                  fill={fill}
-                  fillOpacity={fillOpacity}
-                  opacity={opacity}
-                  style={{
-                    pointerEvents: patentHidden || hiddenInDomains || hexHidden || exploding || leaving ? "none" : "auto",
-                    ...(exploding ? { transition: EXPLODE_EASE } : null),
-                  }}
-                  className={
-                    "point" +
-                    (p.id === state.pinnedPersonId ? " pinned" : "") +
-                    (swapActive ? " staged" : "") +
-                    (leaving ? " leaving" : "") +
-                    (enteringIds.has(p.id) ? " entering" : "")
-                  }
-                  onMouseEnter={(e) => {
-                    setHoveredId(p.id);
-                    setHoverScreen({ x: e.clientX, y: e.clientY });
-                  }}
-                  onMouseMove={(e) => setHoverScreen({ x: e.clientX, y: e.clientY })}
-                  onMouseLeave={() => {
-                    setHoveredId(null);
-                    setHoverScreen(null);
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    pinAndZoom(p);
-                  }}
-                />
-                </g>
-              );
-            })}
+          {!field && !boxplotActive && points}
 
           {clustersActive && clusterPositions && (
             <g className="agg-clusters">
@@ -1213,6 +1224,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
                 let opacity = 0.88;
                 if (hoverDim) opacity *= 0.12;
                 else if (searchDim) opacity *= 0.22;
+                if (layer && !layer.works.has(p.id) && hoveredId !== p.id && state.pinnedPersonId !== p.id) opacity *= .11;
                 return (
                   <circle
                     key={p.id}
@@ -1305,6 +1317,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
                   <circle
                     key={g.scope}
                     data-scope={g.scope}
+                    data-layer-muted={!!layer && !layer.counts.has(g.scope) || undefined}
                     role="button"
                     tabIndex={0}
                     aria-label={`${g.label} · ${g.count} people. Explore ${g.scope.startsWith("country:") ? "country" : "university"}`}
@@ -1387,29 +1400,9 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
             {boxGeometries.map((geometry,index) => <BoxPlotGlyph key={index} geometry={geometry} zoom={transform.k}
               onFlip={() => dispatch({type:"SET_BOX_ORIENT",orient:state.boxOrient === "h" ? "v" : "h"})} />)}
           </g>}
+          {boxplotActive && layer && <g className="layer-axis-hits">{points}</g>}
 
-          {hexLayer && (
-            <g className="agg-hex">
-              {hexLayer.cells.map((c) => {
-                const alpha = hexAlpha(c.count, hexLayer.maxCount);
-                const fill =
-                  state.mapMode === "domains"
-                    ? `rgb(${Math.round(c.sumR / c.count)}, ${Math.round(c.sumG / c.count)}, ${Math.round(c.sumB / c.count)})`
-                    : "var(--point)";
-                return (
-                  <path
-                    key={c.id}
-                    className="hex"
-                    d={hexLayer.path}
-                    transform={`translate(${c.x},${c.y})`}
-                    fill={fill}
-                    fillOpacity={alpha * hexFade}
-                    strokeWidth={1 / transform.k}
-                  />
-                );
-              })}
-            </g>
-          )}
+
         </g>
       </svg>
 
@@ -1421,19 +1414,17 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
           <div className="pole pole-right">{ax.x.pos.toUpperCase()}</div>
         </div>
       )}
-      {state.mapMode === "domains" && (
+      {clustersActive && (
         <div className="pole-labels">
-          {(clustersActive ? groupLabelPos : domainLabelPos).map((p) => (
-            <div key={p.label} className={"pole pole-tri" + (clustersActive ? " pole-group" : "")} style={{ left: p.x, top: p.y }}>
-              {p.label}
-            </div>
+          {groupLabelPos.map(p => (
+            <div key={p.label} className="pole pole-tri pole-group" style={{ left:p.x, top:p.y }}>{p.label}</div>
           ))}
         </div>
       )}
 
-      {clustersActive && (
+      {clustersActive && !layer && (
         <div className="domain-legend">
-          <div className="legend-head">Domains · Primary domain</div>
+          <div className="legend-head">Clusters · Primary domain</div>
           <div className="legend-caption">
             emphasis: {EMPHASIS_LABEL[state.glassesMode] ?? state.glassesMode} · colour: Primary domain + boundary
             stripes · representation: Primary domain
@@ -1518,7 +1509,7 @@ export default function ScatterView({ dataset, people, patentLinks, collaboratio
           left: (hoveredGroup?.scope === inspectedGroup.scope ? hoveredGroup.x : transform.applyX(inspectedGroup.cx)) + 14,
           top: (hoveredGroup?.scope === inspectedGroup.scope ? hoveredGroup.y : transform.applyY(inspectedGroup.cy)) + 14,
         }}>
-          {inspectedGroup.label} · {inspectedGroup.count} {inspectedGroup.count === 1 ? "person" : "people"}
+          {inspectedGroup.label} · <span className="group-count">{inspectedGroup.count}</span> {inspectedGroup.count === 1 ? "person" : "people"}
           {inspectedGroup.totalCount !== inspectedGroup.count && ` positioned of ${inspectedGroup.totalCount}`}
         </div>
       )}

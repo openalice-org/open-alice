@@ -1,6 +1,6 @@
 import { disciplineSelection } from "./disciplineSelection";
 import { arc, type DefaultArcObject } from "d3-shape";
-import { PROFILE_FILLS, visitSceneBlocks, type FieldScene } from "./dynamicFields";
+import { visitSceneBlocks, type FieldScene } from "./dynamicFields";
 import { arcFill, sectorBandH, type TaxRings } from "./taxonomy";
 
 export interface FieldEmphasis { universities:ReadonlySet<string>; strength:number }
@@ -32,9 +32,9 @@ export function paintFieldScene(canvas:HTMLCanvasElement,scene:FieldScene,rings:
     ctx.globalAlpha=(b.opacity??1)*.94*(emphasis?.universities.has(b.owner.university) ? 1 : backdrop);
     ctx.strokeStyle="rgba(255,255,255,.5)"; ctx.lineWidth=.4;
     let start=a0;
-    for(let i=0;i<4;i++) {
+    for(let i=0;i<scene.fills.length;i++) {
       const end=start+(a1-a0)*b.shares[i];
-      if(end>start) { path(start,end,r0,r1); ctx.fillStyle=PROFILE_FILLS[i]; ctx.fill(); ctx.stroke(); }
+      if(end>start) { path(start,end,r0,r1); ctx.fillStyle=scene.fills[i]; ctx.fill(); ctx.stroke(); }
       start=end;
     }
   });

@@ -1,3 +1,4 @@
+import { useShards } from "../../state/ShardContext";
 import type { CSSProperties } from "react";
 import type { GeoProjection } from "d3-geo";
 import { UNI_GEO } from "../../lib/uniGeo";
@@ -29,6 +30,7 @@ export default function CountryLogos({
   onLeave: () => void;
   onChoose: (name: string) => void;
 }) {
+  const { layer } = useShards();
   const { marks, artworkBounds, columnLeft, leaderOffsets, captions } = composition;
   const { s, tx, ty } = fit;
   // northern campuses first, so the entrance runs top to bottom
@@ -48,7 +50,7 @@ export default function CountryLogos({
               ? columnLeft.left + artworkBounds[mark.file].visibleWidth + 12
               : columnLeft.right - 12;
           return (
-            <g key={item.name} style={{ "--logo-delay": `${i * 65}ms` } as CSSProperties}>
+            <g key={item.name} data-layer-muted={!!layer && !layer.counts.has(item.name) || undefined} style={{ "--logo-delay": `${i * 65}ms` } as CSSProperties}>
               <line
                 pathLength={1}
                 data-active={item.name === activeName}
@@ -69,6 +71,7 @@ export default function CountryLogos({
           <g
             key={item.name}
             className="institution-logo"
+            data-layer-muted={!!layer && !layer.counts.has(item.name) || undefined}
             data-active={item.name === activeName}
             role="button"
             tabIndex={0}

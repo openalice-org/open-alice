@@ -1,6 +1,7 @@
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import type { PersonPaper } from "./personPapers";
 import { cellPath, mixHex } from "./taxonomy";
+import { simulatedDomains } from "../fields/mockShards";
 import { DOMAIN_COLORS } from "./ternary";
 import type { MosaicIsland } from "./mosaic";
 
@@ -48,6 +49,11 @@ export function paperSquares(papers: PersonPaper[], cell: MosaicIsland["cell"]):
       cell.r0 + leaf.y1,
     );
     if (!d) continue;
+    if (paper.mockDomain) {
+      const colour = simulatedDomains.find(d=>d.id===paper.mockDomain)!.colour;
+      out.push({id:paper.wid, d, fill:mixHex(colour,"#ffffff",.4)});
+      continue;
+    }
     const domain = leadingDomain(paper);
     out.push({ id: paper.wid, d, fill: domain ? mixHex(DOMAIN_COLORS[domain], "#ffffff", 0.4) : "#d9d9d6" });
   }

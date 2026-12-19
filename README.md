@@ -1,5 +1,8 @@
 # Open Alice
 
+> **[Deep Ontology · interaction draft](docs/deep-ontology.md)**
+> Photonics, Nanofabrication, field overlaps and Sensing subdomains use simulated data.
+
 Interactive map of quantum research in the Nordic and Baltic regions: researchers, topics, collaborations and
 patent links, built from open scholarly data.
 

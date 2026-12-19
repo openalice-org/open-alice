@@ -1,5 +1,4 @@
-/* One scrolling page: opening a researcher moves the surrounding page chrome
-   above the viewport as well as the preceding rows. Scroll up to browse/search. */
+/* Keep the controls and column titles together while the roster scrolls. */
 .researcher-study .study-table-overlay {
   position: fixed;
   inset: 0;
@@ -7,6 +6,7 @@
   background: var(--paper);
   overflow-y: auto;
   overflow-anchor: none;
+  scroll-padding-top: 96px;
   padding: 0 72px 24px 108px;
 }
 .researcher-study .study-table-overlay::before { content: ""; display: block; height: 100px; }
@@ -29,66 +29,134 @@
 .researcher-study .study-table-page-footer .colophon { position: relative; left: auto; top: auto; bottom: auto; max-width: none; padding-left: 0; }
 
 .researcher-study .study-table-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 14px;
+  padding-top: 7px;
+}
+
+.researcher-study .study-table-toolbar button:not(.shard-domain) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+}
+.researcher-study .study-table-toolbar button:not(.shard-domain):enabled:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--line-soft);
+}
+.researcher-study .study-list-search {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--line);
-  flex-shrink: 0;
+  color: var(--ink-dim);
+  min-width: 0;
+  margin-left: 9px;
 }
-
-.researcher-study .study-table-toolbar input {
-  flex: 1;
-  max-width: 340px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--paper-deep);
-  font-size: 13px;
+.researcher-study .study-list-search input {
+  appearance: none;
+  min-width: 0;
+  width: 0;
+  max-width: 230px;
+  margin-left: 5px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 5px 0;
+  color: var(--ink);
+  font: 13px var(--sans);
+  background: transparent;
+  opacity: 0;
   outline: none;
 }
-
-.researcher-study .study-table-count {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--ink-dim);
-  white-space: nowrap;
+.researcher-study .study-list-search input:focus { border-color: var(--ink-faint); }
+.researcher-study .study-list-search[data-expanded] input { width: 100%; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .researcher-study .study-list-search input { transition: width 240ms ease, opacity 160ms ease; }
+}
+/* The divider doubles as domain navigation. Keep its full hit area in
+   the toolbar, with room above for a label and below for the pointer. */
+.researcher-study .study-table-toolbar .shard-overview {
+  grid-column: 1 / -1;
+  height: 30px;
+  min-width: 0;
+  margin: 0;
+}
+.study-table-toolbar .shard-domain {
+  height: 100%;
+}
+.study-table-toolbar .shard-domain::before {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 5px;
+  height: 2px;
+  margin: 0;
+  border-radius: 0;
+  opacity: .72;
+  box-shadow: none;
+}
+.study-domain-ink {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 5px;
+  height: 2px;
+  pointer-events: none;
+  opacity: 0;
+}
+.study-domain-ink[data-filled] { opacity: 1; }
+.study-table-toolbar .shard-domain[aria-pressed="true"]::before { opacity: 1; }
+.study-table-toolbar .shard-domain[data-preview]::before {
+  opacity: 1;
+  transform: scaleY(2.5);
+  box-shadow: none;
+}
+.study-table-toolbar .shard-domain:focus-visible { outline-offset: -1px; }
+.study-table-toolbar .shard-domain-name {
+  font-size: 11px;
+  padding-inline: 12px;
+  bottom: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-domain-ink { transition: opacity 160ms ease; }
+  .study-table-toolbar .shard-domain::before { transition: transform 180ms ease, opacity 160ms ease; }
+  .study-table-toolbar .shard-domain-name:not(:empty) { animation: list-domain-label 140ms ease-out; }
+  .study-table-toolbar .shard-overview:not([data-explored]) .shard-domain::before {
+    animation: list-domain-wave 460ms ease-in-out calc(480ms + var(--wave-index) * 125ms);
+  }
+}
+@keyframes list-domain-wave {
+  45% { transform: scaleY(1.8); opacity: 1; }
+}
+@keyframes list-domain-label {
+  from { opacity: 0; transform: translateY(2px); }
 }
 
 .researcher-study .study-table-pager {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--ink-dim);
+  justify-self: end;
+  margin-right: 14px;
+  gap: 4px;
+  font: 12px var(--mono);
+  color: var(--ink-faint);
 }
-
-.researcher-study .study-table-pager button {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  font-size: 15px;
+.researcher-study .study-table-pager svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.researcher-study .study-table-pager button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.researcher-study .study-table-pager button:not(:disabled):hover {
-  background: var(--line-soft);
-}
-
-.researcher-study .study-table-scroll {
-  overflow: visible;
-}
+.researcher-study .study-table-pager button:disabled { opacity: .3; cursor: default; }
 
 .researcher-study .study-people-table {
   width: 100%;
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 12.5px;
 }
 
@@ -96,12 +164,18 @@
   position: sticky;
   top: 0;
   background: var(--paper);
-  z-index: 1;
+  z-index: 4;
+}
+
+.researcher-study .study-people-table td.study-tools-cell,
+.researcher-study .study-people-table td.study-tail-cell {
+  padding: 0;
+  border: 0;
 }
 
 .researcher-study .study-people-table th {
   text-align: left;
-  padding: 10px 14px;
+  padding: 0;
   font-family: var(--sans);
   font-weight: 600;
   font-size: 11px;
@@ -109,9 +183,19 @@
   text-transform: uppercase;
   color: var(--ink-dim);
   border-bottom: 1px solid var(--line);
-  cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
 }
+.researcher-study .study-people-table th button {
+  width: 100%;
+  padding: 5px 6px 10px 14px;
+  text-align: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.researcher-study .study-people-table th button:focus-visible { outline-offset: -2px; }
 
 .researcher-study .study-people-table th:hover {
   color: var(--ink);
@@ -420,10 +504,49 @@
 }
 
 /* Keep the inline explorer inside the existing list columns. */
-.researcher-study .study-people-table { table-layout: fixed; }
-.researcher-study .study-people-table th:first-child { width: 27%; }
-.researcher-study .study-people-table th:nth-child(2) { width: 37%; }
-.researcher-study .study-people-table th:nth-child(3), .researcher-study .study-people-table th:nth-child(4) { width: 18%; white-space: normal; }
+.researcher-study .study-people-table col:first-child { width: 27%; }
+.researcher-study .study-people-table col:nth-child(2) { width: 37%; }
+.researcher-study .study-people-table col:nth-child(3),
+.researcher-study .study-people-table col:nth-child(4) { width: 18%; }
+.researcher-study .study-people-table col:last-child { width: 0%; }
+.researcher-study .study-people-table[data-patents] col:nth-child(2) { width: 26%; }
+.researcher-study .study-people-table[data-patents] col:nth-child(3) { width: 16%; }
+.researcher-study .study-people-table[data-patents] col:nth-child(4) { width: 19%; }
+.researcher-study .study-people-table[data-patents] col:last-child { width: 12%; }
+
+/* Keep one column grid while the patent filter changes the rows. */
+.researcher-study .study-people-table .study-patent-cell {
+  padding-inline: 0;
+  overflow: hidden;
+}
+.researcher-study .study-people-table td.study-patent-cell > span { padding-left: 14px; }
+.researcher-study .study-people-table .study-patent-cell > * {
+  display: block;
+  white-space: nowrap;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(8px);
+}
+.researcher-study .study-people-table[data-patents] .study-patent-cell > * {
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .researcher-study .study-people-table col { transition: width 420ms cubic-bezier(.3,0,.2,1); }
+  .researcher-study .study-people-table .study-patent-cell > * {
+    transition: opacity 120ms ease, transform 150ms ease, visibility 0s linear 150ms;
+  }
+  .researcher-study .study-people-table[data-patents] .study-patent-cell > * {
+    transition: opacity 210ms ease 130ms, transform 260ms ease 110ms;
+  }
+  @starting-style {
+    .researcher-study .study-people-table[data-patents] .study-patent-cell > * {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+  }
+}
 .researcher-study .study-people-table > tbody > tr:not(.study-detail-row) > td { white-space: normal; overflow-wrap: anywhere; }
 .researcher-study .study-people-table .study-detail-row > td { white-space: normal; }
 .researcher-study .study-people-table .study-detail-row:hover { background: transparent; }
@@ -446,9 +569,8 @@
 @media (max-width: 850px) {
   .researcher-study .study-table-overlay { padding: 0 16px 24px; }
   .researcher-study .study-table-overlay::before { height: 80px; }
-  .researcher-study .study-table-toolbar { flex-wrap: wrap; gap: 10px; padding: 12px; }
-  .researcher-study .study-table-pager { margin-left: 0; }
-  .researcher-study .study-people-table th, .researcher-study .study-people-table td { padding-left: 8px; padding-right: 8px; }
+  .researcher-study .study-people-table th button, .researcher-study .study-people-table td { padding-left: 8px; padding-right: 8px; }
+  .researcher-study .study-people-table td.study-patent-cell > span { padding-left: 8px; }
   .researcher-study .study-people-table .study-detail-row > td { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .researcher-study .study-person-row-chevron { transition: none; } }

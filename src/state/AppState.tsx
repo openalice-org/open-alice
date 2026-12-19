@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import type { SensingArea } from "../fields/sensingAreas";
 import type { AggMode, BoxOrient, GlassesMode, MapMode, TimeWindow } from "../types";
 import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
@@ -6,6 +7,11 @@ import { aggModeAllowed } from "../lib/aggMode";
 import { enterHistoryEntry } from "../lib/navHistory";
 
 export interface AppState {
+  shard: import("../fields/mockShards").Shard;
+  sharedWith: import("../fields/mockShards").Shard[];
+  domainFilter: string | null;
+  sensingArea: SensingArea | null;
+  layerKey: import("../fields/layers").LayerKey | null;
   scope: string; // institution name | "country:XX" | "Nordics"
   glassesMode: GlassesMode;
   mapMode: MapMode;
@@ -100,6 +106,11 @@ function saveViewConfig(mode: MapMode, config: ViewConfig): void {
 
 function baseInitialState(): AppState {
   return {
+    shard: "quantum",
+    sharedWith: [],
+    domainFilter: null,
+    sensingArea: null,
+    layerKey: null,
     scope: NORDICS_SCOPE,
     glassesMode: "quantum_h_index",
     mapMode: "geo",
@@ -135,6 +146,10 @@ function createInitialState(): AppState {
 }
 
 type Action =
+  | { type: "SET_LAYER"; key: AppState["layerKey"] }
+  | { type: "SET_SHARD"; shard: AppState["shard"]; keep: string | null }
+  | { type: "SET_DOMAIN_FILTER"; domain: string | null; area?: SensingArea }
+  | { type: "SET_SHARED_ONLY"; shard: AppState["shard"]; enabled: boolean }
   | { type: "SET_SCOPE"; scope: string }
   | { type: "SET_GLASSES"; mode: GlassesMode }
   | { type: "SET_MAP"; mode: MapMode; scope?: string }
@@ -180,6 +195,20 @@ function normalizePresentation(state: AppState): AppState {
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case "SET_LAYER":
+      return { ...state, layerKey: action.key };
+    case "SET_SHARD":
+      if (state.shard === action.shard) return state;
+      return normalizePresentation({ ...state, shard: action.shard, sharedWith: [], domainFilter: null, sensingArea: null,
+        pinnedPersonId: action.keep, focusPersonId: null,
+        explorerPersonId: state.explorerPersonId ? action.keep : null });
+    case "SET_DOMAIN_FILTER": {
+      const sensingArea = state.shard === "quantum" && action.domain === "sensing" ? action.area ?? null : null;
+      if (state.domainFilter === action.domain && state.sensingArea === sensingArea) return state;
+      return { ...state, domainFilter: action.domain, sensingArea, pinnedPersonId: null, focusPersonId: null };
+    }
+    case "SET_SHARED_ONLY":
+      return { ...state, sharedWith: action.enabled ? [...state.sharedWith,action.shard] : state.sharedWith.filter(id=>id!==action.shard), pinnedPersonId: null, focusPersonId: null };
     case "SET_SCOPE": {
       if (action.scope === state.scope) return state;
       const mapMode = nextMapMode(state.mapMode, action.scope);

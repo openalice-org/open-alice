@@ -6,15 +6,33 @@
   justify-content: center;
 }
 
-/* Reserve the aid panel's width plus a gap, so the eastern edge of the map
-   (Finland) never slides underneath it. */
-.geo-view.has-panel {
-  padding-right: 460px;
+.geo-svg {
+  width: 85%;
+  height: min(100%, max(860px, 85%));
 }
 
-.geo-svg {
-  width: min(100%, 1100px);
+/* Country artwork runs to the edge of its viewBox. Leave room for the
+   switch and footer. The overview already includes its own margins. */
+.geo-view[data-country] .geo-svg {
+  max-height: calc(100% - 136px);
+}
+
+/* Keep the original open-panel fit and move the whole SVG as one scene.
+   All marks, outlines and hit targets share the same viewBox. */
+.geo-view.has-panel .geo-svg {
+  --panel-space: 460px;
+  width: min(calc(100% - var(--panel-space)), 1100px);
   height: min(100%, 780px);
+  transform: translateX(calc(var(--panel-space) / -2));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .geo-svg {
+    transition-property: transform, width, height;
+    transition-duration: 580ms;
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+  }
+  .geo-view.has-panel .geo-svg { transition-duration: 640ms; }
 }
 
 .geo-node {
@@ -37,61 +55,28 @@
   transition: fill 0.25s ease;
 }
 
-/* Nordics overview: the land itself reacts to the mouse, like its bubble */
+/* Keep coastlines legible under the heat while letting the field lead. */
 .geo-outline[data-hoverable] {
+  stroke: rgba(68, 68, 63, .58);
+  stroke-width: 1;
   pointer-events: all;
   cursor: pointer;
 }
 .geo-outline[role="button"]:focus-visible {outline:none;stroke:var(--thinker);stroke-width:2.5;}
 
-/* Hovered bubble: a small grow, with a soft white glow centred behind it. */
-.geo-hover-fx {
-  transform: scale(1);
-  transition: transform 0.25s ease;
-}
-.geo-hover-fx[data-on] {
-  transform: scale(1.07);
-}
-/* First visit only (see INTRO_* in GeoView.tsx): the land fades in, then the dots pop in
-   as a wave from Sweden with a small bounce. */
-.geo-land[data-intro] {
-  animation: geo-intro-fade 750ms ease-out both;
-}
-.geo-hover-fx[data-intro] {
-  animation: geo-intro-in 380ms cubic-bezier(0.22, 0.7, 0.3, 1) var(--arrive, 120ms) backwards;
-}
-@keyframes geo-intro-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes geo-intro-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.02);
-  }
-  35% {
-    opacity: 1;
-  }
-  68% {
-    transform: scale(1.18);
-  }
-  84% {
-    transform: scale(0.98);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-.geo-hover-halo {
-  fill: #fff;
-  opacity: 0;
-  filter: blur(12px);
+.university-heat {
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  fill-rule: evenodd;
+  stroke: var(--paper);
+  transition-property: none;
+  stroke-linejoin: round;
 }
-.geo-hover-fx[data-on] .geo-hover-halo {
-  opacity: 0.55;
+.university-heat path { vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: no-preference) {
+  .university-heat {
+    transition-property: color;
+    transition-timing-function: cubic-bezier(.333,.333,.667,1);
+  }
 }
 
 /* the scene that is zooming away must not react to the mouse any more */
@@ -99,7 +84,7 @@
   pointer-events: none;
 }
 
-/* ...and the country darkens slightly while it or its bubble is hovered */
+/* Country paths and ranking rows share the same highlight. */
 .geo-outline[data-hovered] {
   fill: color-mix(in srgb, var(--paper-deep) 88%, var(--ink));
 }
@@ -119,12 +104,6 @@
 .geo-node:hover .geo-pie-fallback {
   stroke: var(--ink);
   stroke-width: 1.5;
-}
-
-/* Aid-panel pie only (see PieGlyph's `highlight` mode) — its fill crossfades
-   between grey/vivid/faded as the hovered domain section changes. */
-.pie-slice-transition {
-  transition: fill 0.3s ease;
 }
 
 .inst-label {
@@ -216,10 +195,6 @@
   gap: 14px;
 }
 
-.aid-pie-svg {
-  flex: none;
-}
-
 .aid-caption {
   font-family: var(--serif);
   font-style: italic;
@@ -281,10 +256,6 @@
   white-space: nowrap;
 }
 
-/* Nordics overview: the plain panel — one centred pie, three one-line domain rows */
-.aid-overview-simple {
-  justify-content: center;
-}
 .geo-aid-panel[data-simple] .aid-domain {
   padding: 13px 10px;
   border-top: 0;
@@ -324,6 +295,23 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+.app-root :is(.geo-aid-panel,.scatter-panel,.tax-roster) .aid-heading {
+  flex:none;
+  /* Keep the colour bar under the pointer even with a two-line subject. */
+  padding-top: 10px;
+  padding-bottom: 14px;
+  padding-right: 12px;
+  min-height: 81px;
+  box-sizing: border-box;
+  align-items: center;
+}
+.app-root :is(.geo-aid-panel,.scatter-panel,.tax-roster) .aid-head {
+  margin:0;
+  font: 500 24px/28px var(--serif);
+  white-space: pre-line;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .aid-heading .aid-sub {
   margin-top: 2px;
@@ -513,15 +501,8 @@
   color: var(--ink-faint);
 }
 
-/* Drilling into a country (or back out) is staged, half and half. The two scenes sit in a zoom (--s, --bx, --by
-   are set inline: the scale and shift between the two map fits) and every piece moves in its own way, per
-   direction (data-dir on the svg):
-     in   (Nordics -> country): 1st half the camera zooms to the country while the other countries fade;
-                                2nd half its circle splits into the universities, which fan out.
-     out  (country -> Nordics): 1st half the universities merge into the country's circle;
-                                2nd half the camera zooms out while the other countries fade back in.
-     swap (anything else):      a plain cross-zoom.
-   The duration is --geo-ms, set from GEO_ZOOM_MS in GeoView.tsx. */
+/* The map fits share the same zoom duration. The heat gives way to
+   the country's institutions as the outlines move into place. */
 .geo-scene-in {
   animation: geo-scene-in var(--geo-ms, 1200ms) cubic-bezier(0.65, 0, 0.35, 1) both;
 }
@@ -562,20 +543,9 @@
   display: none;
 }
 
-/* ---- in: the other countries (outlines, circles, names) fade out while the camera zooms ---- */
-.geo-svg[data-dir="in"] .geo-scene-out :is(.geo-outline, .geo-node-body, .geo-labels) {
+/* Fade the heat out before the campus logos come into focus. */
+.geo-svg[data-dir="in"] .geo-scene-out :is(.geo-outline, .university-heat, .geo-labels) {
   animation: geo-fade-out calc(var(--geo-ms, 1200ms) * 0.45) ease both;
-}
-/* ...but the country's own circle stays whole through the zoom, then gives way as it splits */
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="SE"] .geo-node[data-cc="SE"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="NO"] .geo-node[data-cc="NO"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="DK"] .geo-node[data-cc="DK"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="IS"] .geo-node[data-cc="IS"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="FI"] .geo-node[data-cc="FI"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="EE"] .geo-node[data-cc="EE"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="LV"] .geo-node[data-cc="LV"] .geo-node-body,
-.geo-svg[data-dir="in"] .geo-scene-out[data-skip="LT"] .geo-node[data-cc="LT"] .geo-node-body {
-  animation: geo-circle-split var(--geo-ms, 1200ms) ease both;
 }
 /* the universities wait for the zoom, then slide out of the country's centre; their names come last */
 .geo-svg[data-dir="in"] .geo-scene-in .geo-split {
@@ -592,18 +562,7 @@
 .geo-svg[data-dir="out"] .geo-scene-out .geo-labels {
   animation: geo-fade-out calc(var(--geo-ms, 1200ms) * 0.2) ease both;
 }
-/* ...the country's circle forms where they met, then the camera zooms out and the others fade back in */
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="SE"] .geo-node[data-cc="SE"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="NO"] .geo-node[data-cc="NO"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="DK"] .geo-node[data-cc="DK"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="IS"] .geo-node[data-cc="IS"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="FI"] .geo-node[data-cc="FI"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="EE"] .geo-node[data-cc="EE"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="LV"] .geo-node[data-cc="LV"] .geo-node-body,
-.geo-svg[data-dir="out"] .geo-scene-in[data-skip="LT"] .geo-node[data-cc="LT"] .geo-node-body {
-  animation: geo-circle-appear calc(var(--geo-ms, 1200ms) * 0.25) ease-out calc(var(--geo-ms, 1200ms) * 0.3) both;
-}
-.geo-svg[data-dir="out"] .geo-scene-in :is(.geo-outline, .geo-node-body, .geo-labels) {
+.geo-svg[data-dir="out"] .geo-scene-in :is(.geo-outline, .geo-labels) {
   animation: geo-fade-in calc(var(--geo-ms, 1200ms) * 0.45) ease calc(var(--geo-ms, 1200ms) * 0.5) both;
 }
 
@@ -618,11 +577,8 @@
 .geo-svg[data-dir="out"] .geo-scene-in[data-logos] {
   animation-name: geo-zoom-in-now;
 }
-.geo-svg[data-dir="out"] .geo-scene-in[data-logos] :is(.geo-outline, .geo-node-body, .geo-labels) {
+.geo-svg[data-dir="out"] .geo-scene-in[data-logos] :is(.geo-outline, .geo-labels) {
   animation: geo-fade-in calc(var(--geo-ms, 1200ms) * 0.5) ease calc(var(--geo-ms, 1200ms) * 0.2) both;
-}
-.geo-svg[data-dir="out"] .geo-scene-in[data-logos][data-skip] .geo-node-body {
-  animation: geo-circle-appear calc(var(--geo-ms, 1200ms) * 0.3) ease-out calc(var(--geo-ms, 1200ms) * 0.4) both;
 }
 /* no fade: the zooming country is the only copy of itself until the Nordics map takes over at the end */
 @keyframes geo-zoom-out-now {
@@ -702,30 +658,6 @@
   }
   to {
     transform: translate(var(--bx), var(--by)) scale(var(--s));
-  }
-}
-
-@keyframes geo-circle-split {
-  0%,
-  48% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  64%,
-  100% {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-}
-
-@keyframes geo-circle-appear {
-  from {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
   }
 }
 
@@ -925,100 +857,6 @@
 @media (prefers-reduced-motion: reduce) {
   .study-hover-card[data-ready="true"] {
     animation: none;
-  }
-}
-
-/* ---- The thin ring around the panel pie: back to all domains ------------------------------------- */
-.study-pie-all {
-  cursor: pointer;
-  outline: none; /* the ring itself shows focus (see :focus-visible below) */
-}
-.study-pie-all-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 14;
-  pointer-events: stroke;
-}
-.study-pie-all-line {
-  fill: none;
-  stroke: var(--ink-faint);
-  stroke-width: 1.4;
-  opacity: 0.25;
-  pointer-events: none;
-  transition: opacity 180ms ease, stroke-width 180ms ease;
-}
-.study-pie-all[data-active="true"] .study-pie-all-line {
-  opacity: 1;
-  stroke-width: 2;
-}
-.study-pie-all:focus-visible {
-  outline: none;
-}
-.study-pie-all:focus-visible .study-pie-all-line {
-  stroke: var(--ink);
-  stroke-width: 2.5;
-  opacity: 1;
-}
-.study-pie-all-sweep {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 18 82;
-  opacity: 0;
-  pointer-events: none;
-  transform: rotate(-90deg);
-}
-.study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
-  animation: study-ring-turn 1000ms cubic-bezier(0.333333, 0, 0.666667, 1) 1;
-}
-@keyframes study-ring-turn {
-  0% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.8;
-  }
-  75% {
-    opacity: 0.8;
-  }
-  100% {
-    stroke-dashoffset: -100;
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .study-pie-all-line {
-    transition: none;
-  }
-  .study-pie-all:is(:hover, :focus-visible) .study-pie-all-sweep {
-    animation: none;
-  }
-}
-
-/* What the ring does, shown to the right of the pie only while the ring itself is pointed at */
-.aid-overview-simple {
-  position: relative;
-}
-.study-pie-help {
-  position: absolute;
-  left: calc(50% + 70px);
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 180ms ease, visibility 180ms;
-}
-.study-pie-help[data-visible] {
-  visibility: visible;
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .study-pie-help {
-    transition: none;
   }
 }
 

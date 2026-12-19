@@ -1,4 +1,4 @@
-import type { PaperCounts, Person, TimeWindow } from "../types";
+import type { PaperCounts, Person, PresetWindow, TimeWindow } from "../types";
 
 /** Match the person fields exposed by the scatter and table search UIs. */
 export function matchesPersonSearch(person: Person, query: string): boolean {
@@ -10,54 +10,52 @@ export function matchesPersonSearch(person: Person, query: string): boolean {
   );
 }
 
-/**
- * Narrow people to those active within a recent time window, based purely on
- * the existing first_year/last_year fields (no recompute of stats). "all"
- * keeps everyone, including people with null first_year/last_year. A
- * windowed option ("last5"/"last10") excludes anyone with a null last_year —
- * no year data means we can't confirm activity in the window — and keeps
- * only people whose last_year falls within the last N years counting the
- * current year (currentYear computed at call time, not module load time).
- */
-/** The first year counted by a "last5"/"last10" window, counting the current
- * year itself (computed at call time, not module load time). Shared by
- * filterByTimeWindow and aggregateGeo's windowed citation sum so the two
- * never drift apart. */
-export function timeWindowCutoff(window: Exclude<TimeWindow, "all">): number {
-  const years = window === "last5" ? 5 : 10;
-  return new Date().getFullYear() - years + 1;
+/** Recent windows include the current calendar year. */
+export function timeWindowCutoff(window: Exclude<PresetWindow, "all">): number {
+  return new Date().getFullYear() - (window === "last5" ? 5 : 10) + 1;
 }
 
-/** Quantum papers in the selected publication window; missing year data stays unknown. */
+export function isYearRange(window: TimeWindow): window is Exclude<TimeWindow, PresetWindow> {
+  return window !== "all" && window !== "last5" && window !== "last10";
+}
+
+export function yearBounds(window: TimeWindow): [number, number] {
+  if (window === "all") return [-Infinity, Infinity];
+  if (!isYearRange(window)) return [timeWindowCutoff(window), Infinity];
+  const separator = window.indexOf("-");
+  const start = window.startsWith("through-") ? -Infinity : Number(window.slice(0, separator));
+  return [start, Number(window.slice(separator + 1))];
+}
+
+/** Authorships in the selected window. Missing year data stays unknown. */
 export function personPaperCountForWindow(person: Person, window: TimeWindow): number | null {
   if (window === "all") return person.quantum_papers;
   if (!person.yearly || Object.keys(person.yearly).length === 0) return null;
-  const cutoff = timeWindowCutoff(window);
-  return Object.entries(person.yearly).reduce(
-    (sum, [year, counts]) => (Number(year) >= cutoff ? sum + counts.papers : sum),
-    0,
-  );
+  const [from, to] = yearBounds(window);
+  let papers = 0;
+  for (const year in person.yearly) {
+    if (+year >= from && +year <= to) papers += person.yearly[year].papers;
+  }
+  return papers;
 }
 
 export function filterByTimeWindow(people: Person[], window: TimeWindow): Person[] {
   if (window === "all") return people;
-  const cutoff = timeWindowCutoff(window);
-  return people.filter((person) => person.last_year != null && person.last_year >= cutoff);
+  const [from, to] = yearBounds(window);
+  return people.filter(person => {
+    // A career can span the interval without a single paper in it.
+    if (person.yearly && Object.keys(person.yearly).length) {
+      for (const year in person.yearly) {
+        if (+year >= from && +year <= to && person.yearly[year].papers > 0) return true;
+      }
+      return false;
+    }
+    return [person.first_year, person.last_year].some(year => year != null && year >= from && year <= to);
+  });
 }
 
-/**
- * Picks the distinct paper-count slice matching the current time window
- * (see PaperCounts.last5/last10 — narrowed by each paper's own
- * publication_year, deduped the same way as the "all" counts). "all" keeps
- * the object as-is. A windowed request against a dataset built before
- * last5/last10 existed falls back to null: aggregateGeo (lib/geoAggregate.ts)
- * then sums each remaining person's own quantum_papers instead, which
- * double-counts co-authored work and isn't year-scoped — an approximation,
- * but strictly better than reusing the "all" distinct total across every
- * window (which is what quietly overstated the geo view's paper counts and
- * this replaces).
- */
+// The export only has deduplicated paper counts for its named windows.
 export function paperCountsForWindow(counts: PaperCounts | null, window: TimeWindow): PaperCounts | null {
   if (!counts || window === "all") return counts;
-  return (window === "last5" ? counts.last5 : counts.last10) ?? null;
+  return isYearRange(window) ? null : counts[window] ?? null;
 }

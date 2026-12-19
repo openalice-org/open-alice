@@ -2,6 +2,8 @@
 // Mirrors the shape of public/data/people_viz.json and paper_counts_geo.json.
 
 export interface Person {
+  /** Present only in the local, simulated Photonics shard. */
+  shardProfile?: import("../fields/mockShards").ShardProfile;
   id: string;
   name: string;
   institution: string;
@@ -119,8 +121,9 @@ export type AggMode = "none" | "boxplot" | "hexdensity" | "clusters" | "patents"
 export type BoxOrient = "h" | "v";
 // Geo's own config: which magnitude drives a node's resting circle size.
 export type GeoSizeMetric = "papers" | "people" | "citations";
-// Global time-window filter: narrows people by first_year/last_year across every view.
-export type TimeWindow = "all" | "last5" | "last10";
+// Keep the previous named windows readable in browser history.
+export type PresetWindow = "all" | "last5" | "last10";
+export type TimeWindow = PresetWindow | `through-${number}` | `${number}-${number}`;
 
 // ---- Disciplines (taxonomy sunburst) view ---------------------------------
 // Mirrors the shape of public/data/people_taxonomy.json.

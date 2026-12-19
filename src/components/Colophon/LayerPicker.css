@@ -1,0 +1,125 @@
+.layer-picker {
+  position:relative;
+  flex:none;
+  width:24px;
+}
+.layer-options {
+  position:absolute;
+  left:calc(100% + 10px);
+  bottom:-3px;
+  padding:10px;
+  width:min(268px, calc(100vw - 32px));
+  border-radius:12px;
+  max-height:calc(100dvh - 106px);
+  overflow-y:auto;
+  white-space:normal;
+  font:13px/1.35 var(--sans);
+  color:var(--ink);
+  z-index:1;
+}
+.layer-picker[data-above] .layer-options {
+  left:auto;
+  top:auto;
+  right:0;
+  bottom:calc(100% + 24px + var(--path-rise));
+  max-height:calc(var(--footer-content-top) - var(--path-rise) - 20px);
+}
+.layer-groups {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:0 6px 6px;
+  border-bottom:1px solid var(--line-soft);
+}
+.layer-groups button {
+  padding:6px 2px 9px;
+  margin-bottom:-1px;
+  border-bottom:1px solid transparent;
+  font:500 12px/1.3 var(--sans);
+  color:var(--ink-faint);
+}
+.layer-groups button[aria-pressed="true"] {border-color:currentColor;}
+.layer-groups button:is([aria-pressed="true"],:hover) {color:var(--ink);}
+.layer-choices button, .clear-layer {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  padding:8px;
+  border-radius:6px;
+  font:13px/1.35 var(--sans);
+  color:var(--ink);
+  text-align:left;
+}
+.layer-choices button span, .clear-layer span {margin-left:auto;}
+.layer-choices button[aria-pressed="true"] {font-weight:500;}
+.layer-choices button[aria-pressed="true"] span {color:var(--thinker);}
+.clear-layer {
+  margin-top:5px;
+  padding-bottom:5px;
+  color:var(--ink-faint);
+  font-size:12px;
+}
+.clear-layer span {font-size:15px;line-height:1;}
+:is(.layer-choices button, .clear-layer):is(:hover,:focus-visible) {background:var(--line-soft);}
+.layer-picker button:focus-visible, .layer-reading button:focus-visible {outline:1px solid var(--thinker);outline-offset:2px;}
+
+/* Use the same quiet baseline as the place reading in Disciplines. */
+.view-caption.layer-reading {
+  width:max-content;
+  max-width:calc(100vw - 64px);
+  font-variant-numeric:tabular-nums;
+}
+.layer-summary strong {color:var(--ink-dim);font-weight:600;}
+.layer-reading button {
+  pointer-events:auto;
+  padding:0;
+  color:inherit;
+  font:inherit;
+  border-bottom:1px dashed var(--line);
+  line-height:1.15;
+}
+.layer-reading button:is(:hover, :focus-visible) {color:var(--ink);border-color:currentColor;}
+.layer-fields {display:flex;justify-content:flex-end;align-items:baseline;gap:14px;margin-top:3px;}
+.layer-field {white-space:nowrap;}
+
+/* The caption yields to a nearby flyout. Both remain visible on wide screens. */
+.colophon:has(.layer-picker:not([data-above]) .layer-options, .overlap-options:not([inert]), .overlap-trigger:hover ~ .overlap-preview)
+  .layer-reading[data-tight]:not([data-stacked]) {visibility:hidden;}
+.app-root:has(.layer-reading[data-stacked]) {--footer-content-top:calc(100dvh - 112px);}
+.layer-reading[data-stacked] {top:calc(100dvh - 60px);}
+.app-root[data-layer] :is(.geo-aid-panel, [data-country-panel]) {--panel-bottom-space:96px;}
+
+@media (prefers-reduced-motion:no-preference) {
+  .layer-options {animation:layer-enter 180ms ease-out;}
+  .layer-choices, .layer-summary, .layer-fields {animation:layer-fade 170ms ease-out;}
+  .layer-groups button {transition:color 150ms, border-color 150ms;}
+}
+@keyframes layer-enter {from {opacity:0;transform:translateX(-4px);}}
+@keyframes layer-fade {from {opacity:0;}}
+
+.layer-fraction {
+  color: var(--ink);
+  white-space: pre;
+}
+.app-root[data-layer] .agg-boxplot { opacity: .28; }
+.app-root[data-layer] .agg-boxplot:hover { opacity: .62; }
+.app-root :is(g, circle)[data-layer-muted]:not(:hover,:focus-visible,[data-active=true],.inspecting) { opacity: .17; }
+.app-root :is(button,.tax-roster-row)[data-layer-muted]:not(:hover,:focus-visible,.inspecting,.active) { opacity: .5; }
+.study-table-panel tr[data-layer-hit] td:first-child { box-shadow: inset 2px 0 var(--thinker); }
+.study-table-panel tr[data-layer-muted]:not(:hover,:focus-within) td { color: var(--ink-faint); }
+.study-table-panel tr[data-layer-muted]:not(:hover,:focus-within) .study-person-row-toggle { color: inherit; }
+.layer-evidence {
+  margin: 4px 0 10px;
+  max-height: 132px;
+  overflow: auto;
+  font: 12px/1.45 var(--sans);
+  white-space: normal;
+}
+.layer-evidence summary { cursor: pointer; color: var(--ink-dim); }
+.layer-evidence a { display: block; padding: 5px 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .app-root .agg-boxplot, .layer-fraction { transition:opacity 200ms ease; }
+  .app-root .agg-hex:not([data-moving]) .hex { transition:fill-opacity 190ms ease; }
+  .study-table-panel tr td { transition:color 190ms ease; }
+}

@@ -1,10 +1,15 @@
+import { useSubjectPanel } from "../../GraphPanel/useSubjectPanel";
 import { studyInstitutionName } from "../../../lib/studyInstitutionName";
 import { Fragment, Suspense, lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppState } from "../../../state/AppState";
 import type { Person, CollaborationEntry, Collaborations } from "../../../types";
 import { DOMAIN_LABELS } from "../../../lib/geoAggregate";
-import { matchesPersonSearch } from "../../../lib/people";
+import { matchesPersonSearch, personPaperCountForWindow, yearBounds } from "../../../lib/people";
+import { fmtInt, metricUnit } from "../../../lib/format";
 import { dominantDomainOf, type DomainKey } from "../../../lib/ternary";
+import { shardNames } from "../../../fields/mockShards";
+import { DomainBreakdown, SharedLink } from "../../../state/Shards";
+import { useShards } from "../../../state/ShardContext";
 import YearlyChart from "../YearlyChart/YearlyChart";
 import "./TableView.css";
 import { PaperHoverContext } from "../PersonExplorer/PaperHoverContext";
@@ -28,10 +33,11 @@ function ResearcherExpansion({ expanded, id, children }: { expanded: boolean; id
     if (expanded) setMounted(true);
   }, [expanded]);
   useEffect(() => {
+    if (!mounted) return;
     let first = 0;
     let second = 0;
     let timer = 0;
-    if (expanded && mounted) {
+    if (expanded) {
       // Let the browser paint the zero-height frame before opening it.
       first = requestAnimationFrame(() => {
         second = requestAnimationFrame(() => {
@@ -76,6 +82,7 @@ type SortKey =
   | "quantum_h_index"
   | "global_h_index"
   | "quantum_papers"
+  | "total_patents"
   | "total_papers"
   | "first_year"
   | "last_year";
@@ -85,8 +92,8 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "institution", label: "Institution" },
   { key: "quantum_h_index", label: "Corpus h-index" },
   { key: "quantum_papers", label: "Papers in corpus" },
+  { key: "total_patents", label: "Patents" },
 ];
-
 const PAGE_SIZE = 100;
 
 function MetricHelp({ label, explanation }: { label: string; explanation: string }) {
@@ -188,7 +195,7 @@ function ExampleWorks({ person, order, collaboration }: { person: Person; order:
         <span className="study-detail-collaborator-links">
           <a href={author.id} target="_blank" rel="noopener noreferrer"
             aria-label={`View ${displayPersonName(author.name)} in OpenAlex`}>Alex ↗</a>
-          {alicePeople.has(author.id) && <a href={`?view=sketch&researcher=${encodeURIComponent(author.id.split("/").pop()!)}&researcherView=${state.mapMode === "list" ? "list" : "popup"}`}
+          {alicePeople.has(author.id) && <a href={`?researcher=${encodeURIComponent(author.id.split("/").pop()!)}&researcherView=${state.mapMode === "list" ? "list" : "popup"}`}
             onClick={event => {
               if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) beforeAliceNavigation();
             }}
@@ -211,12 +218,55 @@ function ExampleWorks({ person, order, collaboration }: { person: Person; order:
   </>;
 }
 
-export function PersonDetail({ person, onExplore, showExamples = true, collaboration }: { person: Person; onExplore?: () => void; showExamples?: boolean; collaboration?: CollaborationEntry | null }) {
+function MatchedWorks({ person }: { person: Person }) {
+  const { layer } = useShards();
+  const ids = layer?.works.get(person.id);
+  const [papers, setPapers] = useState<PersonPaper[] | null>(null);
+  const fetchTitles = !!ids && !person.shardProfile;
+  useEffect(() => {
+    if (!fetchTitles) return;
+    let active = true;
+    setPapers(null);
+    fetchPersonPapers(person.id).then(result => { if (active) setPapers(result); })
+      .catch(() => { if (active) setPapers([]); });
+    return () => { active = false; };
+  }, [person.id, fetchTitles]);
+  if (!ids) return null;
+  if (person.shardProfile) return <div className="study-detail-line">
+    <span>Simulated matching papers</span><b>{ids.length}</b>
+  </div>;
+  const byId = new Map(papers?.map(p => [p.wid, p]));
+  return <details className="layer-evidence">
+    <summary>{ids.length} matching {ids.length === 1 ? "paper" : "papers"} by title</summary>
+    {ids.map(id => {
+      const row = byId.get(id);
+      return <a key={id} href={openAlexWorkUrl(id)} target="_blank" rel="noopener noreferrer">
+        {row ? row.year + " · " + row.title : "OpenAlex W" + id} ↗
+      </a>;
+    })}
+  </details>;
+}
+
+export function PersonDetail({ person, onExplore, showExamples = true, collaboration, periodPapers }: { person: Person; periodPapers?: number | null; onExplore?: () => void; showExamples?: boolean; collaboration?: CollaborationEntry | null }) {
   const dom = dominantDomainOf(person);
   const hasYearly = person.yearly && Object.keys(person.yearly).length >= 2;
+  if (person.shardProfile) return <div className="study-detail-panel">
+    <div className="study-detail-col">
+      <div className="study-detail-section-label">{shardNames[person.shardProfile.shard]} · Simulated profile</div>
+      <SharedLink person={person}/>
+      <MatchedWorks key={person.id} person={person}/>
+      <div className="study-detail-line"><span>{periodPapers === undefined ? "Works in corpus" : "Works in period"}</span><b>{periodPapers === undefined ? person.quantum_papers : periodPapers ?? "—"}</b></div>
+      <div className="study-detail-line"><span>Corpus h-index</span><b>{person.quantum_h_index}</b></div>
+      <DomainBreakdown person={person}/>
+      {hasYearly && <YearlyChart yearly={person.yearly!}/>}
+      {onExplore && <button className="shared-link" type="button" onClick={onExplore}>Explore papers →</button>}
+    </div>
+  </div>;
   return (
     <div className="study-detail-panel">
       <div className="study-detail-col">
+        <SharedLink person={person}/>
+        <MatchedWorks key={person.id} person={person}/>
         <div className="study-detail-section-label">
           Metrics from OpenAlex
           {person.id && (
@@ -257,8 +307,10 @@ export function PersonDetail({ person, onExplore, showExamples = true, collabora
           <b>{person.quantum_h_index ?? person.h_index ?? "?"}</b>
         </div>
         <div className="study-detail-line">
-          <MetricHelp label="Works in corpus" explanation="The number of this researcher’s works included in Alice’s quantum corpus, based on Alice’s quantum classification." />
-          <b>{person.quantum_papers}</b>
+          <MetricHelp label={periodPapers === undefined ? "Works in corpus" : "Works in period"}
+            explanation={periodPapers === undefined ? "The number of this researcher’s works included in Alice’s quantum corpus, based on Alice’s quantum classification."
+              : "This researcher’s works in the quantum corpus published during the selected years."} />
+          <b>{periodPapers === undefined ? person.quantum_papers : periodPapers ?? "—"}</b>
         </div>
         <div className="study-detail-line">
           <MetricHelp label="Domain profile" explanation="The strongest domain in Alice’s modelled profile. We average paper-level domain scores, exclude ‘Other’, and rescale Sensing, Communication and Computing to total 100%." />
@@ -301,14 +353,16 @@ function PersonExamples({ person, collaboration }: { person: Person; collaborati
   </div>;
 }
 
-function valueOf(p: Person, key: SortKey): string | number {
+function valueOf(p: Person, key: SortKey, paperCount: (person: Person) => number | null): string | number {
   switch (key) {
     case "quantum_h_index":
       return p.quantum_h_index ?? p.h_index ?? -1;
     case "global_h_index":
       return p.global_h_index ?? -1;
     case "quantum_papers":
-      return p.quantum_papers ?? 0;
+      return paperCount(p) ?? -1;
+    case "total_patents":
+      return p.total_patents ?? 0;
     case "total_papers":
       return p.total_papers ?? 0;
     case "first_year":
@@ -322,8 +376,69 @@ function valueOf(p: Person, key: SortKey): string | number {
   }
 }
 
+// Hovering a segment only needs to repaint the bar, not all the visible rows.
+function ListDomainBar() {
+  return useSubjectPanel().bar;
+}
+
+function ListSearch({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const expanded = open || !!value;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    if (open) input.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  function close() {
+    if (value) onChange("");
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  return <div className="study-list-search" data-expanded={expanded || undefined}
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget) && !value) setOpen(false);
+    }}
+    onKeyDown={event => {
+      if (expanded && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }
+    }}>
+    <button type="button" ref={trigger} aria-expanded={expanded} aria-controls={id}
+      aria-label={expanded ? "Clear and close search" : "Search researchers"}
+      onMouseDown={event => { if (expanded) event.preventDefault(); }}
+      onClick={() => expanded ? close() : setOpen(true)}>
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+        strokeWidth="1.45" strokeLinecap="round" aria-hidden="true">
+        {expanded ? <path d="M5 5l10 10M15 5 5 15" /> : <><circle cx="8.5" cy="8.5" r="5.9" /><path d="m13 13 4.5 4.5" /></>}
+      </svg>
+    </button>
+    <input id={id} ref={input} type="text" role="searchbox" value={value}
+      aria-label="Search name, institution or topic" placeholder="Name, institution, topic…"
+      disabled={!expanded} aria-hidden={!expanded} onChange={event => onChange(event.target.value)} />
+  </div>;
+}
+
 export default function TableView({ people, collaborations, navigation, footer }: TableViewProps) {
   const { state, dispatch } = useAppState();
+  const { shared, membership, layer } = useShards();
+  const [from, to] = yearBounds(state.timeWindow);
+  const restricted = state.timeWindow !== "all";
+  const paperLabel = !Number.isFinite(from) || !Number.isFinite(to)
+    ? "Papers in period" : from === to ? `Papers ${from}` : `Papers ${from}–${to}`;
+
+  // The simulated profiles already contain just the selected papers. Quantum
+  // keeps its full profile, so count its dated works once per window, before sorting.
+  const paperCount = useMemo(() => {
+    if (state.shard !== "quantum" || state.timeWindow === "all") return (p: Person) => p.quantum_papers;
+    const counts = new Map(people.map(p => [p, personPaperCountForWindow(p, state.timeWindow)]));
+    return (p: Person) => counts.get(p) ?? null;
+  }, [people, state.shard, state.timeWindow]);
   const [returnState] = useState(() => readListHistory().table);
   const returnScroll = useRef(returnState?.scrollTop ?? null);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -334,18 +449,28 @@ export default function TableView({ people, collaborations, navigation, footer }
   const [sortKey, setSortKey] = useState<SortKey>((returnState?.sortKey as SortKey) ?? "quantum_papers");
   const [sortDir, setSortDir] = useState<"asc" | "desc">(returnState?.sortDir ?? "desc");
 
+  // A restored list must never stay sorted by a hidden column.
+  useLayoutEffect(() => {
+    if (!state.patentsOnly && sortKey === "total_patents") {
+      setSortKey("quantum_papers");
+      setSortDir("desc");
+    }
+  }, [state.patentsOnly, sortKey]);
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const rows = needle ? people.filter((person) => matchesPersonSearch(person, needle)) : people;
     const sorted = [...rows].sort((a, b) => {
-      const va = valueOf(a, sortKey);
-      const vb = valueOf(b, sortKey);
+      const va = valueOf(a, sortKey, paperCount);
+      const vb = valueOf(b, sortKey, paperCount);
       if (typeof va === "number" && typeof vb === "number") return va - vb;
       return String(va).localeCompare(String(vb));
     });
     if (sortDir === "desc") sorted.reverse();
+    // Stable grouping preserves the chosen order within each group.
+    if (layer) sorted.sort((a, b) => Number(layer.works.has(b.id)) - Number(layer.works.has(a.id)));
     return sorted;
-  }, [people, search, sortKey, sortDir]);
+  }, [people, search, sortKey, sortDir, paperCount, layer]);
 
   // Start on the target's actual page, retaining the surrounding list and sort order.
   const [page, setPage] = useState(() => returnState?.page ?? Math.floor(
@@ -356,16 +481,16 @@ export default function TableView({ people, collaborations, navigation, footer }
   const rangeStart = filtered.length === 0 ? 0 : clampedPage * PAGE_SIZE + 1;
   const rangeEnd = Math.min(filtered.length, clampedPage * PAGE_SIZE + PAGE_SIZE);
 
-  const previousScopePeriod = useRef(`${state.scope}:${state.timeWindow}:${state.patentsOnly}`);
+  const previousScopePeriod = useRef(`${state.scope}:${state.timeWindow}:${state.patentsOnly}:${state.domainFilter}:${state.sensingArea}:${state.layerKey}`);
   useLayoutEffect(() => {
-    const key = `${state.scope}:${state.timeWindow}:${state.patentsOnly}`;
+    const key = `${state.scope}:${state.timeWindow}:${state.patentsOnly}:${state.domainFilter}:${state.sensingArea}:${state.layerKey}`;
     if (previousScopePeriod.current === key) return;
     previousScopePeriod.current = key;
     setPage(0);
     returnScroll.current = null;
     scrollAnchor.current = null;
     if (scrollPanel.current) scrollPanel.current.scrollTop = 0;
-  }, [state.scope, state.timeWindow, state.patentsOnly]);
+  }, [state.scope, state.timeWindow, state.patentsOnly, state.domainFilter, state.sensingArea, state.layerKey]);
 
   useEffect(() => {
     const panel = scrollPanel.current;
@@ -388,7 +513,7 @@ export default function TableView({ people, collaborations, navigation, footer }
     const updateTail = () => {
       // Keep the last opened row at the top even after its details fold away.
       // Without this space, the browser clamps scrollTop as the table shrinks.
-      const remaining = table.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+      const remaining = tail.getBoundingClientRect().top - row.getBoundingClientRect().top;
       tail.style.height = `${Math.max(0, panel.clientHeight - header.getBoundingClientRect().height - remaining)}px`;
       if (returnScroll.current !== null) panel.scrollTop = returnScroll.current;
     };
@@ -432,6 +557,14 @@ export default function TableView({ people, collaborations, navigation, footer }
     };
   }, [state.pinnedPersonId, filtered, clampedPage]);
 
+  function showPage(next: number) {
+    if (state.pinnedPersonId) dispatch({ type: "SET_PINNED", id: null });
+    returnScroll.current = null;
+    scrollAnchor.current = null;
+    if (scrollPanel.current) scrollPanel.current.scrollTop = 0;
+    setPage(next);
+  }
+
   function toggleSort(key: SortKey) {
     if (key === sortKey) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -439,7 +572,7 @@ export default function TableView({ people, collaborations, navigation, footer }
       setSortKey(key);
       setSortDir("desc");
     }
-    setPage(0);
+    showPage(0);
   }
 
   return (
@@ -450,41 +583,46 @@ export default function TableView({ people, collaborations, navigation, footer }
     <div className="study-table-overlay" ref={scrollPanel}>
       {navigation}
       <div className="study-table-panel glass-panel">
-        <div className="study-table-toolbar">
-          <input
-            type="text"
-            placeholder="Search name, institution, topic…"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-          />
-          <span className="study-table-count">{filtered.length.toLocaleString()} people</span>
-          <div className="study-table-pager">
-            <button type="button" disabled={clampedPage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
-              ‹
-            </button>
-            <span className="page-label">
-              {rangeStart}–{rangeEnd} of {filtered.length} · page {clampedPage + 1} of {pageCount}
-            </span>
-            <button
-              type="button"
-              disabled={clampedPage >= pageCount - 1}
-              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-            >
-              ›
-            </button>
-          </div>
-        </div>
         <div className="study-table-scroll">
-          <table className="study-people-table">
+          <table className="study-people-table" data-patents={state.patentsOnly || undefined}>
+            <colgroup>
+              {COLUMNS.map(col => <col key={col.key} />)}
+            </colgroup>
             <thead>
               <tr>
+                <td className="study-tools-cell" colSpan={COLUMNS.length}>
+                  <div className="study-table-toolbar">
+                    <ListSearch value={search} onChange={text => { setSearch(text); showPage(0); }} />
+                    <div className="study-table-pager">
+                      {pageCount > 1 && <button type="button" aria-label="Previous page" disabled={clampedPage === 0}
+                        onClick={() => showPage(clampedPage - 1)}>
+                        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+                      </button>}
+                      <span className="page-label" aria-live="polite">
+                        {pageCount > 1 ? `${fmtInt(rangeStart)}–${fmtInt(rangeEnd)} of ${fmtInt(filtered.length)}`
+                          : `${filtered.length} ${metricUnit("people", filtered.length)}`}
+                      </span>
+                      {pageCount > 1 && <button type="button" aria-label="Next page" disabled={clampedPage === pageCount - 1}
+                        onClick={() => showPage(clampedPage + 1)}>
+                        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+                      </button>}
+                    </div>
+                    <ListDomainBar />
+                  </div>
+                </td>
+              </tr>
+              <tr>
                 {COLUMNS.map((col) => (
-                  <th key={col.key} onClick={() => toggleSort(col.key)}>
-                    {col.label}
-                    {sortKey === col.key && <span className="study-sort-arrow">{sortDir === "asc" ? " ▲" : " ▼"}</span>}
+                  <th key={col.key} scope="col"
+                    className={col.key === "total_patents" ? "study-patent-cell" : undefined}
+                    aria-hidden={col.key === "total_patents" && !state.patentsOnly || undefined}
+                    aria-sort={sortKey !== col.key ? undefined : sortDir === "asc" ? "ascending" : "descending"}>
+                    <button type="button" onClick={() => toggleSort(col.key)} disabled={col.key === "total_patents" && !state.patentsOnly}
+                      title={col.key === "total_patents" ? "All recorded patents per researcher, regardless of the selected years"
+                        : col.key === "quantum_h_index" && state.shard === "quantum" ? "H-index for the full Quantum corpus, across all years" : undefined}>
+                      {restricted && col.key === "quantum_papers" ? paperLabel : col.label}
+                      {sortKey === col.key && <span className="study-sort-arrow" aria-hidden="true">{sortDir === "asc" ? "\u00a0▲" : "\u00a0▼"}</span>}
+                    </button>
                   </th>
                 ))}
               </tr>
@@ -496,17 +634,21 @@ export default function TableView({ people, collaborations, navigation, footer }
                   <Fragment key={p.id}>
                     <tr
                       className={expanded ? "study-pinned-row" : ""}
+                      data-layer-hit={layer?.works.has(p.id) || undefined}
+                      data-layer-muted={!!layer && !layer.works.has(p.id) && !expanded || undefined}
                       onClick={() => dispatch({ type: "SET_PINNED", id: expanded ? null : p.id })}
                     >
                       <td><button type="button" className="study-person-row-toggle"
                         ref={el => { if (el) rowButtons.current.set(p.id, el); else rowButtons.current.delete(p.id); }}
+                        aria-description={layer?.works.has(p.id) ? (p.shardProfile ? "Simulated layer match" : "Layer match by title") : undefined}
                         aria-expanded={expanded} aria-controls={`researcher-${p.id.split("/").pop()}`}
                         onClick={e => { e.stopPropagation(); dispatch({ type: "SET_PINNED", id: expanded ? null : p.id }); }}>
-                        <span className="study-person-row-chevron" aria-hidden="true">›</span>{displayPersonName(p.name)}
+                        <span className="study-person-row-chevron" aria-hidden="true">›</span>{displayPersonName(p.name)}{shared.has(p.id) && <i className="ph-light ph-intersect" style={{marginLeft:6}} title={"Simulated overlap with "+membership.get(p.id)?.filter(key=>key!==state.shard).map(key=>shardNames[key]).join(" & ")}/>}
                       </button></td>
                       <td>{studyInstitutionName(p.institution)}</td>
                       <td>{p.quantum_h_index ?? p.h_index ?? "—"}</td>
-                      <td>{p.quantum_papers}</td>
+                      <td>{paperCount(p) ?? "—"}</td>
+                      <td className="study-patent-cell" aria-hidden={!state.patentsOnly || undefined}><span>{p.total_patents || null}</span></td>
                     </tr>
                     <tr className="study-detail-row">
                       <td colSpan={COLUMNS.length}>
@@ -514,7 +656,7 @@ export default function TableView({ people, collaborations, navigation, footer }
                           {entered => <Suspense fallback={<div className="study-inline-loading">Loading researcher view…</div>}>
                             <PersonExplorer key={p.id} person={p} inline
                               introAllowed={entered}
-                              detail={<PersonDetail person={p} collaboration={collaborations ? collaborations[p.id] ?? null : undefined} />}
+                              detail={<PersonDetail person={p} periodPapers={restricted ? paperCount(p) : undefined} collaboration={collaborations ? collaborations[p.id] ?? null : undefined} />}
                               onClose={() => {
                                 if (!expanded) return;
                                 dispatch({ type: "SET_PINNED", id: null });
@@ -528,11 +670,13 @@ export default function TableView({ people, collaborations, navigation, footer }
                 );
               })}
             </tbody>
+            <tfoot aria-hidden="true">
+              <tr><td className="study-tail-cell" colSpan={COLUMNS.length}><div ref={scrollTail} /></td></tr>
+            </tfoot>
           </table>
-          <div ref={scrollTail} aria-hidden="true" />
         </div>
       </div>
-      <div className="study-table-page-footer">{footer}</div>
+      {footer && <div className="study-table-page-footer">{footer}</div>}
     </div>
     </BeforeAliceNavigation.Provider>
   );

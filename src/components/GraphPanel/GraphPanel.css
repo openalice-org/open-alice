@@ -45,7 +45,7 @@
 .scatter-panel-row:is(:hover,:focus-visible) .aid-isotype {filter:none;}
 
 /* List is the expanded state of the same panel; the scope picker stays outside. */
-.graph-list-panel.researcher-study {display:block;position:fixed;left:108px;right:72px;top:100px;bottom:90px;z-index:20;border-radius:14px;overflow:hidden;background:var(--paper);box-sizing:border-box;}
+.graph-list-panel.researcher-study {display:block;position:fixed;left:108px;right:72px;top:100px;bottom:calc(100dvh - var(--footer-content-top) + var(--list-gap) + var(--list-path-height));z-index:20;border-radius:14px;overflow:hidden;background:var(--paper);box-sizing:border-box;}
 .graph-list-panel.researcher-study .study-table-overlay {position:absolute;inset:0 !important;padding:0;background:transparent;}
 .graph-list-panel.researcher-study .study-table-overlay::before {display:none;}
 .graph-list-panel.researcher-study .study-table-panel {min-height:100%;max-width:none;border:0;border-radius:0;box-shadow:none;background:transparent;}
@@ -56,9 +56,11 @@
 .app-root [data-country-panel][data-panel-open] {max-height:none;}
 .app-root [data-country-panel][data-panel-open] .tax-roster-body {max-height:none;}
 .app-root [data-country-panel][data-panel-open] :is(.tax-roster-list,.scatter-panel-list) {overflow:visible;}
-.app-root [data-country-panel][data-panel-open][data-country-overflow] {max-height:calc(100dvh - 112px);overflow-y:auto;}
+.app-root :is([data-country-panel],.geo-aid-panel)[data-panel-open][data-country-overflow] {max-height:calc(100dvh - 88px - var(--panel-bottom-space,24px));overflow-y:auto;}
+.geo-aid-panel {--panel-bottom-space:80px;}
+@media (max-width:760px) {.geo-aid-panel {--panel-bottom-space:44px;}}
 
-/* Geo shares the geographic heading and roster; its pie is an additional comparison. */
+/* Geo shares the geographic heading and roster. */
 .app-root .geo-aid-panel .aid-panel-body {padding:14px;gap:0;}
 .app-root .aid-parent {height:24px;min-height:24px;margin:0;flex-shrink:0;}
 .app-root .aid-heading {padding-bottom:10px;border-bottom:1px solid var(--line-soft);}
@@ -70,8 +72,6 @@
 .app-root .aid-rank-row .value {font:inherit;color:var(--ink-faint);}
 .app-root .aid-rank-row:is(:hover,:focus-visible,.inspecting) {background:var(--line-soft);}
 .app-root .aid-rank-row:is(:hover,:focus-visible) .tax-row-enter {opacity:1;transform:none;}
-
-.app-root .geo-aid-panel .aid-pie-svg {height:94px;}
 
 .panel-title {display:block;position:relative;overflow:hidden;}
 .panel-title-current {display:block;}

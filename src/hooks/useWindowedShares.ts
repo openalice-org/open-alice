@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Person, TimeWindow } from "../types";
-import { timeWindowCutoff } from "../lib/people";
+import { isYearRange, timeWindowCutoff } from "../lib/people";
 import { loadAllPersonRows, sharesSince, type Row } from "../lib/personPapers";
 
 /**
@@ -18,7 +18,9 @@ export function useWindowedShares(people: Person[], window: TimeWindow): Person[
   const [rows, setRows] = useState<Map<string, Row[]> | null>(null);
 
   useEffect(() => {
-    if (window === "all" || rows) return;
+    // The timeline follows a fixed cohort. Later publications must not move
+    // someone out of an earlier frame's domain as the playhead advances.
+    if (window === "all" || isYearRange(window) || rows) return;
     let alive = true;
     loadAllPersonRows()
       .then((m) => alive && setRows(m))
@@ -29,7 +31,7 @@ export function useWindowedShares(people: Person[], window: TimeWindow): Person[
   }, [window, rows]);
 
   return useMemo(() => {
-    if (window === "all" || !rows) return people;
+    if (window === "all" || isYearRange(window) || !rows) return people;
     const cutoff = timeWindowCutoff(window);
     return people.map((p) => {
       if (p.sensing_share == null || p.communication_share == null || p.computing_share == null) return p;

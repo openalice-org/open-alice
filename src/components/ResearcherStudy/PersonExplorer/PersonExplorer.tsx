@@ -1,6 +1,7 @@
 import { studyInstitutionName } from "../../../lib/studyInstitutionName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Person } from "../../../types";
+import { domains, shardNames, simulatedDomains } from "../../../fields/mockShards";
 import { doiUrl, fetchPersonPapers, hasUmap, openAlexWorkUrl, type PersonPaper } from "../../../lib/personPapers";
 import { topicFrame } from "../../../lib/researcherStudy/topicLayout";
 import { pickHighlights } from "../../../lib/researcherStudy/highlights";
@@ -74,13 +75,13 @@ export default function PersonExplorer({ person, detail, onClose, inline = false
 
   useEffect(() => {
     let alive = true;
-    fetchPersonPapers(person.id)
+    (person.shardProfile ? Promise.resolve(person.shardProfile.papers) : fetchPersonPapers(person.id))
       .then((p) => alive && setPapers(p))
       .catch((e) => alive && setError(String(e.message ?? e)));
     return () => {
       alive = false;
     };
-  }, [person.id]); // remounted per person (key in App), so state starts fresh
+  }, [person.id,person.shardProfile]); // remounted per person (key in App), so state starts fresh
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -183,7 +184,8 @@ export default function PersonExplorer({ person, detail, onClose, inline = false
               <p>{mode === "trajectory" ? "Connects each year’s most-cited paper in time order. The line marks annual highlights, not citation links."
                 : "Each leaf is a paper. Height shows year; horizontal proximity suggests topic similarity."}</p>
             </div>}
-            {colourByDomain && colourSettled && ready && <div id="pe-domain-legend" className="study-pe-domain-key" aria-label="Domain colours"><div><span><i style={{background: "#2763bd"}} />Sensing</span><span><i style={{background: "#35bb77"}} />Communication</span><span><i style={{background: "#c63a2c"}} />Computing</span></div><small>Alice’s interpretation · blended colours show domain shares</small></div>}
+            {colourByDomain && colourSettled && ready && person.shardProfile && <div id="pe-domain-legend" className="study-pe-domain-key"><div>{domains[person.shardProfile.shard].map(d=><span key={d.id}><i style={{background:d.colour}}/>{d.label}</span>)}</div><small>{shardNames[person.shardProfile.shard]}</small></div>}
+            {colourByDomain && colourSettled && ready && !person.shardProfile && <div id="pe-domain-legend" className="study-pe-domain-key" aria-label="Domain colours"><div><span><i style={{background: "#2763bd"}} />Sensing</span><span><i style={{background: "#35bb77"}} />Communication</span><span><i style={{background: "#c63a2c"}} />Computing</span></div><small>Alice’s interpretation · blended colours show domain shares</small></div>}
             </div>
             <CardPresence>{branch && anchor && (
               <PaperCard key={`${branch.from.wid}-${branch.to.wid}`} anchor={anchor} label="Yearly path segment" variant="branch">
@@ -201,13 +203,13 @@ export default function PersonExplorer({ person, detail, onClose, inline = false
                 {mode === "trajectory" && !highlights.some(p => p.wid === sel.wid) && <p className="study-pe-card-meta">Not selected as this year’s most-cited paper.</p>}
                 <section className="study-pe-card-interpretation" aria-label="Alice’s interpretation">
                   <div className="study-pe-card-section-label">Alice’s interpretation</div>
-                  <dl className="study-pe-card-domains">
+                  {sel.mockDomain ? <span>{simulatedDomains.find(d=>d.id===sel.mockDomain)?.label}</span> : <dl className="study-pe-card-domains">
                     <div><dt><i style={{background: "#2763bd"}} />Sensing</dt><dd>{pct(sel.sensing)}</dd></div>
                     <div><dt><i style={{background: "#35bb77"}} />Communication</dt><dd>{pct(sel.communication)}</dd></div>
                     <div><dt><i style={{background: "#c63a2c"}} />Computing</dt><dd>{pct(sel.computing)}</dd></div>
-                  </dl>
+                  </dl>}
                 </section>
-                <div className="study-pe-card-links">
+                {!sel.mockDomain && <div className="study-pe-card-links">
                   {sel.doi && (
                     <a href={doiUrl(sel.doi)} target="_blank" rel="noopener noreferrer">
                       DOI ↗
@@ -216,7 +218,7 @@ export default function PersonExplorer({ person, detail, onClose, inline = false
                   <a href={openAlexWorkUrl(sel.wid)} target="_blank" rel="noopener noreferrer">
                     OpenAlex ↗
                   </a>
-                </div>
+                </div>}
               </PaperCard>
             )}</CardPresence>
           </div>
