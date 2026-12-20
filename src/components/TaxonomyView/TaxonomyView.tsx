@@ -1,3 +1,4 @@
+import { FundingRows } from "../../funding/Funding";
 import { useSubjectPanel } from "../GraphPanel/useSubjectPanel";
 import { usePanelMetrics } from "../../state/PanelMetrics";
 import { buildFieldScene, sceneMosaic, type FieldScene } from "../../lib/dynamicFields";
@@ -162,7 +163,7 @@ export default function TaxonomyView({
 }: TaxonomyViewProps = {}) {
   const { state, dispatch } = useAppState();
   const { setLabels, minimized } = useGraphPanel();
-  const { header, subject, sort: rosterSort } = useSubjectPanel();
+  const { header, subject, sort: rosterSort, comparingFunding } = useSubjectPanel();
   const panelMetrics = usePanelMetrics();
   const {hoveredScope,hoverScope,clearHover:clearScopeHover}=useScopeHover();
   const { taxonomy, layer } = useShards();
@@ -347,8 +348,11 @@ export default function TaxonomyView({
   }, [data, wheelCountry, state.scope]);
   // Apply the same researcher selection as the other views, then the period.
   const scopedPeople = useMemo<TaxPerson[]>(
-    () => filterByTimeWindow(state.patentsOnly ? patentHolders(basePeople, "taxonomy") : basePeople, state.timeWindow) as TaxPerson[],
-    [basePeople, state.timeWindow, state.patentsOnly],
+    () => {
+      const selected = state.patentsOnly ? patentHolders(basePeople, "taxonomy") : basePeople;
+      return (state.projectLeadsOnly ? selected : filterByTimeWindow(selected, state.timeWindow)) as TaxPerson[];
+    },
+    [basePeople, state.timeWindow, state.patentsOnly, state.projectLeadsOnly],
   );
   const activeIds = useMemo(() => new Set(scopedPeople.map((p) => p.id)), [scopedPeople]);
   // Left to right: a column for the name cards, the wheel, a small gap and the
@@ -841,7 +845,7 @@ export default function TaxonomyView({
   const filteredRows = useMemo(() => {
     const q = isCountryWheel ? "" : query.trim().toLowerCase();
     const rows = q ? rosterRows.filter((r) => r.label.toLowerCase().includes(q)) : [...rosterRows];
-    rows.sort((a, b) => (rosterSort === "name" ? 0 : (panelMetrics.get(b.id)?.[rosterSort] ?? 0) - (panelMetrics.get(a.id)?.[rosterSort] ?? 0)) || a.label.localeCompare(b.label));
+    rows.sort((a, b) => (rosterSort === "name" || rosterSort === "funding" ? 0 : (panelMetrics.get(b.id)?.[rosterSort] ?? 0) - (panelMetrics.get(a.id)?.[rosterSort] ?? 0)) || a.label.localeCompare(b.label));
     return rows;
   }, [rosterRows, query, isCountryWheel, rosterSort, panelMetrics]);
 
@@ -1070,11 +1074,11 @@ export default function TaxonomyView({
       )}
 
       {data && !loading && !error && (
-        <PanelSlot viewKey={state.mapMode} populationKey={[state.shard,state.domainFilter,state.sensingArea,...state.sharedWith,state.patentsOnly].join("/")} className="tax-roster glass-panel" ariaLabel={subject + ", " + labelForScope(state.scope)} contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
+        <PanelSlot viewKey={state.mapMode} populationKey={[state.shard,state.domainFilter,state.sensingArea,...state.sharedWith,state.patentsOnly,state.projectLeadsOnly].join("/")} className="tax-roster glass-panel" ariaLabel={subject + ", " + labelForScope(state.scope)} contentSelector=".tax-roster-list" bodySelector=".tax-roster-body" enabled={!minimized} scope={state.scope} depth={isRegionRoster ? 0 : isCountryWheel ? 1 : 2}
           style={{ width: PANEL_WIDTH }}>
           <div className="tax-roster-body">
             {header}
-            <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
+            {comparingFunding ? <div className="tax-roster-list"><FundingRows /></div> : <AnimatedRosterList period={state.timeWindow} sort={rosterSort} contextKey={`${state.scope}:${query}`}>
               {filteredRows.map((row) => {
                 const rowKey = row.isUniversity ? "uni::" + row.id : row.id;
                 // A country row also lights up while one of its universities is hovered.
@@ -1155,7 +1159,7 @@ export default function TaxonomyView({
                         <path d="M3 8h10M9 4l4 4-4 4" />
                       </svg>
                     )}
-                    {rosterSort !== "name" && (
+                    {rosterSort !== "name" && rosterSort !== "funding" && (
                       <span className="sub">{layer && isCountryWheel && rosterSort === "people" && <span className="layer-fraction"><AnimatedNumber value={layer.counts.get(row.id) ?? 0} duration={180} /> / </span>}
                         <AnimatedNumber value={panelMetrics.get(row.id)?.[rosterSort] ?? 0} duration={layer ? 180 : undefined} /></span>
                     )}
@@ -1163,8 +1167,8 @@ export default function TaxonomyView({
                 );
               })}
               {filteredRows.length === 0 && <div className="tax-roster-empty">No matches</div>}
-            </AnimatedRosterList>
-          {!isCountryWheel && <div className="tax-roster-footer" data-search-open={searchOpen || !!query}>
+            </AnimatedRosterList>}
+          {!isCountryWheel && !comparingFunding && <div className="tax-roster-footer" data-search-open={searchOpen || !!query}>
           <div className="tax-roster-search-line">
           <input
             ref={searchInputRef} id={searchId} type="search"

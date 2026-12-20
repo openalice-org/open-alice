@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { yearBounds } from "../../lib/people";
 import { useAppState } from "../../state/AppState";
 import type { TimeWindow } from "../../types";
@@ -14,16 +14,79 @@ function interval(period: TimeWindow, years: CorpusYears) {
   return { start, end };
 }
 
-export function timeLabel(period: TimeWindow, years: CorpusYears) {
-  const { start, end } = interval(period, years);
-  return start + "–" + end;
-}
-
 function timeWindow(start: number, end: number, years: CorpusYears): TimeWindow {
   return start === years.first && end === years.last ? "all" : `${start}-${end}`;
 }
 
-export function TimeMenu({ years, open }: { years: CorpusYears; open: boolean }) {
+type TimeProps = { years: CorpusYears; open: boolean };
+
+export function TimePicker({ years, open, onToggle }: TimeProps & { onToggle: () => void }) {
+  const { state } = useAppState();
+  const { start, end } = interval(state.timeWindow, years);
+  const previous = useRef({ years, start, end });
+  const anchor = useRef<HTMLDivElement>(null);
+  const outgoing = useRef<HTMLSpanElement>(null);
+  const incoming = useRef<HTMLSpanElement>(null);
+  const motions = useRef<Animation[]>([]);
+
+  function finish() {
+    for (const motion of motions.current) motion.cancel();
+    motions.current = [];
+  }
+
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = { years, start, end };
+    if (!open || (from.years.first === years.first && from.years.last === years.last)
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const menu = anchor.current?.querySelector(".time-menu");
+    const range = menu?.querySelector(".time-selected");
+    const head = menu?.querySelector(".time-head");
+    if (!menu || !range || !incoming.current || !outgoing.current) return;
+
+    // Both directions pass through the same view of the shorter interval
+    // on a shared axis. Only the handles move, never the data window.
+    const zoomIn = years.last - years.first < from.years.last - from.years.first;
+    const shared = { first: Math.min(from.years.first, years.first), last: Math.max(from.years.last, years.last) };
+    const position = (scale: CorpusYears, left: number, right: number) => {
+      const span = scale.last - scale.first || 1;
+      return { left: 100 * (left - scale.first) / span + "%", right: 100 - 100 * (right - scale.first) / span + "%" };
+    };
+    const before = position(from.years, from.start, from.end);
+    const between = zoomIn ? position(shared, start, end) : position(shared, from.start, from.end);
+    const after = position(years, start, end);
+    const easing = "cubic-bezier(.36,0,.18,1)";
+    const frames: Keyframe[] = [
+      { ...before, offset: 0 }, { ...before, offset: .19, easing },
+      { ...between, offset: zoomIn ? .59 : .51 }, { ...between, offset: zoomIn ? .68 : .60, easing },
+      { ...after, offset: 1 },
+    ];
+    const duration = 1120;
+    const active = motions.current;
+    active.push(menu.animate([{ opacity: 0, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }],
+      { duration: 210, easing: "ease-out" }), range.animate(frames, duration));
+    if (head) active.push(head.animate(frames.map(({ right: _right, ...frame }) => frame), duration));
+    if (from.start !== start || from.end !== end) {
+      outgoing.current.textContent = from.start + "–" + from.end;
+      const travel = zoomIn ? 45 : -45;
+      const options: KeyframeAnimationOptions = { delay: zoomIn ? 325 : 680, duration: 325, easing, fill: "backwards" };
+      active.push(outgoing.current.animate([{ opacity: 1 }, { opacity: 0, transform: `translateY(${-travel}%)` }], options),
+        incoming.current.animate([{ opacity: 0, transform: `translateY(${travel}%)` }, { opacity: 1, transform: "none" }], options));
+    }
+    return finish;
+  }, [open, years, start, end]);
+
+  return <div className="picker-anchor" ref={anchor} onPointerDownCapture={finish} onKeyDownCapture={finish}>
+    <button type="button" className={"inst-pick time-trigger" + (open ? " open" : "")}
+      aria-haspopup="dialog" aria-expanded={open} title="Change time window" onClick={onToggle}>
+      <span ref={incoming}>{start}–{end}</span>
+      <span ref={outgoing} className="time-outgoing" aria-hidden="true" />
+    </button>
+    <TimeMenu key={years.first + "-" + years.last} years={years} open={open} />
+  </div>;
+}
+
+function TimeMenu({ years, open }: TimeProps) {
   const { state, dispatch } = useAppState();
   const { start, end: current } = interval(state.timeWindow, years);
   const [playing, setPlaying] = useState(false);

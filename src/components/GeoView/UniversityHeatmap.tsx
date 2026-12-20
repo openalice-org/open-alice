@@ -1,10 +1,13 @@
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { TerrainPaint } from "./TerrainPaint";
 import { contourPaths, densityField, LEVELS, type HeatNode, type heatReference } from "./universityHeat";
 
 const DURATION = 560;
 const ARRIVAL = 920;
 
-export default function UniversityHeatmap({nodes, colour, unit, reference, cumulative}: {
+export default function UniversityHeatmap({nodes, colour, unit, reference, cumulative, order, preview}: {
+  order?: string[];
+  preview?: string|null;
   reference?: ReturnType<typeof heatReference>;
   cumulative?: boolean;
   nodes: HeatNode[];
@@ -12,6 +15,8 @@ export default function UniversityHeatmap({nodes, colour, unit, reference, cumul
   unit: string;
 }) {
   const layer = useRef<SVGGElement>(null);
+  const id = "terrain-" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const mixed = !colour && order && nodes.length > 0;
   const drawn = useRef<Float32Array | null>(null);
 
   useLayoutEffect(() => {
@@ -65,14 +70,17 @@ export default function UniversityHeatmap({nodes, colour, unit, reference, cumul
   }, [nodes, reference, cumulative]);
 
   return (
+    <>
+    {mixed && <TerrainPaint id={id} nodes={nodes} order={order} preview={preview}/>}
     <g ref={layer} className="university-heat" role="img"
       aria-label={"Relative concentration of " + unit + " by institution"}
       color={colour ?? "#6098bc"} style={{ transitionDuration: DURATION + "ms" }}>
       {LEVELS.map((level, i) => (
-        <path key={level} fill="currentColor"
-          fillOpacity={.105 + i * .026} strokeWidth={i % 3 === 2 ? .95 : .65}
+        <path key={level} fill={mixed ? "url(#"+id+")" : "currentColor"}
+          fillOpacity={(mixed ? .096 : .105) + i * .026} strokeWidth={i % 3 === 2 ? .95 : .65}
           strokeOpacity={.67 - i * .025} />
       ))}
     </g>
+    </>
   );
 }

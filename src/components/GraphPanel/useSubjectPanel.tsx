@@ -8,6 +8,7 @@ import { isGeoScope } from "../../lib/institutions";
 import { shardNames } from "../../fields/mockShards";
 import { sensingAreas, sensingKey, sensingOrder } from "../../fields/sensingAreas";
 import PanelTitle from "./PanelTitle";
+import { useFunding } from "../../funding/FundingContext";
 
 // Break compound titles at a phrase boundary. Let plain titles use the available width.
 function subjectHeading(subject: string) {
@@ -19,7 +20,9 @@ function subjectHeading(subject: string) {
 // Anchor to the rendered button, including the minimum width of small segments.
 function positionDomainName(label: HTMLSpanElement | null) {
   const bar = label?.parentElement;
-  const segment = bar?.querySelector<HTMLElement>(".shard-domain[data-preview]");
+  const index = label?.dataset.segment;
+  const segment = index === undefined ? bar?.querySelector<HTMLElement>(".shard-domain[data-preview]")
+    : bar?.querySelectorAll<HTMLElement>(".shard-domain")[Number(index)];
   if (!label || !bar || !segment) return;
 
   const place = () => {
@@ -37,21 +40,26 @@ function positionDomainName(label: HTMLSpanElement | null) {
 
 // The comparison base includes sibling domains even after a selection.
 // Hover previews the name. Only a committed choice changes the population.
-export function useSubjectPanel() {
+export function useSubjectPanel(projectCounts?: Record<string, number>) {
   const { state, dispatch } = useAppState();
+  const { mapMix } = useFunding();
   const { domainPeople, distinctPapers, layer } = useShards();
   const { sort, choice, setSort, comparisonMetric } = usePanelSort();
   const broad = isGeoScope(state.scope);
-  const list = state.mapMode === "list";
-  const metric = list ? "people" : !broad && sort !== "name" ? sort : comparisonMetric;
+  const list = state.mapMode === "list" || !!projectCounts;
+  const comparingFunding = !list && (sort === "funding" || sort === "name" && comparisonMetric === "funding");
+  const selectedMetric = list ? "people" : !broad && sort !== "name" ? sort : comparisonMetric;
+  const metric = selectedMetric === "funding" ? "people" : selectedMetric;
   const summedWorks = state.shard === "quantum" && (!broad || !distinctPapers);
   const insideSensing = state.shard === "quantum" && state.domainFilter === "sensing";
   const order: string[] = insideSensing ? sensingOrder : domainOrder[state.shard];
   const [preview, setHoveredPanelDomain] = useState<string | null>(null);
-  const pointerPanelDomain = preview && order.includes(preview) ? preview : null;
   const selectedDomain = insideSensing
     ? state.sensingArea && sensingKey(state.sensingArea)
     : state.domainFilter;
+  // A solid divider has just one target. Keep the sibling counts for its share.
+  const barOrder = list && selectedDomain ? [selectedDomain] : order;
+  const pointerPanelDomain = preview && barOrder.includes(preview) ? preview : null;
   const subjectKey = selectedDomain ?? state.domainFilter;
   const subject = subjectKey ? DOMAIN_LABELS[subjectKey] : shardNames[state.shard];
   const heading = subjectHeading(subject);
@@ -86,9 +94,6 @@ export function useSubjectPanel() {
     if (barRef.current && !barRef.current.hasAttribute("data-explored")) {
       barRef.current.dataset.explored = "";
     }
-    if (list && selectedDomain && selectedDomain !== key && pointerPanelDomain !== key) {
-      barRef.current?.querySelector(".study-domain-ink")?.getAnimations().forEach(animation => animation.cancel());
-    }
     setHoveredPanelDomain(key);
   }
 
@@ -117,13 +122,17 @@ export function useSubjectPanel() {
     setHoveredPanelDomain(null);
   }, [state.shard, state.scope, selectedDomain, insideSensing]);
 
-  const domainValues = useMemo(() => primaryDomainTotals(
+  const baseValues = useMemo(() => primaryDomainTotals(
     domainPeople, state.shard, state.timeWindow, metric, insideSensing,
   ), [domainPeople, state.shard, state.timeWindow, metric, insideSensing]);
+  const domainValues = projectCounts ?? (mapMix && !insideSensing ? Object.fromEntries(order.map(k=>[k,mapMix[k]??0])) : baseValues);
   const domainTotal = order.reduce((total, key) => total + domainValues[key], 0);
   const barLabel = pointerPanelDomain && (list || pointerPanelDomain !== subjectKey) ? DOMAIN_LABELS[pointerPanelDomain] : null;
-  const panelUnit = metric === "papers" && state.shard === "quantum" ? "authorships" : metric;
-  const panelNote = insideSensing
+  const panelUnit = projectCounts ? "projects" : mapMix && !insideSensing ? "linked researcher profiles" : metric === "patents" && state.mapMode === "geo"
+    ? (state.shard === "quantum" ? "PCT links" : "patent links") : metric === "papers" && state.shard === "quantum" ? "authorships" : metric;
+  const panelNote = projectCounts ? insideSensing
+    ? "Text matches can overlap. Select the same segment again to return to all Sensing."
+    : "Share of classified projects. Sensing opens its subdomains." : insideSensing
     ? "Researchers can belong to several Sensing subdomains. Select the same segment again to return to all Sensing."
     : state.shard === "quantum" ? "Select a domain. Sensing opens its subdomains." : "Select the same domain again to clear.";
   const bar = (
@@ -131,15 +140,15 @@ export function useSubjectPanel() {
       key={insideSensing ? "sensing" : state.shard}
       aria-label={insideSensing ? "Choose a Sensing subdomain" : "Choose a domain"} aria-description={panelNote}
       data-level={insideSensing ? "subdomain" : "domain"}>
-      {order.map((k, index) => {
+      {barOrder.map((k, index) => {
         const value = domainValues[k];
         const selected = selectedDomain === k;
-        const share = !insideSensing && !comparingPatents && domainTotal ? Math.round(100 * value / domainTotal) : null;
+        const share = !insideSensing && (!comparingPatents || !!mapMix) && domainTotal ? Math.round(100 * value / domainTotal) : null;
         const description = fmtInt(value) + " " + metricUnit(panelUnit, value) + (share == null ? "" : ` (${share}%)`);
         return (
           <button type="button" key={k} className="shard-domain" aria-pressed={selected}
             aria-label={`${DOMAIN_LABELS[k]}, ${description}`}
-            style={{ flexGrow: domainTotal ? value : 1, color: GEO_COLOURS[k], "--wave-index": index } as CSSProperties}
+            style={{ flexGrow: domainTotal && barOrder.length > 1 ? value : 1, color: GEO_COLOURS[k], "--wave-index": index } as CSSProperties}
             data-muted={(!list && selectedDomain && !selected) || !value ? "" : undefined}
             data-preview={pointerPanelDomain === k ? "" : undefined}
             onMouseMove={() => previewDomain(k)} onMouseLeave={() => setHoveredPanelDomain(null)}
@@ -148,8 +157,13 @@ export function useSubjectPanel() {
         );
       })}
       {list && <span className="study-domain-ink" aria-hidden="true"
-        data-filled={selectedDomain && (!pointerPanelDomain || pointerPanelDomain === selectedDomain) || undefined}
+        data-filled={selectedDomain || undefined}
         style={{ backgroundColor: subjectKey ? GEO_COLOURS[subjectKey] : "transparent" }} />}
+      {projectCounts && !selectedDomain && order.map((k,index) =>
+        <span key={"hint-"+k} ref={positionDomainName} data-segment={index}
+          className="shard-domain-name pv-wave-name" aria-hidden="true"
+          style={{"--wave-index":index} as CSSProperties}>{DOMAIN_LABELS[k]}</span>
+      )}
       <span key={pointerPanelDomain} ref={positionDomainName} className="shard-domain-name" aria-hidden="true">{barLabel}</span>
     </div>
   );
@@ -168,6 +182,7 @@ export function useSubjectPanel() {
           {broad && <option value="people">People</option>}
           <option value="citations">Citations</option>
           <option value="patents">Patents</option>
+          {!list && <option value="funding">Funding</option>}
         </select>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M1.5 3.25 5 6.75l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"/>
@@ -176,5 +191,5 @@ export function useSubjectPanel() {
     </div>
   </>;
   return { layer, header, bar, subject, subjectKey, insideSensing, selectedDomain, pointerPanelDomain,
-    order, sort, metric, summedWorks, comparingPatents };
+    order, sort, metric, summedWorks, comparingPatents, comparingFunding };
 }

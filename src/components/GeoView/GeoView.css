@@ -72,6 +72,37 @@
   stroke-linejoin: round;
 }
 .university-heat path { vector-effect: non-scaling-stroke; }
+.map-patent-rings {pointer-events:none;fill:none;stroke:#354543;stroke-opacity:.83;stroke-width:1.35;}
+.map-patent-rings circle {vector-effect:non-scaling-stroke;}
+.map-patent-rings [data-highlight] {stroke-width:2.4;stroke-opacity:1;}
+.map-reading .funding-source {margin:0 -4px 6px;align-items:center;}
+.map-reading .funding-source button {padding:3px 5px;}
+.map-reading .funding-browse {border:0;border-top:1px solid var(--line-soft);margin:8px 0 0;padding:9px 0 0;color:var(--ink-faint);}
+.map-reading .funding-browse:hover {color:var(--ink);}
+.map-reading .map-grant-value {font-variant-numeric:tabular-nums;}
+.map-reading sup {font-size:8px;line-height:0;}
+.map-reading[data-both] .aid-rank-row {gap:6px;}
+.map-reading[data-both] .aid-rank-row .name {gap:6px;}
+.map-reading[data-both] .aid-rank-row .value {font:11.5px var(--sans);font-variant-numeric:tabular-nums;}
+.map-reading[data-both] .map-grant-value,.map-column-key span:last-child {width:75px;text-align:right;}
+.map-column-key {display:flex;justify-content:flex-end;align-items:center;gap:6px;font:10px/1.6 var(--sans);color:var(--ink-faint);}
+.map-key-ring,.map-key-fill {display:inline-block;width:8px;height:8px;border-radius:50%;box-sizing:border-box;vertical-align:1px;margin-right:4px;}
+.map-key-ring {border:1px solid #354543;}
+.map-key-fill {background:#9daaa6;}
+.map-totals span {white-space:nowrap;}
+.map-peaks circle {fill:transparent;outline:none;}
+.map-peaks [role="button"] {cursor:pointer;}
+.map-peaks circle:focus-visible {stroke:var(--ink-dim);}
+.geo-scene-out .map-peaks {display:none;}
+.map-site-row span {flex:1;min-width:0;}
+.map-site-row b {white-space:nowrap;font-variant-numeric:tabular-nums;}
+.map-profile-key {font:10.5px/1.5 var(--sans);color:var(--ink-faint);margin:10px 0 4px;}
+.map-profile-strip {display:flex;gap:1px;height:4px;border-radius:2px;overflow:hidden;margin-bottom:7px;}
+@media (prefers-reduced-motion:no-preference) {
+  .map-patent-rings {animation:funding-arrive 380ms ease-out;}
+  .map-patent-rings circle {transition:r .24s ease,stroke-width .2s;}
+  .geo-svg pattern :is(path,circle) {transition:opacity .24s;}
+}
 @media (prefers-reduced-motion: no-preference) {
   .university-heat {
     transition-property: color;

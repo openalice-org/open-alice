@@ -27,6 +27,17 @@ export function yearBounds(window: TimeWindow): [number, number] {
   return [start, Number(window.slice(separator + 1))];
 }
 
+// Project a selection onto the current scale without overwriting it on
+// source changes. A disjoint selection opens the whole available period.
+export function windowOnScale(requested: TimeWindow, years: { first: number; last: number }, bounded: boolean): TimeWindow {
+  if (!bounded && !isYearRange(requested)) return requested;
+  const [from, to] = yearBounds(requested);
+  const start = Math.max(from, years.first), end = Math.min(to, years.last);
+  if (start > end) return bounded ? `${years.first}-${years.last}` : "all";
+  if (!bounded && start === years.first && end === years.last) return "all";
+  return `${start}-${end}`;
+}
+
 /** Authorships in the selected window. Missing year data stays unknown. */
 export function personPaperCountForWindow(person: Person, window: TimeWindow): number | null {
   if (window === "all") return person.quantum_papers;

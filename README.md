@@ -1,6 +1,7 @@
 # Open Alice
 
-> **[Deep Ontology · interaction draft](docs/deep-ontology.md)**
+> **[Follow the Money · funding and research outputs](docs/follow-the-money.md)**
+> This draft uses a 20 December 2026 snapshot of CORDIS, Swecris and OpenAlex.
 > Photonics, Nanofabrication, field overlaps and Sensing subdomains use simulated data.
 
 Interactive map of quantum research in the Nordic and Baltic regions: researchers, topics, collaborations and

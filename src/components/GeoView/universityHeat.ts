@@ -3,6 +3,7 @@ import { curveBasisClosed, line } from "d3-shape";
 import { UNI_GEO } from "../../lib/uniGeo";
 
 export interface HeatNode {
+  mix?: Record<string,number>;
   name: string;
   cc: string;
   x: number;
@@ -16,13 +17,13 @@ export function overviewShift(cc: string) {
 }
 
 export function projectInstitutions(
-  values: {name: string; value: number}[], countries: Map<string, string>, projection: GeoProjection,
+  values: {name: string; value: number; mix?:Record<string,number>}[], countries: Map<string, string>, projection: GeoProjection,
 ): HeatNode[] {
-  return values.flatMap(({name, value}) => {
+  return values.flatMap(({name, value, mix}) => {
     const cc = countries.get(name);
     const point = UNI_GEO[name] && projection(UNI_GEO[name]);
     if (!cc || !point || !(value > 0)) return [];
-    return [{ name, cc, value, x: point[0] + overviewShift(cc), y: point[1] }];
+    return [{ name, cc, value, mix, x: point[0] + overviewShift(cc), y: point[1] }];
   }).sort((a, b) => a.y - b.y || a.x - b.x || a.name.localeCompare(b.name));
 }
 
