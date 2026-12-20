@@ -5,6 +5,7 @@ import { NORDICS_SCOPE, isGeoScope } from "../lib/institutions";
 import { taxScopeAllowed } from "../lib/taxonomy";
 import { aggModeAllowed } from "../lib/aggMode";
 import { enterHistoryEntry } from "../lib/navHistory";
+import { ALL_PROJECTS } from "../funding/fundingData";
 
 export interface AppState {
   shard: import("../fields/mockShards").Shard;
@@ -13,9 +14,11 @@ export interface AppState {
   sensingArea: SensingArea | null;
   layerKey: import("../fields/layers").LayerKey | null;
   scope: string; // institution name | "country:XX" | "Nordics"
+  scopeChosen?: boolean; // An explicit choice takes precedence over the initial project study.
   glassesMode: GlassesMode;
   mapMode: MapMode;
   aggMode: AggMode; // positional overlay shared by the Glasses (boxplot/hexdensity) and Aggregations (clusters) lenses
+  projectLeadsOnly: boolean; // recorded PIs of projects overlapping the selected years
   patentsOnly: boolean; // researcher filter shared by every view
   boxOrient: BoxOrient;
   timeWindow: TimeWindow; // global time-window filter: narrows people by first_year/last_year across every view
@@ -116,6 +119,7 @@ function baseInitialState(): AppState {
     mapMode: "geo",
     aggMode: "none",
     patentsOnly: false,
+    projectLeadsOnly: false,
     boxOrient: "h",
     timeWindow: "all",
     search: "",
@@ -146,6 +150,7 @@ function createInitialState(): AppState {
 }
 
 type Action =
+  | { type: "SET_PROJECT_LEADS_ONLY"; enabled: boolean }
   | { type: "SET_LAYER"; key: AppState["layerKey"] }
   | { type: "SET_SHARD"; shard: AppState["shard"]; keep: string | null }
   | { type: "SET_DOMAIN_FILTER"; domain: string | null; area?: SensingArea }
@@ -172,7 +177,7 @@ type Action =
 // country, or a single university — same as Geo/List) so all three are left
 // alone; only Disciplines and Geo actually care which scope they land on.
 function nextMapMode(mode: MapMode, scope: string): MapMode {
-  if (mode === "list" || mode === "domains" || mode === "cartesian") return mode;
+  if (mode === "projects" || mode === "list" || mode === "domains" || mode === "cartesian") return mode;
   const geo = isGeoScope(scope);
   if (mode === "taxonomy") return taxScopeAllowed(scope) ? mode : geo ? "geo" : "cartesian";
   return geo ? "geo" : taxScopeAllowed(scope) ? "taxonomy" : "cartesian"; // Geo enters a supported university through Disciplines.
@@ -210,13 +215,14 @@ function reducer(state: AppState, action: Action): AppState {
     case "SET_SHARED_ONLY":
       return { ...state, sharedWith: action.enabled ? [...state.sharedWith,action.shard] : state.sharedWith.filter(id=>id!==action.shard), pinnedPersonId: null, focusPersonId: null };
     case "SET_SCOPE": {
-      if (action.scope === state.scope) return state;
+      if (action.scope === state.scope && state.scopeChosen) return state;
       const mapMode = nextMapMode(state.mapMode, action.scope);
       let aggMode = aggModeAllowed(state.aggMode, mapMode) ? state.aggMode : "none";
       aggMode = aggForScope(mapMode, aggMode, action.scope);
       return {
         ...state,
         scope: action.scope,
+        scopeChosen: true,
         mapMode,
         aggMode,
         patentsOnly: state.patentsOnly,
@@ -238,7 +244,7 @@ function reducer(state: AppState, action: Action): AppState {
       // country (caller resolves and passes it via action.scope); Nordics/
       // country scopes already work as Geo scopes and are left alone. Fall
       // back to the Nordics map only if no resolved scope was given.
-      const scope =
+      const scope = state.scope === ALL_PROJECTS && action.mode !== "projects" ? NORDICS_SCOPE :
         action.mode === "geo" && !isGeoScope(state.scope) ? (action.scope ?? NORDICS_SCOPE) : state.scope;
       if (action.mode === state.mapMode && scope === state.scope) return state;
       // a projection change can strand the current overlay (e.g. leaving
@@ -278,6 +284,8 @@ function reducer(state: AppState, action: Action): AppState {
       saveViewConfig(next.mapMode, configOf(next));
       return next;
     }
+    case "SET_PROJECT_LEADS_ONLY":
+      return { ...state, projectLeadsOnly: action.enabled, pinnedPersonId: null, focusPersonId: null };
     case "SET_PATENTS_ONLY": {
       const patentsOnly = action.enabled;
       if (patentsOnly === state.patentsOnly) return state;
@@ -333,6 +341,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+  // Person filters belong to rosters. Keep them for the return trip without
+  // narrowing the geographic award or patent population behind the scenes.
+  // Open the portfolio on Sweden without changing the map's starting region.
+  const visible = state.mapMode === "projects" && !state.scopeChosen && state.scope === NORDICS_SCOPE
+    ? { ...state, scope: "country:SE" }
+    : state.mapMode === "geo" && (state.patentsOnly || state.projectLeadsOnly)
+    ? { ...state, patentsOnly: false, projectLeadsOnly: false } : state;
+  return <AppContext.Provider value={{ state: visible, dispatch, restoreSeq }}>{children}</AppContext.Provider>;
+}
+
+// Descendants read the period actually displayed. Only moving a handle or
+// playing the timeline changes the underlying user selection.
+export function WindowedAppState({ state, children }: { state: AppState; children: ReactNode }) {
+  const { dispatch, restoreSeq } = useAppState();
   return <AppContext.Provider value={{ state, dispatch, restoreSeq }}>{children}</AppContext.Provider>;
 }
 

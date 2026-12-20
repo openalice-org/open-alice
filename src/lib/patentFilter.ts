@@ -2,7 +2,7 @@ import type { MapMode, Person } from "../types";
 import { hasShares } from "./ternary";
 
 export function supportsPatentFilter(view: MapMode): boolean {
-  return view === "cartesian" || view === "domains" || view === "geo" || view === "list" || view === "taxonomy";
+  return view === "cartesian" || view === "domains" || view === "geo" || view === "list" || view === "taxonomy" || view === "projects";
 }
 
 export function patentHolders<T extends Person>(people: T[], view: MapMode): T[] {

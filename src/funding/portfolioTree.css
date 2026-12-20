@@ -1,0 +1,94 @@
+/* Portfolio modes share the same search field, caption and filter. */
+.pv-modes, .pt-metrics {display:flex; align-items:center; gap:2px;}
+.pv-modes {margin-right:15px;height:32px;position:relative;isolation:isolate;}
+.pv-modes button,.pt-metrics button {display:grid;place-items:center;min-width:28px;height:27px;color:var(--ink-faint);border-radius:6px;transition:background 160ms,color 160ms;}
+.pv-modes svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;}
+.pv-modes button:is(:hover,[aria-pressed=true]),.pt-metrics button:is(:hover,[aria-pressed=true]) {color:var(--ink);}
+.pv-modes::before {content:"";position:absolute;inset:2.5px auto 2.5px 0;width:calc((100% - 2px)/2);
+  background:var(--line-soft);border-radius:6px;z-index:-1;transition:transform 300ms cubic-bezier(.22,.7,.25,1);}
+.pv-modes[data-list]::before {transform:translateX(calc(100% + 2px));}
+.pt-metrics {position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,1fr);justify-self:end;height:32px;}
+.pt-metrics::before {content:"";position:absolute;z-index:-1;left:0;top:2.5px;width:calc((100% - 4px) / 3);height:27px;
+  border-radius:6px;background:var(--line-soft);transition:transform 320ms cubic-bezier(.22,.7,.25,1);pointer-events:none;}
+.pt-metrics[data-area="Papers"]::before {transform:translateX(calc(100% + 2px));}
+.pt-metrics[data-area="Citations"]::before {transform:translateX(calc(200% + 4px));}
+.pt-metrics button {padding:0 10px;font:11.5px/1.5 var(--sans);}
+.pt-metrics button:disabled {opacity:.4;cursor:default;}
+.pt-panel {display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;margin-top:7px;animation:funding-arrive 310ms ease-out;}
+.pt-heading {display:flex;align-items:baseline;gap:8px;min-height:29px;font:11.5px/1.4 var(--sans);color:var(--ink-faint);}
+.pt-heading button {padding:0;font:inherit;color:inherit;}
+.pt-heading button:disabled {cursor:default;}
+.pt-heading .pt-crumb {font:600 16px/1.3 var(--serif);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pt-heading .pt-crumb + .pt-crumb::before {content:"/";margin-right:8px;color:var(--ink-faint);}
+.pt-heading .pt-back {font:15px/1 var(--sans);}
+.pt-heading button:enabled:hover {color:var(--thinker);}
+.pt-total {font:11.5px/1.25 var(--mono);color:var(--ink-dim);margin-left:auto;white-space:nowrap;}
+.pt-mosaic {flex:1;position:relative;min-height:0;}
+.pt-mosaic canvas {display:block;position:absolute;inset:0;width:100%;height:100%;cursor:pointer;}
+.pt-label {position:absolute;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  transition:width 480ms,height 480ms,top 480ms,left 480ms;transition-timing-function:cubic-bezier(.333,0,.667,1);}
+@keyframes pt-settle {from {opacity:0;} to {opacity:1;}}
+.pt-label {animation:pt-settle 180ms ease-out 320ms backwards;}
+.pt-label:not(.pt-country) small,.pt-heading,.pv-empty,.pv-list,.pv-columns,.pv-options,.pt-metrics {animation:pt-settle 290ms ease-out;}
+.pv-domains .shard-domain {transition:flex-grow 340ms cubic-bezier(.33,1,.67,1);}
+.pv-domains .shard-overview[data-level="subdomain"] .shard-domain {min-width:22px;}
+/* Only separate the ink. The buttons still meet, including the small
+   Position, Navigation & Timing segment at the right edge. */
+.pv-domains .shard-overview .shard-domain + .shard-domain::before {left:3px;}
+.pv-domains .shard-overview .pv-wave-name:not(:empty) {opacity:0;animation:none;}
+@media (prefers-reduced-motion:no-preference) {
+  .pv-domains :is(.shard-domain,.pv-wave-name) {--hint-delay:calc(380ms + var(--wave-index) * 820ms);}
+  .pv-domains .shard-overview:not([data-explored]) .shard-domain::before {
+    animation:list-domain-wave 780ms ease-in-out var(--hint-delay);
+  }
+  .pv-domains .shard-overview:not([data-explored]) .pv-wave-name:not(:empty) {
+    animation:project-wave-name 820ms ease-in-out var(--hint-delay);
+  }
+}
+@keyframes project-wave-name {
+  0%,100% {opacity:0;transform:translateY(2px);}
+  16%,79% {opacity:1;transform:translateY(0);}
+}
+.pt-label button {pointer-events:auto;display:flex;align-items:center;flex-direction:column;max-width:100%;padding:3px 6px;border-radius:3px;white-space:nowrap;font:500 11.5px/1.25 var(--sans);color:var(--ink);transition:background 140ms;}
+.pt-label button span {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+.pt-label small {color:var(--ink-dim);font:10.5px/1.45 var(--sans);font-variant-numeric:tabular-nums;}
+.pt-organisation button {font:600 16px/1.15 var(--serif);gap:4px;}
+.pt-logo {display:block;overflow:hidden;flex:none;filter:grayscale(1);opacity:.86;transition:opacity 180ms,filter 180ms,width 300ms,height 300ms;}
+.pt-organisation[data-active] .pt-logo {filter:none;opacity:1;}
+.pt-organisation button:has(.pt-logo) {gap:7px;padding-inline:3px;}
+.pt-organisation small {font:11.5px/1.3 var(--sans);color:var(--ink-dim);}
+.pt-label button:hover {color:var(--thinker);}
+.pt-country {justify-content:flex-start;align-items:flex-start;z-index:1;}
+.pt-country button {position:relative;padding:10px 11px;flex-direction:row;font:500 10px/1.2 var(--sans);color:var(--ink-dim);}
+.pt-country[data-small] button {padding:5px 6px;}
+.pt-country[data-small] .aid-flag {width:12px;height:8px;}
+.pt-country .aid-flag {box-shadow:0 0 0 .6px #0001;}
+.pt-country small {position:absolute;left:calc(100% - 4px);top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;
+  padding:4px 8px;background:var(--paper);color:var(--ink);border-radius:4px;box-shadow:0 2px 6px #0001;
+  font:500 11px/1.35 var(--sans);opacity:0;transition:opacity 150ms;}
+.pt-country[data-end] small {left:auto;right:calc(100% - 4px);}
+.pt-country:has(button:is(:hover,:focus-visible)) {z-index:3;box-shadow:inset 0 0 0 1px #232b2e88;}
+.pt-country button:is(:hover,:focus-visible) small {opacity:1;transition-delay:175ms;}
+.pt-flag {font:16px/1 "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif;}
+.pt-project button {font-size:12px;}
+.pt-highlight {position:absolute;pointer-events:none;box-shadow:inset 0 0 0 1.5px #232b2ebb;z-index:2;}
+.pt-hover {position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 110ms ease-out;}
+.pt-hover[data-visible] {opacity:1;transition-duration:145ms;}
+@starting-style { .pt-hover[data-visible] {opacity:0;} }
+.pt-tip {position:absolute;z-index:3;pointer-events:none;width:max-content;max-width:min(250px,100%);max-height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:13px 15px;border-radius:10px;font:11px/1.35 var(--sans);color:var(--ink-faint);overflow-wrap:anywhere;}
+.pt-tip strong {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:600 16px/1.22 var(--serif);color:var(--ink);}
+.pt-tip b {font-weight:500;color:var(--ink);font-size:12px;}
+.pt-tip i {display:inline-block;width:7px;height:7px;opacity:.65;margin-right:5px;border-radius:2px;}
+.pt-mosaic :focus-visible,.pv-modes :focus-visible,.pt-metrics :focus-visible {outline:1px solid var(--thinker);outline-offset:2px;}
+.pt-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);}
+@media (max-width:800px) {
+  .pt-heading {min-height:25px;}
+  .pv-modes {margin-right:6px;}
+  .pt-metrics button {padding:0 6px;}
+}
+@media (max-width:530px) {
+  .pt-back ~ .pt-basis {display:none;}
+  .pt-heading .pt-crumb {font-size:14px;}
+  .pt-total {font-size:10px;}
+  .pt-heading {gap:5px;}
+}

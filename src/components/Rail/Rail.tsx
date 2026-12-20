@@ -1,4 +1,5 @@
 import { supportsPatentFilter } from "../../lib/patentFilter";
+import { hasMeasure, toggleMeasure } from "../../funding/mapMeasures";
 import { ControlIcon } from "../ViewControls/ControlIcon";
 import { useGraphPanel } from "../../state/GraphPanel";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -15,6 +16,7 @@ const VIEWS: { key: MapMode; label: string }[] = [
   { key: "taxonomy", label: "Disciplines" },
   { key: "cartesian", label: "Axes" },
   { key: "domains", label: "Clusters" },
+  { key: "projects", label: "Projects" },
   { key: "list", label: "List" },
 ];
 
@@ -24,6 +26,10 @@ function ViewIcon({ mode }: { mode: MapMode }) {
   }
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
     strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {mode === "projects" && <>
+      <rect x="2.5" y="6.5" width="19" height="14" rx="1.6" />
+      <path d="M8.5 6.5V4.8A1.3 1.3 0 0 1 9.8 3.5h4.4a1.3 1.3 0 0 1 1.3 1.3v1.7M2.5 11q9.5 4 19 0M12 12.5v2" />
+    </>}
     {mode === "taxonomy" && <>
       <circle cx="12" cy="12" r="9.5" />
       <circle cx="12" cy="12" r="5" />
@@ -93,11 +99,13 @@ export function Popout({ anchorRef, side, align, className, children }: PopoutPr
 
 interface RailProps {
   people: Person[];
+  children?: ReactNode;
+  showProjectLeads?: boolean;
 }
 
-export default function Rail({ people }: RailProps) {
+export default function Rail({ people, children, showProjectLeads = true }: RailProps) {
   const { state, dispatch } = useAppState();
-  const { labels, minimized, setMinimized } = useGraphPanel();
+  const { labels, minimized, setMinimized, measures, setMeasures } = useGraphPanel();
   const detailOpen = people.some(person => person.id === state.explorerPersonId);
   const [openMenu, setOpenMenu] = useState<"view" | "config" | null>(null);
   const uniCountry = useMemo(() => universityCountryMap(people), [people]);
@@ -132,7 +140,7 @@ export default function Rail({ people }: RailProps) {
   // Disciplines has its own contextual label toggle.
   const hasPatentFilter = supportsPatentFilter(state.mapMode);
   const displayOptions = (state.mapMode === "taxonomy" && labels?.available) || (state.shard === "quantum" && state.mapMode === "domains" && !isGeoScope(state.scope));
-  const hasConfigOptions = hasPatentFilter || displayOptions;
+  const hasConfigOptions = hasPatentFilter || displayOptions || !!children;
 
   const viewLabel = VIEWS.find((v) => v.key === state.mapMode)?.label ?? "";
 
@@ -161,6 +169,7 @@ export default function Rail({ people }: RailProps) {
                   <button
                     type="button"
                     key={v.key}
+                    title={v.label}
                     aria-label={v.label}
                     aria-pressed={v.key === state.mapMode}
                     disabled={!allowed}
@@ -186,12 +195,25 @@ export default function Rail({ people }: RailProps) {
         <div className="rail-row config" ref={configRowRef}>
           {openMenu === "config" && hasConfigOptions && !detailOpen && (
             <Popout anchorRef={configRowRef} side="left" align="top" className="config-buttons config-popover">
-              {hasPatentFilter && <fieldset className="config-section" aria-label="Selection">
+              {children}
+              {state.mapMode === "geo" ? <fieldset className="config-section" aria-label="Map layers">
+                {(["patents", "funding"] as const).map(key =>
+                  <label key={key} className="config-filter config-selection">
+                    <input type="checkbox" checked={hasMeasure(measures, key)}
+                      onChange={() => setMeasures(value => toggleMeasure(value, key))} />
+                    <span>{key === "patents" ? "Patents" : "Funding"}</span>
+                  </label>)}
+              </fieldset> : hasPatentFilter && <fieldset className="config-section" aria-label="Selection">
                 <label className="config-filter config-selection">
                   <input type="checkbox" checked={state.patentsOnly}
                     onChange={event => dispatch({type:"SET_PATENTS_ONLY", enabled:event.target.checked})} />
                   <span>Patent holders</span>
                 </label>
+                {showProjectLeads && <label className="config-filter config-selection">
+                  <input type="checkbox" checked={state.projectLeadsOnly} title="Swecris PIs · verified ORCID · projects active in the selected years"
+                    onChange={event => dispatch({type:"SET_PROJECT_LEADS_ONLY", enabled:event.target.checked})} />
+                  <span>Project leads</span>
+                </label>}
               </fieldset>}
               {displayOptions && <fieldset className="config-section" aria-label="Display">
                 {state.mapMode === "taxonomy" && labels?.available &&
@@ -216,7 +238,7 @@ export default function Rail({ people }: RailProps) {
             <ControlIcon level="base" />
           </button>
         </div>
-        {minimized && state.mapMode !== "list" && !detailOpen && <button type="button"
+        {minimized && state.mapMode !== "list" && state.mapMode !== "projects" && !detailOpen && <button type="button"
           className="rail-btn panel-return-eye" aria-label="Show information panel"
           onClick={() => {
             setMinimized(false);

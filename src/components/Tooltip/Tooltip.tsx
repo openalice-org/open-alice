@@ -1,3 +1,4 @@
+import { PersonProjects } from "../../funding/Funding";
 import { shardNames } from "../../fields/mockShards";
 import { SharedLink, DomainBreakdown } from "../../state/Shards";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -147,6 +148,7 @@ export default function Tooltip({
         )}
       </div>
       {pinned && <SharedLink person={person}/>}
+      {pinned && <PersonProjects person={person} />}
       {person.shardProfile ? <>
         <div className="shard-context">{shardNames[person.shardProfile.shard]}</div>
         <DomainBreakdown person={person}/>

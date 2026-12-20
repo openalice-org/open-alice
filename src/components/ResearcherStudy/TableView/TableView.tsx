@@ -1,3 +1,4 @@
+import { PersonProjects } from "../../../funding/Funding";
 import { useSubjectPanel } from "../../GraphPanel/useSubjectPanel";
 import { studyInstitutionName } from "../../../lib/studyInstitutionName";
 import { Fragment, Suspense, lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -267,6 +268,7 @@ export function PersonDetail({ person, onExplore, showExamples = true, collabora
       <div className="study-detail-col">
         <SharedLink person={person}/>
         <MatchedWorks key={person.id} person={person}/>
+        <PersonProjects person={person} />
         <div className="study-detail-section-label">
           Metrics from OpenAlex
           {person.id && (

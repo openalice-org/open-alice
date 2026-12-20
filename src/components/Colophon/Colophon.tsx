@@ -1,9 +1,15 @@
+import { FundingTotals } from "../../funding/Funding";
+import { useFunding } from "../../funding/FundingContext";
+import { hasMeasure } from "../../funding/mapMeasures";
+import { MapTotals } from "../GeoView/MapRows";
+import { ALL_PROJECTS } from "../../funding/fundingData";
+import { useGraphPanel } from "../../state/GraphPanel";
 import { shardIds, shardNames, type Shard } from "../../fields/mockShards";
 import { useScopeHover } from "../../state/ScopeHover";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppState } from "../../state/AppState";
 import type { Person, PaperCounts } from "../../types";
-import { TimeMenu, timeLabel, type CorpusYears } from "./TimeMenu";
+import { TimePicker, type CorpusYears } from "./TimeMenu";
 import {
   COUNTRY_LABELS,
   COUNTRY_ORDER,
@@ -30,6 +36,7 @@ interface ColophonProps {
   switchShard: (shard: Shard) => void;
   people: Person[];
   totals: ReactNode;
+  projectFilters?: { controls: ReactNode; active: boolean; description: string };
 }
 
 interface SelectionTotalsProps {
@@ -65,13 +72,26 @@ export function SelectionTotals({ people, counts, shownPatents }: SelectionTotal
 }
 
 export default function Colophon({
-  people, totals, years, switchShard, overlapClearedOnEntry,
+  people, totals, years, switchShard, overlapClearedOnEntry, projectFilters,
 }: ColophonProps) {
   const { state, dispatch } = useAppState();
+  const { comparisonMetric, researcherSort, measures } = useGraphPanel();
+  const funding = isGeoScope(state.scope) ? comparisonMetric === "funding" : researcherSort === "funding" || researcherSort === "name" && comparisonMetric === "funding";
   const { hoveredScope, hoverScope, clearHover } = useScopeHover();
   const [picker, setPicker] = useState<"shard" | "scope" | "time" | "layers" | "comparison" | "overlaps" | "overlaps-cleared" | null>(
     overlapClearedOnEntry ? "overlaps-cleared" : null,
   );
+  // Follow changes to the dated layers in either direction. A change of
+  // sort order or a return from another view must not steal the picker.
+  const { unavailable } = useFunding();
+  const grants = !unavailable && hasMeasure(measures, "funding");
+  const patents = state.shard === "quantum" && hasMeasure(measures, "patents");
+  const mapLayer = state.mapMode !== "geo" ? null : grants && patents ? "both" : grants ? "funding" : patents ? "patents" : "papers";
+  const [previousLayer, setPreviousLayer] = useState(mapLayer);
+  if (previousLayer !== mapLayer) {
+    setPreviousLayer(mapLayer);
+    if (previousLayer && mapLayer) setPicker("time");
+  }
   const open = picker === "scope";
   const timeOpen = picker === "time";
   const overlapsOpen = picker === "overlaps";
@@ -92,7 +112,9 @@ export default function Colophon({
     ? state.scope.slice("country:".length)
     : uniCountry.get(state.scope);
 
-  const countryChoices = isGeoScope(state.scope)
+  const projectView = state.mapMode === "projects";
+  const scopeLabel = state.scope === ALL_PROJECTS ? "All countries" : labelForScope(state.scope);
+  const countryChoices = isGeoScope(state.scope) || state.scope === ALL_PROJECTS
     ? countries.filter(cc => state.scope !== `country:${cc}`)
     : scopeCountry ? [scopeCountry] : [];
 
@@ -185,20 +207,26 @@ export default function Colophon({
             aria-haspopup="listbox"
             aria-expanded={open}
             title="Change scope"
-            aria-label={labelForScope(state.scope)}
+            aria-label={scopeLabel}
             onKeyDown={e => { if(e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
             onClick={(e) => {
               e.stopPropagation();
               setPicker(open ? null : "scope");
             }}
           >
-            <ScopeLabel label={labelForScope(state.scope)} />
+            <ScopeLabel label={scopeLabel} />
           </span>
           {open && (
             <div className="inst-menu glass-panel scope-menu" role="navigation" aria-label="Choose scope"
               onClick={e=>e.stopPropagation()} onMouseLeave={()=>clearHover("picker")}
               onKeyDown={e=>{if(e.key==="Escape"){setPicker(null);clearHover("picker");}}}>
-              {state.scope.startsWith("country:") && (
+              {projectView && state.scope === NORDICS_SCOPE && (
+                <button type="button" className="inst-opt scope-option" onClick={()=>pick(ALL_PROJECTS)}>
+                  <span className="scope-parent-icon" aria-hidden="true">↑</span>
+                  <span className="scope-option-name">All countries</span>
+                </button>
+              )}
+              {(state.scope.startsWith("country:") || state.scope === ALL_PROJECTS) && (
                 <button type="button" className="inst-opt scope-option" onClick={()=>pick(NORDICS_SCOPE)}>
                   <span className="scope-parent-icon" aria-hidden="true">↑</span>
                   <span className="scope-option-name">New Nordics</span>
@@ -216,14 +244,8 @@ export default function Colophon({
           )}
           </div>
           <span aria-hidden="true">/</span>
-          <div className="picker-anchor">
-            <button type="button" className={"inst-pick time-trigger" + (timeOpen ? " open" : "")}
-              aria-haspopup="dialog" aria-expanded={timeOpen} title="Change time window"
-              onClick={() => setPicker(timeOpen ? null : "time")}>
-              {timeLabel(state.timeWindow, years)}
-            </button>
-            <TimeMenu years={years} open={timeOpen} />
-          </div>
+          <TimePicker years={years} open={timeOpen}
+            onToggle={() => setPicker(timeOpen ? null : "time")} />
           </div>
         </div>
         <div className="colophon-filters"
@@ -236,12 +258,12 @@ export default function Colophon({
             window.clearTimeout(overlapTimer.current);
             if (event.key === "Escape" && overlapsOpen) overlapButton.current?.focus();
           }}>
-          {totals}
+          {measures ? <MapTotals/> : funding && !projectView && state.mapMode !== "list" ? <FundingTotals /> : totals}
           <div className="selection-tools">
             <button type="button" className="overlap-trigger selection-tool" ref={overlapButton}
-              aria-label="Filters" aria-description={overlapLine || "No filter"}
-              title={overlapsOpen || overlapLine ? undefined : "Filters"}
-              aria-expanded={overlapsOpen} data-active={sharedNames.length > 0}
+              aria-label="Filters" aria-description={projectFilters?.description ?? (overlapLine || "No filter")}
+              title={overlapsOpen || overlapLine ? undefined : projectFilters ? "Filters · " + projectFilters.description : "Filters"}
+              aria-expanded={overlapsOpen} data-active={projectFilters?.active ?? sharedNames.length > 0}
               onClick={() => {
                 clearHover("picker");
                 if (overlapsOpen) closeOverlaps();
@@ -266,15 +288,17 @@ export default function Colophon({
             {overlapLine && (
               <span className="overlap-preview" aria-hidden="true">{overlapLine}</span>
             )}
-            <div className="overlap-options" role="group" aria-label="Also in" inert={!overlapsOpen}
+            <div className="overlap-options" role="group" aria-label={projectFilters ? "Project filters" : "Also in"} inert={!overlapsOpen}
               onPointerDown={() => window.clearTimeout(overlapTimer.current)}>
-              <span aria-hidden="true">Also in</span>
-              {otherShards.map(id => <label key={id} className="config-filter">
-                <input type="checkbox" checked={state.sharedWith.includes(id)}
-                  aria-label={`Also in ${shardNames[id]}`}
-                  onChange={event => changeOverlap(id, event.target.checked)} />
-                {shardNames[id]}
-              </label>)}
+              {projectFilters ? projectFilters.controls : <>
+                <span aria-hidden="true">Also in</span>
+                {otherShards.map(id => <label key={id} className="config-filter">
+                  <input type="checkbox" checked={state.sharedWith.includes(id)}
+                    aria-label={`Also in ${shardNames[id]}`}
+                    onChange={event => changeOverlap(id, event.target.checked)} />
+                  {shardNames[id]}
+                </label>)}
+              </>}
             </div>
             {picker === "overlaps-cleared" && (
               <span className="overlap-cleared" role="status"
@@ -284,9 +308,10 @@ export default function Colophon({
             )}
           </div>
         </div>
-        {(state.shard !== "quantum" || state.sensingArea || sharedNames.length > 0 || overlapsOpen) && (
+        {(state.shard !== "quantum" || state.sensingArea || sharedNames.length > 0 || (overlapsOpen && !projectFilters)) && (
           <div className="demo-caption" role="note">
             {state.shard !== "quantum" ? "Simulated field data" :
+              state.sensingArea && projectFilters ? "Sensing · text matches" :
               state.sensingArea ? "Simulated Sensing subdomains" : "Simulated field overlaps"}
           </div>
         )}

@@ -113,6 +113,7 @@
 .picker-anchor .inst-menu {margin-bottom:6px;}
 .picker-anchor:has(.inst-menu:not(.time-menu))::after {content:"";position:absolute;left:min(50%,140px);bottom:calc(100% + 1px);width:10px;height:10px;background:var(--glass);border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);transform:translateX(-50%) rotate(45deg);pointer-events:none;}
 .time-trigger {
+  position:relative;
   appearance:none;
   padding:0;
   background:none;
@@ -122,6 +123,7 @@
   letter-spacing:inherit;
   font-variant-numeric:tabular-nums;
 }
+.time-outgoing {position:absolute;inset:0;opacity:0;pointer-events:none;white-space:nowrap;}
 .time-menu {
   display:flex;
   align-items:center;

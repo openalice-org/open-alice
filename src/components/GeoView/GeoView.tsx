@@ -1,3 +1,9 @@
+import MapRows from "./MapRows";
+import MapPeaks from "./MapPeaks";
+import { PatentRings } from "./TerrainPaint";
+import { hasMeasure } from "../../funding/mapMeasures";
+import { localSites, type Reading } from "../../funding/mapReadings";
+import { useFunding } from "../../funding/FundingContext";
 import { useShards } from "../../state/ShardContext";
 import PanelSlot from "../GraphPanel/PanelSlot";
 import { useSubjectPanel } from "../GraphPanel/useSubjectPanel";
@@ -129,7 +135,7 @@ function slicesFor(metric:PanelSort) {
 }
 
 function institutionWeights(people: Person[], paperCounts: PaperCounts | null, period: TimeWindow,
-  shard: keyof typeof shardNames, metric: Exclude<PanelSort, "name">, domain: string | null, insideSensing: boolean) {
+  shard: keyof typeof shardNames, metric: Exclude<PanelSort, "name" | "funding">, domain: string | null, insideSensing: boolean) {
   const groups = new Map<string, Person[]>();
   for (const p of people) {
     const group = groups.get(p.university) ?? [];
@@ -137,11 +143,13 @@ function institutionWeights(people: Person[], paperCounts: PaperCounts | null, p
     groups.set(p.university, group);
   }
   return Array.from(groups, ([name, members]) => {
-    const value = domain
-      ? primaryDomainTotals(members, shard, period, metric, insideSensing)[domain]
-      : aggregateGeo(members, paperCounts?.by_institution?.[name], paperCounts?.domain_by_institution?.[name],
-          period, shard, insideSensing)[metric];
-    return { name, value };
+    if (domain) return { name, value:primaryDomainTotals(members, shard, period, metric, insideSensing)[domain] };
+    const agg = aggregateGeo(members, paperCounts?.by_institution?.[name], paperCounts?.domain_by_institution?.[name],
+      period, shard, insideSensing);
+    const mix = { ...agg[slicesFor(metric)] };
+    const unknown = agg[metric] - Object.values(mix).reduce((a,b) => a+b,0);
+    if (unknown > .001) mix.unknown = unknown;
+    return { name, value: agg[metric], mix };
   });
 }
 
@@ -360,9 +368,11 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
   const { state, dispatch } = useAppState();
   const { layer } = useShards();
   const simulated = state.shard !== "quantum";
-  const { minimized } = useGraphPanel();
+  const { minimized, measures } = useGraphPanel();
   const { header, subject, subjectKey, insideSensing, selectedDomain, pointerPanelDomain,
     order: DOMAIN_ORDER, sort: geoPanelSort, metric: geoPanelMetric, summedWorks, comparingPatents } = useSubjectPanel();
+  const showFunding = hasMeasure(measures,"funding");
+  const funding = useFunding();
   const panelSlicesKey = slicesFor(geoPanelMetric);
   const {hoveredScope,hoverScope,clearHover}=useScopeHover();
   const [hover, setHover] = useState<HoverCard | null>(null);
@@ -425,26 +435,43 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
     [countryScope, projection],
   );
 
+  const measuredNodes = useMemo(() => {
+    if (!measures) return null;
+    function project(rows: Map<string,Reading>, grants: boolean) {
+      const values = localSites(rows,state.scope).map(r => ({
+        name:r.name, value:grants ? r.amount ?? 0 : r.patents, mix:grants ? r.researchMix : r.patentMix,
+      }));
+      const nodes = projectInstitutions(values,uniCountry,projection);
+      return countryScope ? nodes.map(n => ({...n,x:n.x-overviewShift(n.cc)})) : nodes;
+    }
+    return {
+      heat:project(funding.sites,showFunding), baseline:project(funding.baseline,showFunding),
+      rings:measures.both ? project(funding.sites,false) : [],
+      ringBase:measures.both ? project(funding.baseline,false) : [],
+    };
+  },[measures, showFunding, funding.sites, funding.baseline, state.scope, countryScope, uniCountry, projection]);
   const reference = useMemo(() => {
+    if (measuredNodes) return heatReference(measuredNodes.baseline);
     if (countryScope || !heatBaseline) return;
     const values = institutionWeights(heatBaseline.people, heatBaseline.paperCounts, "all",
       state.shard, geoPanelMetric, subjectKey, insideSensing);
     return heatReference(projectInstitutions(values, uniCountry, projection));
-  }, [countryScope, heatBaseline, state.shard, geoPanelMetric, subjectKey, insideSensing, uniCountry, projection]);
+  }, [countryScope, heatBaseline, state.shard, geoPanelMetric, subjectKey, insideSensing, uniCountry, projection, measuredNodes]);
 
   const heatNodes = useMemo(() => {
+    if (measuredNodes) return measuredNodes.heat;
     if (countryScope) return [];
     const values = institutionWeights(people, paperCounts,
       state.timeWindow, state.shard, geoPanelMetric, null, insideSensing);
     return projectInstitutions(values, uniCountry, projection);
   }, [countryScope, people, uniCountry, projection, paperCounts,
-    state.timeWindow, state.shard, insideSensing, geoPanelMetric]);
+    state.timeWindow, state.shard, insideSensing, geoPanelMetric, measuredNodes]);
 
   const layerNodes = useMemo(() => {
-    if (!layer || countryScope) return null;
-    const values = Array.from(layer.counts, ([name, value]) => ({ name, value }));
+    if (!layer || countryScope || measures) return null;
+    const values = institutionWeights(people.filter(p=>layer.works.has(p.id)),null,state.timeWindow,state.shard,"people",null,insideSensing);
     return projectInstitutions(values, uniCountry, projection);
-  }, [layer, countryScope, uniCountry, projection]);
+  }, [layer, countryScope, uniCountry, projection, measures, people, state.timeWindow, state.shard, insideSensing]);
   const layerReference = useMemo(() => {
     if (countryScope || !heatBaseline?.matching) return;
     const values = institutionWeights(heatBaseline.matching, null, "all",
@@ -627,7 +654,7 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
             : <path className="geo-outline" data-cc={countryScope} d={outlinePaths[countryScope]} />}
         </g>
 
-        {!countryScope ? (
+        {measures || !countryScope ? (
           <>
             {layerNodes && <g aria-hidden="true" opacity={0.29} pointerEvents="none">
               <UniversityHeatmap nodes={heatNodes} reference={reference}
@@ -635,11 +662,15 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
             </g>}
             <UniversityHeatmap
               nodes={layerNodes ?? heatNodes}
-              reference={layer ? layerReference : reference}
+              reference={layerNodes ? layerReference : reference}
+              order={DOMAIN_ORDER} preview={pointerPanelDomain}
               cumulative={isYearRange(state.timeWindow)}
               colour={subjectKey ? DOMAIN_COLORS_VIVID[subjectKey] : undefined}
-              unit={layer ? "matching people" : geoPanelMetric === "papers" && !simulated && !paperCounts ? "authorships" : geoPanelMetric}
+              unit={showFunding ? "recorded funding in " + funding.currency : measures ? (simulated ? "patent links" : "PCT links") :
+                layer ? "matching people" : geoPanelMetric === "papers" && !simulated && !paperCounts ? "authorships" : geoPanelMetric}
             />
+            {measures?.both && measuredNodes && <PatentRings nodes={measuredNodes.rings} baseline={measuredNodes.ringBase} hovered={hoveredScope} />}
+            {measures && measuredNodes && <MapPeaks key={state.scope} heat={measuredNodes.heat} rings={measuredNodes.rings} order={DOMAIN_ORDER} />}
           </>
         ) : countryComposition ? (
           <CountryLogos
@@ -772,7 +803,7 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
       </svg>
 
       {hasPanel && (
-        <PanelSlot viewKey={state.mapMode} populationKey={[state.shard,state.domainFilter,state.sensingArea,...state.sharedWith,state.patentsOnly,isYearRange(state.timeWindow) ? "range" : state.timeWindow,geoPanelSort].join("/")}
+        <PanelSlot viewKey={state.mapMode} populationKey={[state.shard,state.domainFilter,state.sensingArea,...state.sharedWith,measures?.both,showFunding && funding.currency,showFunding && funding.includeCandidates,isYearRange(state.timeWindow) ? "range" : state.timeWindow,geoPanelSort].join("/")}
           panelRef={studyPanelRef}
           className="geo-aid-panel glass-panel"
           ariaLabel={subject + ", " + labelForScope(state.scope)}
@@ -785,7 +816,7 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
             <div ref={panelBodyRef} className="aid-panel-body">
               {header}
               <div className="aid-domains">
-                {panelRanking.map((row) => {
+                {measures ? <MapRows /> : panelRanking.map((row) => {
                     const cc = countryScope ? undefined : COUNTRY_ORDER.find((c) => (COUNTRY_LABELS[c] ?? c) === row.name);
                     const matchCount = layer?.counts.get(cc ? "country:" + cc : row.name) ?? 0;
                     return (
@@ -821,7 +852,7 @@ export default function GeoView({ people, universityCountries: uniCountry, paper
         </PanelSlot>
       )}
 
-      {hover && countryScope && (
+      {hover && countryScope && !measures && (
         hover.anchor ? (
           <StudyHoverCard
             key={hover.title}

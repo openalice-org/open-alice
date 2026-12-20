@@ -1,3 +1,9 @@
+import { FundingProvider } from "./funding/Funding";
+import { useFundingSource } from "./funding/FundingContext";
+import { leadIds, FUNDING_LAST_YEAR } from "./funding/fundingData";
+import { hasMeasure } from "./funding/mapMeasures";
+import { datedPatentHolders, patentScale } from "./funding/datedPatents";
+import { fundingYears } from "./funding/mapReadings";
 import { buildIndex, matchesInPeriod, readLayer } from "./fields/layers";
 import { inMockSensingArea } from "./fields/sensingAreas";
 import { Shards } from "./state/ShardContext";
@@ -10,11 +16,11 @@ import PanelSlot, { PanelSlotProvider, GraphPanelHost } from "./components/Graph
 import { GraphPanelProvider, useGraphPanel } from "./state/GraphPanel";
 import { ScopeHoverProvider } from "./state/ScopeHover";
 import { Suspense, lazy, useLayoutEffect, useMemo, useState } from "react";
-import { AppStateProvider, useAppState } from "./state/AppState";
+import { AppStateProvider, useAppState, WindowedAppState } from "./state/AppState";
 import { useDataset } from "./hooks/useDataset";
-import { peopleForScope, universityCountryMap } from "./lib/institutions";
+import { isGeoScope, peopleForScope, universityCountryMap } from "./lib/institutions";
 import { patentHolders, patentSummary, supportsPatentFilter } from "./lib/patentFilter";
-import { filterByTimeWindow, isYearRange, paperCountsForWindow } from "./lib/people";
+import { filterByTimeWindow, isYearRange, paperCountsForWindow, windowOnScale } from "./lib/people";
 import Rail from "./components/Rail/Rail";
 import Colophon, { SelectionTotals } from "./components/Colophon/Colophon";
 import ScatterView from "./components/ScatterView/ScatterView";
@@ -35,20 +41,44 @@ import type { Person } from "./types";
 
 // three.js is heavy; only fetch it when someone opens a person's details.
 const PersonExplorer = lazy(() => import("./components/ResearcherStudy/PersonExplorer/PersonExplorer"));
+const ProjectsView = lazy(() => import("./funding/ProjectsView"));
 
 const NO_PEOPLE: Person[] = [];
 
 function AppInner() {
   usePanelOcclusion();
-  const { minimized, comparisonMetric } = useGraphPanel();
+  const { minimized, comparisonMetric, researcherSort, measures } = useGraphPanel();
   const source = useDataset();
   const {loading,error} = source;
-  const { state, dispatch, restoreSeq } = useAppState();
+  const { state: selection, dispatch, restoreSeq } = useAppState();
+  const funding = useFundingSource();
   const mocks = useMemo(() => source.dataset ? mockShards(source.dataset) : null, [source.dataset]);
-  const simulated = state.shard !== "quantum";
-  const mock = state.shard === "quantum" ? null : mocks?.[state.shard];
-  const sharedOnly = state.sharedWith.length>0;
-  const filtered = sharedOnly || !!state.domainFilter;
+  const simulated = selection.shard !== "quantum";
+  const mock = selection.shard === "quantum" ? null : mocks?.[selection.shard];
+  const sharedOnly = selection.sharedWith.length>0;
+  const dataset = simulated ? mock?.dataset : source.dataset;
+  const universityCountries = useMemo(() => (dataset ? universityCountryMap(dataset.people) : new Map<string, string>()), [dataset]);
+  const geo = selection.mapMode === "geo";
+  const showFunding = geo ? hasMeasure(measures, "funding")
+    : selection.mapMode !== "projects" && selection.mapMode !== "list" &&
+      (isGeoScope(selection.scope) || researcherSort === "name" ? comparisonMetric === "funding" : researcherSort === "funding");
+  const available = showFunding && !simulated && !sharedOnly && !selection.sensingArea;
+  const datedPatents = !simulated && hasMeasure(measures, "patents");
+  const grantYears = useMemo(() => available
+    ? fundingYears(funding.records, funding.currency, geo ? universityCountries : undefined)
+    : null, [available, funding.records, funding.currency, geo, universityCountries]);
+  const coverage = useMemo(() => datedPatents ? patentScale(grantYears) : grantYears, [datedPatents, grantYears]);
+  const years = useMemo(() => {
+    if (coverage) return coverage;
+    const people = dataset?.people ?? NO_PEOPLE;
+    const first = people.reduce((year, p) => Math.min(year, p.first_year ?? Infinity), Infinity);
+    const last = people.reduce((year, p) => Math.max(year, p.last_year ?? -Infinity), -Infinity);
+    const extend = !simulated && (selection.mapMode === "projects" || selection.projectLeadsOnly);
+    return { first, last: extend ? Math.max(last, FUNDING_LAST_YEAR) : last };
+  }, [coverage, dataset, simulated, selection.projectLeadsOnly, selection.mapMode]);
+  const timeWindow = windowOnScale(selection.timeWindow, years, !!coverage);
+  const state = timeWindow === selection.timeWindow ? selection : { ...selection, timeWindow };
+  const filtered = sharedOnly || !!state.domainFilter || state.projectLeadsOnly;
   // The shard remounts the footer. Only a direct switch can start its reset notice.
   const [overlapResetAt, setOverlapResetAt] = useState<number | null>(null);
   const shared = useMemo(()=>{
@@ -58,14 +88,6 @@ function AppInner() {
     });
     return ids;
   },[mocks,state.sharedWith]);
-  const dataset = simulated ? mock?.dataset : source.dataset;
-  // Period labels belong to the full shard, independent of filters or geography.
-  const years = useMemo(() => {
-    const people = dataset?.people ?? NO_PEOPLE;
-    const first = people.reduce((year, p) => Math.min(year, p.first_year ?? Infinity), Infinity);
-    const last = people.reduce((year, p) => Math.max(year, p.last_year ?? -Infinity), -Infinity);
-    return { first, last };
-  }, [dataset]);
   const paperCounts = simulated || filtered ? null : source.paperCounts;
   const patentLinks = simulated ? null : source.patentLinks;
   const collaborations = simulated ? null : source.collaborations;
@@ -77,8 +99,6 @@ function AppInner() {
     return () => { window.removeEventListener("resize", update); document.documentElement.style.removeProperty("--geographic-panel-top"); };
   }, []);
 
-  const universityCountries = useMemo(() => (dataset ? universityCountryMap(dataset.people) : new Map<string, string>()), [dataset]);
-
   // everyone, with domain shares recomputed for the active time window
   const quantumPeople = useWindowedShares(source.dataset?.people ?? NO_PEOPLE, simulated ? "all" : state.timeWindow);
   // Geo sums the dated observations directly. Avoid rebuilding every
@@ -89,8 +109,16 @@ function AppInner() {
     [mock, simulated, profileWindow]);
   const eligiblePeople = useMemo(() => {
     const all = taxonomy?.people ?? quantumPeople;
-    return filterByTimeWindow(sharedOnly ? all.filter(p => shared.has(p.id)) : all, state.timeWindow);
-  }, [shared, sharedOnly, taxonomy, quantumPeople, state.timeWindow]);
+    const cohort = sharedOnly ? all.filter(p => shared.has(p.id)) : all;
+    // Patent publications have their own clock. A paper in the same year
+    // is not required for an inventor's link to appear on the map.
+    if (datedPatents) return datedPatentHolders(cohort, state.timeWindow);
+    if (state.projectLeadsOnly) {
+      const leads = state.shard === "quantum" ? leadIds(state.timeWindow) : new Set<string>();
+      return cohort.filter(p => leads.has(p.id));
+    }
+    return filterByTimeWindow(cohort, state.timeWindow);
+  }, [shared, sharedOnly, taxonomy, quantumPeople, state.timeWindow, state.projectLeadsOnly, state.shard, datedPatents]);
   const windowedPeople = useMemo(() => state.domainFilter
     ? eligiblePeople.filter(p => primaryDomainOf(p) === state.domainFilter &&
         (!state.sensingArea || inMockSensingArea(p.id, state.sensingArea)))
@@ -143,10 +171,12 @@ function AppInner() {
     if (!needsReference || !dataset) return;
     let people = dataset.people;
     if (sharedOnly) people = people.filter(p => shared.has(p.id));
+    if (datedPatents) people = datedPatentHolders(people, "all");
+    if (state.projectLeadsOnly) { const ids = leadIds("all"); people = people.filter(p => ids.has(p.id)); }
     if (patentFilterActive) people = patentHolders(people, "geo");
     const matching = index ? people.filter(p => index[state.shard].has(p.id)) : undefined;
     return { people, matching, paperCounts: distinct ? paperCounts : null };
-  }, [needsReference, dataset, sharedOnly, shared, patentFilterActive, distinct, paperCounts, index, state.shard]);
+  }, [needsReference, dataset, sharedOnly, shared, patentFilterActive, distinct, paperCounts, index, state.shard, state.projectLeadsOnly, datedPatents]);
 
   // The full set of person ids actually present in the loaded dataset —
   // used by Tooltip/PatentsDialog to decide whether a coauthor chip or
@@ -189,17 +219,23 @@ function AppInner() {
   }
 
   const totals = <SelectionTotals people={selectedPeople} counts={windowedPaperCounts} shownPatents={shownPatents} />;
+  const picker = { years, switchShard, overlapClearedOnEntry: overlapResetAt === restoreSeq, people: dataset.people };
 
   return (
+    <WindowedAppState state={state}>
+    <FundingProvider funding={funding} people={sharedOnly ? dataset.people.filter(p => shared.has(p.id)) : dataset.people}
+      countries={universityCountries} mapPeople={metricPeople} matches={matches?.[state.shard]} baseline={heatBaseline}>
     <Shards.Provider value={{ layer, shared, domainPeople, distinctPapers: distinct, membership: mocks.membership, taxonomy, switchShard }}>
     <PanelMetricsProvider people={state.mapMode === "geo" ? NO_PEOPLE : metricPeople} countries={universityCountries} paperCounts={patentFilterActive ? null : windowedPaperCounts ?? null} timeWindow={state.timeWindow}>
     <DetailContext.Provider value={detailData}>
     <AlicePeopleContext.Provider value={knownPersonIds}>
     <BeforeAliceNavigation.Provider value={() => saveListHistory({ app: state })}>
     {/* Geo and Clusters keep their rendered geometry across shard changes. */}
-    <div className="app-root" data-layer={layer?.key} data-simulated={simulated} data-simulated-totals={simulated || sharedOnly || !!state.sensingArea} data-panel-minimized={minimized} data-view={state.mapMode} data-detail-open={!!explorerPerson}>
+    <div className="app-root" data-layer={layer?.key} data-simulated={simulated} data-simulated-totals={simulated || sharedOnly || (!!state.sensingArea && state.mapMode !== "projects")} data-panel-minimized={minimized} data-view={state.mapMode} data-detail-open={!!explorerPerson}>
       <div className="base-surface" inert={!!explorerPerson} aria-hidden={explorerPerson ? true : undefined}>
-      {state.mapMode === "taxonomy" ? (
+      {state.mapMode === "projects" ? (
+        <Suspense fallback={null}><ProjectsView picker={picker} /></Suspense>
+      ) : state.mapMode === "taxonomy" ? (
         <TaxonomyView key={state.shard}
           includedIds={includedIds}
           paperCounts={patentFilterActive ? null : windowedPaperCounts}
@@ -225,12 +261,10 @@ function AppInner() {
         />
       )}
 
-      <GraphPanelHost view={state.mapMode} />
+      {state.mapMode !== "projects" && <GraphPanelHost view={state.mapMode} />}
 
-      <Rail people={dataset.people} />
-      <Colophon key={"picker-" + state.shard} years={years} switchShard={switchShard}
-        overlapClearedOnEntry={overlapResetAt === restoreSeq}
-        people={dataset.people} totals={totals} />
+      {state.mapMode !== "projects" && <Rail people={dataset.people} />}
+      {state.mapMode !== "projects" && <Colophon key={"picker-" + state.shard} {...picker} totals={totals} />}
 
       </div>
       {state.explorerPersonId &&
@@ -255,6 +289,8 @@ function AppInner() {
     </DetailContext.Provider>
     </PanelMetricsProvider>
     </Shards.Provider>
+    </FundingProvider>
+    </WindowedAppState>
   );
 }
 
